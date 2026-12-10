@@ -327,7 +327,7 @@ authoritative run and the common-inner A/A are recorded immediately below.
 - `probe__baseline_identity_assertions` verifies the correct pins pass and
   that a wrong sha, wrong suffix and wrong version each raise.
 
-### Correctness coverage (43 rows; 33 pass + 3 expected-fail + probes)
+### Correctness coverage (43 rows; 40 pass + 3 expected-fail + probes)
 
 - Return-value (`None`), input/weight `data_ptr` stability, raw-output
   finiteness, and mutation checks are now part of every row.

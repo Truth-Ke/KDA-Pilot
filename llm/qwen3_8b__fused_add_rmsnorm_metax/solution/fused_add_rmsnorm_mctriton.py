@@ -295,42 +295,64 @@ def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
     return True
 
 
-_ROUTE_CACHE: dict[tuple, bool] = {}
+_DISPATCH: dict[tuple, object] = {}
 
 
 def _fast_route_key(x: torch.Tensor, residual: torch.Tensor,
-                    weight: torch.Tensor, eps: float) -> tuple[tuple | None, tuple | None]:
+                    weight: torch.Tensor, eps: float) -> tuple | None:
     """Cheap contract-class key for the guarded entry.
 
-    Only bf16 inputs with three provably disjoint buffers enter the hot route
-    cache; exact x/residual aliasing and any pointer-close pair bypass the
-    cache and run the full `supported()` every call (those cases never occur in
-    the captured production deployment). The key captures the properties that
-    can vary within a disjoint bf16 class: shape/device, contiguity, weight
-    geometry and the eps scalar kind."""
+    Only bf16 inputs with three provably disjoint buffers enter the hot
+    dispatch cache; exact x/residual aliasing and any pointer-close pair
+    bypass the cache and run the full `supported()` every call (those cases
+    never occur in the captured production deployment). The key captures every
+    property that can vary within a disjoint bf16 class — shape/device of both
+    mutated buffers, contiguity, weight geometry, eps scalar kind — plus the
+    16-byte alignment mask the compiled launcher specializes on."""
     if not (x.dtype is torch.bfloat16 and residual.dtype is torch.bfloat16
             and weight.dtype is torch.bfloat16):
-        return None, None
-    M, N = x.shape
+        return None
+    xs = x.shape
+    M, N = xs
+    # The class includes residual's logical shape and both other tensors'
+    # devices: a same-numel residual of a different shape, or a tensor on
+    # another device, must never share a cached acceptance with the captured
+    # contract (the kernel indexes residual as [M, N]).
+    if residual.shape != xs:
+        return None
     dev = x.device.index
+    if residual.get_device() != dev or weight.get_device() != dev:
+        return None
     dx, dr, dw = x.data_ptr(), residual.data_ptr(), weight.data_ptr()
     wn = weight.numel()
     span = (M * N) << 1          # bf16 bytes for x/residual
     sw = wn << 1
     wide = span if span > sw else sw
-    if dx == dr or abs(dx - dr) < span:
-        return None, None        # exact alias or possible partial overlap
-    if abs(dw - dx) < wide or abs(dw - dr) < wide:
-        return None, None        # weight may overlap a mutated buffer
-    route_key = (
+    d = dx - dr
+    if d < 0:
+        d = -d
+    if dx == dr or d < span:
+        return None              # exact alias or possible partial overlap
+    d = dw - dx
+    if d < 0:
+        d = -d
+    if d < wide:
+        return None              # weight may overlap a mutated buffer
+    d = dw - dr
+    if d < 0:
+        d = -d
+    if d < wide:
+        return None
+    return (
         M, N, dev,
+        (dx | dr | dw) & 15,     # launcher alignment specialization
         x.is_contiguous(), residual.is_contiguous(),
         wn, weight.dim(), weight.stride(0),
-        (isinstance(eps, float)
-         or (isinstance(eps, int) and not isinstance(eps, bool))),
+        # exact builtin type: rejects bool, tensors and numpy scalars, which
+        # `supported()` also rejects (a float subclass simply bypasses the
+        # cache and re-runs the full guard).
+        type(eps) is float or type(eps) is int,
     )
-    lean_key = (M, N, dev, (dx | dr | dw) & 15)
-    return route_key, lean_key
 
 
 def _baseline_fallback(x, residual, weight, eps) -> None:
@@ -359,33 +381,42 @@ def fused_add_rmsnorm_candidate(
     the first call of each contract class (shape/dtype/layout/pointer-distance
     class); repeat calls pay only a cheap key build and a dict lookup."""
     try:
-        route_key, lean_key = _fast_route_key(x, residual, weight, eps)
+        key = _fast_route_key(x, residual, weight, eps)
     except Exception:
-        route_key = None
-    if route_key is None:
-        # Unusual input (non-tensor, 0-d weight, ...). Let the full guard
-        # decide; it rejects anything that is not the captured contract.
+        key = None
+    if key is None:
+        # Unusual input (non-tensor, 0-d weight, alias, close pointers, ...).
+        # Let the full guard decide; it rejects anything that is not the
+        # captured contract, and accepted inputs use the uncached launch.
         if supported(x, residual, weight, eps):
             fused_add_rmsnorm_candidate_lean(x, residual, weight, eps)
         else:
             _baseline_fallback(x, residual, weight, eps)
         return
-    ok = _ROUTE_CACHE.get(route_key)
-    if ok is None:
-        ok = supported(x, residual, weight, eps)
-        if len(_ROUTE_CACHE) >= 1024:
-            _ROUTE_CACHE.clear()
-        _ROUTE_CACHE[route_key] = ok
-    if ok:
+    target = _DISPATCH.get(key)
+    if target is None:
+        if not supported(x, residual, weight, eps):
+            _DISPATCH[key] = False
+            _baseline_fallback(x, residual, weight, eps)
+            return
+        # First call for this contract class: get or build the compiled
+        # launcher. The key is (M, N, device, alignment, ...), so its first
+        # four fields are exactly the launcher key.
+        lean_key = key[:4]
         entry = _launchers.get(lean_key)
         if entry is None:
-            # First call for this specialization: compile/init through the
-            # lean path (it inserts the entry under the same key).
+            # Compiles and launches once on this call.
             fused_add_rmsnorm_candidate_lean(x, residual, weight, eps,
                                              cache_key=lean_key)
+            entry = _launchers[lean_key]
         else:
-            # Steady state: the prebuilt launch closure captures the entry
-            # fields, so this is one dict lookup and one call.
             entry["launch"](x, residual, weight, eps)
-    else:
+        if len(_DISPATCH) >= 1024:
+            _DISPATCH.clear()
+        _DISPATCH[key] = entry["launch"]
+    elif target is False:
         _baseline_fallback(x, residual, weight, eps)
+    else:
+        # Steady state: one dict lookup and one call. The closure captures the
+        # compiled specialization and reads the current raw stream live.
+        target(x, residual, weight, eps)

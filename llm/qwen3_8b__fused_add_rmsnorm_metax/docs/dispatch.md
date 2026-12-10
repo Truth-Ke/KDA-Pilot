@@ -19,7 +19,7 @@ cross-regime headline.
 
 | Condition | Route | num_warps | BLOCK | EVEN | Notes |
 |---|---|---|---|---|---|
-| M <= 8, N = 4096, contiguous bf16 | mcTriton cached-run | 4 | 4096 | True | dispatch-bound regime; guard/route resolved outside the timed call |
+| M <= 8, N = 4096, contiguous bf16 | mcTriton cached-run | 4 | 4096 | True | dispatch-bound regime; the timed call is the public entry, guard included |
 | 384 <= M < 1024, N = 4096 | mcTriton cached-run | 2 | 4096 | True | measured ~13% kernel-time win at M=721/809 (`tests/tune_midm.py`) |
 | M >= 1024, N = 4096 | mcTriton cached-run | 4 | 4096 | True | bandwidth-bound; within ~4% of the 4-buffer traffic envelope |
 | Other M, N = 4096 | mcTriton cached-run | 4 (or 2 in the band) | 4096 | True | frozen grid covers M in {1..8192}; no production row outside it |
@@ -28,15 +28,38 @@ cross-regime headline.
 | non-contiguous x/residual | deployed baseline | — | — | — | explicit fallback; verified by the strided probe |
 | dtype != bf16, CPU tensor, mixed devices, short/wrong weight, tensor eps, M<=0, numel >= 2^31, partial storage overlap | deployed baseline | — | — | — | guard negative cases |
 
-The cache key is `(M, N, device, alignment_mask)`. Contiguity is enforced by
-the guard, so row strides are exactly N; `alignment_mask` is the OR of the
-three pointers' low 4 bits, covering Triton's 16-byte alignment specialization.
-`num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and are therefore
-covered indirectly by the key. The cached direct launch is used only on
-mcTriton 3.6.0 and when the CompiledKernel exposes
+The launcher cache key is `(M, N, device, alignment_mask)`. Contiguity is
+enforced by the guard, so row strides are exactly N; `alignment_mask` is the
+OR of the three pointers' low 4 bits, covering Triton's 16-byte alignment
+specialization. `num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and
+are therefore covered indirectly by the key. The cached direct launch is used
+only on mcTriton 3.6.0 and when the CompiledKernel exposes
 `run`/`function`/`packed_metadata`; otherwise the normal `kernel[grid]` path is
 used. Multi-device execution is not exercised on this single-GPU task; the key
 and the device-handle initialization are device-scoped.
+
+### Public-entry hot path (the timed candidate)
+
+`fused_add_rmsnorm_candidate` is the configured entry. On every call it:
+
+1. builds one cheap contract-class key (bf16 dtype identities, M/N/device,
+   contiguity flags, weight numel/dim/stride, eps scalar kind). Exact
+   `x is residual` aliasing or any pointer pair that cannot be proven disjoint
+   skips the cache and runs the full `supported()` check every call — those
+   inputs never appear in the captured deployment and stay fully guarded;
+2. looks the class up in the dispatch cache (the class includes the launcher's
+   16-byte alignment mask, so the launcher key is its first four fields). A
+   miss runs the full `supported()` (storage-overlap checks included), builds
+   or reuses the compiled launcher, and stores the launch closure — or `False`
+   for a rejected class; a hit skips all of that;
+3. calls the stored launch closure (one dict lookup), which reads the current
+   raw stream live on every call.
+
+So the validated fast path still rejects out-of-contract inputs: the cache key
+carries every property `supported()` decides on for disjoint bf16 inputs, and
+non-disjoint/unknown inputs pay the full guard. The gate is measured: the
+public-entry decode geomean below is the configured entry's own number, not a
+lean proxy.
 
 ## Fallback policy
 

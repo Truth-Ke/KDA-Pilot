@@ -279,13 +279,37 @@ def guard_probe(device, seed):
                       torch.empty(1, 16385, device=device, dtype=torch.bfloat16),
                       torch.empty(16385, device=device, dtype=torch.bfloat16), 1e-6), False),
         "mixed_device_rejected": (supported(x, r.cpu(), w, 1e-6), False),
+        "wrong_residual_shape_rejected": (
+            supported(x, r.view(2, 8192), w, 1e-6), False),
+        "short_residual_rejected": (supported(x, r[:2], w, 1e-6), False),
+        "cpu_weight_rejected": (supported(x, r, w.cpu(), 1e-6), False),
     }
-    ok = all(got == expected for got, expected in cases.values())
+    # The fast route cache must partition exactly what supported() decides on:
+    # a class-valid key must never be shared by a residual of another logical
+    # shape or by a tensor on another device. Carve the three buffers from one
+    # allocation at disjoint byte offsets so the key is a real class key (not
+    # the conservative close-pointer bypass caused by adjacent small allocs).
+    buf = torch.randn(36864, device=device, dtype=torch.bfloat16, generator=gen)
+    xo = buf[:16384].view(4, 4096)
+    ro = buf[16384:32768].view(4, 4096)
+    wo = buf[32768:36864]
+    key_ok = solution_mod._fast_route_key(xo, ro, wo, 1e-6)
+    partition = {
+        name: (k is None or k != key_ok) for name, k in {
+            "wrong_residual_shape": solution_mod._fast_route_key(
+                xo, ro.view(2, 8192), wo, 1e-6),
+            "cpu_residual": solution_mod._fast_route_key(xo, ro.cpu(), wo, 1e-6),
+            "cpu_weight": solution_mod._fast_route_key(xo, ro, wo.cpu(), 1e-6),
+        }.items()
+    }
+    ok = (all(got == expected for got, expected in cases.values())
+          and key_ok is not None and all(partition.values()))
     return {
         "id": "probe__guard_negative_cases__4x4096",
         "route": "guard-only",
         "cases": {name: {"got": got, "expected": expected}
                   for name, (got, expected) in cases.items()},
+        "fast_key_partition": partition,
         "ok": ok,
     }, ok
 
@@ -336,12 +360,32 @@ def public_entry_fallback_probe(device, seed):
         "matches_baseline_exactly": bool(
             torch.equal(x16_c, x16_b) and torch.equal(r16_c, r16_b)),
     }
-    ok = all(strided_checks.values()) and all(fp16_checks.values())
+    # Route-cache collision: warm the fast path for the 4x4096 class, then pass
+    # a same-numel residual of a different logical shape. A cached acceptance
+    # that ignored residual.shape would silently launch and return None; the
+    # correct fallback calls the deployed baseline, which rejects the pair.
+    xw = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    rw = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    warm_ret = fused_add_rmsnorm_candidate(xw, rw, w, 1e-6)
+    torch.cuda.synchronize()
+    try:
+        fused_add_rmsnorm_candidate(xw, rw.view(2, 8192), w, 1e-6)
+        bad_shape_raised = False
+    except Exception:
+        bad_shape_raised = True
+    collision_checks = {
+        "warm_call_returns_none": warm_ret is None,
+        "wrong_shape_falls_back_and_raises": bad_shape_raised,
+    }
+
+    ok = (all(strided_checks.values()) and all(fp16_checks.values())
+          and all(collision_checks.values()))
     return {
         "id": "probe__public_entry_fallback__strided_and_fp16",
         "route": "baseline-fallback",
         "strided_checks": strided_checks,
         "fp16_checks": fp16_checks,
+        "collision_checks": collision_checks,
         "ok": ok,
     }, ok
 
