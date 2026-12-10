@@ -33,7 +33,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4581 baseline=11.930us candidate=8.182us
+PASSED speedup=1.0013 baseline=11.964us candidate=11.948us
 == workload fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -52,7 +52,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4718 baseline=12.254us candidate=8.326us
+PASSED speedup=1.0114 baseline=12.408us candidate=12.268us
 == workload fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -71,7 +71,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4835 baseline=12.384us candidate=8.348us
+PASSED speedup=1.0023 baseline=12.362us candidate=12.334us
 == workload fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -90,7 +90,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8503 baseline=65.576us candidate=35.440us
+PASSED speedup=1.0000 baseline=65.616us candidate=65.616us
 == workload fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -109,7 +109,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.6584 baseline=14.846us candidate=8.952us
+PASSED speedup=1.0044 baseline=14.774us candidate=14.710us
 == workload fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -128,7 +128,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8579 baseline=104.936us candidate=56.480us
+PASSED speedup=1.0037 baseline=104.896us candidate=104.512us
 == workload fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -147,7 +147,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8558 baseline=197.104us candidate=106.208us
+PASSED speedup=1.0064 baseline=197.760us candidate=196.512us
 == workload fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -166,7 +166,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5637 baseline=13.060us candidate=8.352us
+PASSED speedup=1.0002 baseline=13.050us candidate=13.048us
 == workload fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -185,7 +185,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8982 baseline=40.508us candidate=21.340us
+PASSED speedup=0.9980 baseline=40.512us candidate=40.592us
 == workload fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -204,7 +204,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8426 baseline=41.908us candidate=22.744us
+PASSED speedup=1.0033 baseline=41.904us candidate=41.768us
 == workload fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -223,7 +223,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.8777 baseline=357.696us candidate=190.496us
+PASSED speedup=1.0025 baseline=357.952us candidate=357.056us
 == workload fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -242,7 +242,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5039 baseline=12.428us candidate=8.264us
+PASSED speedup=1.0052 baseline=12.480us candidate=12.416us
 == workload fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -261,7 +261,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5283 baseline=12.670us candidate=8.290us
+PASSED speedup=1.0003 baseline=12.740us candidate=12.736us
 == workload fused_add_rmsnorm__warmup_only__0014__16x4096_16x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -280,7 +280,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5088 baseline=12.752us candidate=8.452us
+PASSED speedup=0.9972 baseline=12.764us candidate=12.800us
 == workload fused_add_rmsnorm__warmup_only__0015__20x4096_20x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -299,7 +299,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5291 baseline=12.612us candidate=8.248us
+PASSED speedup=0.9947 baseline=12.450us candidate=12.516us
 == workload fused_add_rmsnorm__warmup_only__0016__6x4096_6x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -318,7 +318,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4743 baseline=12.122us candidate=8.222us
+PASSED speedup=0.9985 baseline=12.162us candidate=12.180us
 == workload fused_add_rmsnorm__warmup_only__0017__10x4096_10x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -337,7 +337,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4881 baseline=12.286us candidate=8.256us
+PASSED speedup=1.0034 baseline=12.236us candidate=12.194us
 == workload fused_add_rmsnorm__warmup_only__0018__11x4096_11x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -356,7 +356,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4935 baseline=12.318us candidate=8.248us
+PASSED speedup=0.9961 baseline=12.394us candidate=12.442us
 == workload fused_add_rmsnorm__warmup_only__0019__27x4096_27x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -375,7 +375,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5300 baseline=12.794us candidate=8.362us
+PASSED speedup=0.9984 baseline=12.596us candidate=12.616us
 == workload fused_add_rmsnorm__warmup_only__0020__34x4096_34x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -394,7 +394,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.5626 baseline=12.727us candidate=8.145us
+PASSED speedup=0.9997 baseline=12.710us candidate=12.714us
 == workload fused_add_rmsnorm__warmup_only__0021__4x4096_4x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -413,7 +413,7 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4955 baseline=12.290us candidate=8.218us
+PASSED speedup=1.0018 baseline=12.052us candidate=12.030us
 == workload fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096 ==
 Version info:Mcoplib_Version = '0.4.13'
 Build_Maca_Version = '3.9.0.31'
@@ -432,30 +432,30 @@ WARNING: Release maca version incompatibility,  building env maca=3.9, building 
 
 INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
 
-PASSED speedup=1.4901 baseline=12.094us candidate=8.116us
+PASSED speedup=1.0007 baseline=12.126us candidate=12.118us
 {
   "event": "summary",
   "regimes": {
     "decode": {
       "production_rows": 3,
       "production_calls": 6552,
-      "wall_geomean_equal_weight": 1.4573132339699133,
-      "wall_geomean_call_weighted": 1.4519972424037413,
-      "wall_min": 1.451260897355641,
-      "wall_max": 1.4661984253185092
+      "wall_geomean_equal_weight": 1.0035210984900473,
+      "wall_geomean_call_weighted": 1.0070114758890933,
+      "wall_min": 1.0010388990322765,
+      "wall_max": 1.008386999465243
     },
     "prefill": {
       "production_rows": 10,
       "production_calls": 720,
-      "wall_geomean_equal_weight": 1.7034961113548421,
-      "wall_geomean_call_weighted": 1.7034961113548421,
-      "wall_min": 1.467164786340241,
-      "wall_max": 1.8530342531168529
+      "wall_geomean_equal_weight": 1.0049062458009084,
+      "wall_geomean_call_weighted": 1.0049062458009084,
+      "wall_min": 0.9989246444605748,
+      "wall_max": 1.0110549067875476
     }
   },
   "passed": 22,
   "total": 22,
-  "device_smi_after": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Thu Dec 10 23:12:57 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 0%          Disabled |\n| 57W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 58W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 55W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 1121/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  0                    94512         sglang::schedul              55744          |\n|  1                    94743         sglang::schedul              55744          |\n|  6                   153646         python                       256            |\n+---------------------------------------------------------------------------------+\n\nEnd of Log",
+  "device_smi_after": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Fri Dec 11 00:15:29 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 0%          Disabled |\n| 57W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 0%          Disabled |\n| 57W / 350W       | 31C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 58W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 55W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 1121/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  0                    94512         sglang::schedul              55744          |\n|  1                    94743         sglang::schedul              55744          |\n|  6                   163983         python                       256            |\n+---------------------------------------------------------------------------------+\n\nEnd of Log",
   "idle_after": {
     "physical_id": 6,
     "util_pct": 0.0,

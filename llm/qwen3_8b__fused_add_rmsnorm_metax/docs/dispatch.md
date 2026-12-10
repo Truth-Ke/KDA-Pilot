@@ -57,12 +57,13 @@ Filled from the authoritative run (`docs/verdict.json`, `docs/results.md`):
 
 | Regime | Production rows | Production calls | Equal-weight wall geomean | Call-weighted wall geomean | Verdict |
 |---|---|---|---|---|---|
-| decode (M <= 8) | 3 | 6552 (90.1%) | **1.4573x** | 1.4520x | **GO** |
-| prefill (M > 8) | 10 | 720 (9.9%) | **1.7035x** | 1.7035x | **GO** |
+| decode (M <= 8) | 3 | 6552 (90.1%) | **1.3986x** | 1.3916x | **GO** |
+| prefill (M > 8) | 10 | 720 (9.9%) | **1.6757x** | 1.6757x | **GO** |
 
-Per-row wall speedups — decode: M=1 1.451, M=7 1.466, M=8 1.455.
-Prefill: M=13 1.467, M=32 1.517, M=46 1.540, M=181 1.638, M=721 1.853,
-M=809 1.794, M=1291 1.802, M=2251 1.823, M=4501 1.826, M=8192 1.838.
-All rows use the mcTriton route; no production row falls back. The strided
-and guard probes exercise the baseline-fallback route in
-`bench/correctness.py` (33/33 PASS, exact match).
+Per-row wall speedups — decode: M=1 1.387, M=7 1.396, M=8 1.413.
+Prefill: M=13 1.404, M=32 1.429, M=46 1.458, M=181 1.636, M=721 1.863,
+M=809 1.789, M=1291 1.800, M=2251 1.828, M=4501 1.819, M=8192 1.831.
+All rows use the mcTriton route; no production row falls back. The strided,
+fp16 and guard probes exercise the PUBLIC entry's baseline-fallback route in
+`bench/correctness.py` (43-row suite: 33 pass rows + 3 expected-fail probes,
+`all_ok=True`, exact baseline match on fallback).

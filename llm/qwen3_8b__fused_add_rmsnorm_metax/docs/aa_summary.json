@@ -1,108 +1,124 @@
 {
   "decode": {
     "production_rows": 3,
-    "wall_geomean": 1.0038549248877697,
-    "wall_min": 0.9994600957666198,
-    "wall_max": 1.0071952061660467,
+    "wall_geomean": 1.0035210984900473,
+    "wall_min": 1.0010388990322765,
+    "wall_max": 1.008386999465243,
     "rows": [
       {
         "id": "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096",
         "captured_m": 1,
-        "wall_speedup": 1.0049252362751595,
-        "event_speedup": 1.0015032295674298
+        "wall_speedup": 1.008386999465243,
+        "event_speedup": 1.0013391464866463
       },
       {
         "id": "fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096",
         "captured_m": 8,
-        "wall_speedup": 1.0071952061660467,
-        "event_speedup": 1.0134250424835878
+        "wall_speedup": 1.0010388990322765,
+        "event_speedup": 1.0114118137825565
       },
       {
         "id": "fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096",
         "captured_m": 7,
-        "wall_speedup": 0.9994600957666198,
-        "event_speedup": 1.0042324919542098
+        "wall_speedup": 1.001155024577336,
+        "event_speedup": 1.0022700892782983
       }
     ]
   },
   "prefill": {
     "production_rows": 10,
-    "wall_geomean": 1.004722580882874,
-    "wall_min": 0.9976256915939845,
-    "wall_max": 1.0119142739797633,
+    "wall_geomean": 1.0049062458009084,
+    "wall_min": 0.9989246444605748,
+    "wall_max": 1.0110549067875476,
     "rows": [
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096",
         "captured_m": 1291,
-        "wall_speedup": 1.0017922958231422,
-        "event_speedup": 1.000974666278918
+        "wall_speedup": 0.9989246444605748,
+        "event_speedup": 1.0
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096",
         "captured_m": 181,
-        "wall_speedup": 1.0119142739797633,
-        "event_speedup": 1.0054134305182516
+        "wall_speedup": 1.0110549067875476,
+        "event_speedup": 1.0043508149737426
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096",
         "captured_m": 2251,
-        "wall_speedup": 1.0037263774287997,
-        "event_speedup": 1.0018350856933531
+        "wall_speedup": 0.9999352893214438,
+        "event_speedup": 1.0036742472551683
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096",
         "captured_m": 4501,
-        "wall_speedup": 1.001208820282636,
-        "event_speedup": 0.9987077917823831
+        "wall_speedup": 1.0083240971114003,
+        "event_speedup": 1.006350767689006
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096",
         "captured_m": 46,
-        "wall_speedup": 1.0076430699030356,
-        "event_speedup": 1.0006151054136008
+        "wall_speedup": 1.0089137758737736,
+        "event_speedup": 1.0001533170551733
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096",
         "captured_m": 721,
-        "wall_speedup": 1.0096621012597007,
-        "event_speedup": 1.001976690242744
+        "wall_speedup": 1.0072070390760939,
+        "event_speedup": 0.998029153296724
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096",
         "captured_m": 809,
-        "wall_speedup": 1.0043366980434307,
-        "event_speedup": 1.001718270645229
+        "wall_speedup": 1.0017330838259686,
+        "event_speedup": 1.0032560614455281
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096",
         "captured_m": 8192,
-        "wall_speedup": 1.001729321040408,
-        "event_speedup": 0.9980429965820579
+        "wall_speedup": 1.0082977678548828,
+        "event_speedup": 1.002509429453482
       },
       {
         "id": "fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096",
         "captured_m": 13,
-        "wall_speedup": 0.9976256915939845,
-        "event_speedup": 1.0050016138115825
+        "wall_speedup": 0.9997324150637159,
+        "event_speedup": 1.0051546786134395
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096",
         "captured_m": 32,
-        "wall_speedup": 1.0076741007721526,
-        "event_speedup": 1.001732532788084
+        "wall_speedup": 1.0050288838456778,
+        "event_speedup": 1.0003140727402704
       }
     ]
   },
-  "observed_min": 0.9976256915939845,
+  "observed_min": 0.9989246444605748,
   "margin": 0.005,
   "floor": 0.99,
-  "aa_git_commit": "405d5ee1f5bb61b56968cc5432ec405258c994c5",
+  "aa_git_commit": "1a2a368f004ace439f77976fa54f3f1ddbb09ec8",
+  "aa_git_dirty": false,
   "aa_harness_sha256": {
-    "bench/benchmark.py": "ea4c388f6c58e5f0e34d23cf2eeb77d9ef8b710e6ac14851857aeaf9dd4b23f1",
-    "bench/adapter.py": "89fcbe910f2582271eb9e93c46c4385e39882ccce6e0200e4df44c127bf6f707",
-    "bench/correctness.py": "99bbb315fdc4da6c37b9fbbf6e63d10f7ed574f67b4985792126b06ed5961c38",
-    "bench/summarize_results.py": "cf66a0b717192f316f5821d54194a9884d1b7b75595d7b2ed070f04303f31f05",
-    "bench/metax_gate.py": "f95c2c3def919064bad66c8eb9a64e03d4bdd9dafe5231ff6de02f1a3e00cd2a"
+    "benchmark.py": "7c39c4018887cb76e4547094b3148ed8f4566ec05771111e3d008cd894f10e0c",
+    "adapter.py": "ea6fe89784b3177eb29ec00cb5566055d4d49022cb73b660acf81066a9503a0f",
+    "correctness.py": "ad623703b18dcd6e617d17361edb28ef0e30937ae58c6b6253b28f170db404cd",
+    "summarize_results.py": "6c419c3bddcfd1b7e85cf4675091236567f4c752c165adb93a74647393a19b93",
+    "metax_gate.py": "f95c2c3def919064bad66c8eb9a64e03d4bdd9dafe5231ff6de02f1a3e00cd2a"
   },
-  "timing_path_note": "A/A ran on 405d5ee; the fcc4b11 diff touches only the provenance, Triton-cache and per-regime summary helpers. The adapter, timing loop, prepare hooks and workloads hash are identical, so the floor remains tied to the final harness's timing path."
+  "aa_state_scope": [
+    "solution",
+    "baseline",
+    "tests",
+    "config.toml",
+    "bench/adapter.py",
+    "bench/benchmark.py",
+    "bench/correctness.py",
+    "bench/summarize_results.py",
+    "bench/metax_gate.py",
+    "bench/derive_floor.py",
+    "bench/validate_workloads.py",
+    "bench/workloads.json",
+    "bench/workload_manifest.json"
+  ],
+  "timing_path_note": "A/A ran from the clean depth-1 checkout of commit 1a2a368; bench/results_aa.jsonl carries the measured git state, harness hashes and source hashes for this run."
 }

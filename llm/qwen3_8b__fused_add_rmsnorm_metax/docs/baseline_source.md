@@ -106,3 +106,24 @@ only to pin the cast order of the oracle; the oracle is independent torch math.
 - Importing `sgl_kernel` loads no `sglang` module; the isolation gate now runs
   after the adapter import in every worker so it can detect contamination
   introduced by that import chain.
+
+## Round-1 asserted identity (2026-12-11)
+
+- The adapter now PINS identity instead of only recording it:
+  `EXPECTED_BINARY_SUFFIX = "flashinfer/data/aot/norm/norm.so"`,
+  `EXPECTED_BINARY_SHA256 = 5b59e5aff217449ce2cf970f5c7ecc23d7fad60ed4c74a41057650ef5f2cc24a`,
+  `EXPECTED_VERSIONS = {"sgl_kernel": "0.4.6.post1", "flashinfer":
+  "0.2.6+metax3.10.1.3torch2.10"}`.
+  `loaded_binary_path()` raises if the pinned module is absent,
+  `assert_loaded_binary()` raises on a sha256 mismatch, and
+  `assert_versions()` raises on package drift (sgl_kernel falls back to its
+  module `__version__` because the wheel ships no importlib metadata).
+- `bench/correctness.py` calls `assert_versions()` before the grid and
+  `assert_loaded_binary(force=True)` after loading the AOT module; every
+  benchmark worker calls both before its timing window. A drift aborts the
+  worker instead of being recorded as a result.
+- `probe__baseline_identity_assertions` verifies the correct pins pass and
+  that wrong sha, wrong suffix and wrong version each raise. The authoritative
+  run is from a depth-1 git clone of commit `1a2a368` at
+  `/tmp/kda-final/llm/qwen3_8b__fused_add_rmsnorm_metax`; provenance records
+  the measured commit and the scoped clean state.

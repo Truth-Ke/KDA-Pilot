@@ -308,3 +308,83 @@ authoritative run and the common-inner A/A are recorded immediately below.
 - Envelope anchor: `docs/envelope.json` — 186.05 us event / 1.443 TB/s at
   M=8192 for a pure two-read/two-write bf16 kernel; the candidate's 190.5 us
   event is within ~2-4% of that machine envelope.
+
+## Round-1 hardening and clean-checkout rerun (2026-12-11)
+
+### Guarded public entry + baseline identity
+
+- `config.toml` names `solution/fused_add_rmsnorm_mctriton.py::fused_add_rmsnorm_candidate`.
+  That symbol is now a guarded public entry: `supported()` gates the lean
+  mcTriton launch and every out-of-contract input is routed to the deployed
+  baseline. `probe__public_entry_fallback` exercises strided and fp16 inputs
+  through the public entry and requires exact baseline agreement.
+- `baseline/deployed_fused_add_rmsnorm.py` pins the exact AOT module suffix
+  (`flashinfer/data/aot/norm/norm.so`) and sha256
+  (`5b59e5aff217449ce2cf970f5c7ecc23d7fad60ed4c74a41057650ef5f2cc24a`), plus
+  `sgl_kernel 0.4.6.post1` and `flashinfer 0.2.6+metax3.10.1.3torch2.10`.
+  Drift raises. Correctness calls `assert_versions()` and
+  `assert_loaded_binary()`; every benchmark worker calls both before timing.
+- `probe__baseline_identity_assertions` verifies the correct pins pass and
+  that a wrong sha, wrong suffix and wrong version each raise.
+
+### Correctness coverage (43 rows; 33 pass + 3 expected-fail + probes)
+
+- Return-value (`None`), input/weight `data_ptr` stability, raw-output
+  finiteness, and mutation checks are now part of every row.
+- Expected-fail probes (must fail the semantic checks): a no-residual-store
+  test kernel, a rounded-residual-variance variant (cast-order gated by the
+  rstd comparison; the measured output drift is also recorded), and an
+  allocating-new-buffers variant.
+- Fresh-state invariants: slot-identity on both sides, `prepare(n > cap)`
+  raising on both sides, and capacity >= the recorded calibrated inner count.
+- Dispatch adversarial tests: aligned-vs-misaligned cache keys and correct
+  launches, version/arity guard forcing `kernel[grid]`, device key component,
+  and a weight-numel guard-necessity probe. Multi-device execution is not
+  exercised on this single-GPU task and is documented as such.
+- Clean-checkout result: **43 rows, all_ok=True, expected_fail_ok=True**
+  (`docs/correctness_report.json`, `docs/correctness_run_clean.log`).
+
+### Evidence gates
+
+- `bench/workload_manifest.json` pins 22 rows / 13 production / 7272
+  production calls / 40032 total captured calls, the tolerance, per-row calls,
+  ids and the workloads sha256.
+- `bench/validate_workloads.py` rejects wrong counts, ids, calls, tolerance,
+  dtype, shape, stride, regime, args, result and provenance; its self-test
+  rejects a dropped M=1 row, changed tolerance/regime/shape, duplicate id,
+  changed dtype and a non-null result.
+- `bench/summarize_results.py` now carries a `row_set` gate: a pruned run is
+  NO-GO with `row_set_mismatch` (self-test replays the dropped-M=1 scenario).
+- `bench/benchmark.py` fails at startup on unavailable/dirty git state unless
+  `--allow-unverified-git` is passed; env git overrides require the same flag.
+
+### Clean-checkout rerun
+
+- The container was given `git` 2.43.0; a depth-1 clone of the Round-1 commit
+  `260129d1d21864bc186fd7ae31aebad856d4a356` was created from the KDA-Pilot
+  repo at `/tmp/kda-final` (clean `git status`, task tree clean). All stages
+  below ran from that worktree, so git provenance is measured, not asserted.
+- Envelope from the clean checkout: M=8192 185.92 us event / 1.444 TB/s;
+  M=721 18.78 us event / 1.258 TB/s (`docs/envelope.json`).
+- A/A and the formal benchmark results are recorded in the next section when
+  the runs complete.
+
+### Clean-checkout A/A and floor
+
+- Common-inner A/A (`KDA_AA=1`, baseline both sides, 22/22 PASSED, 0 errors)
+  from the clean checkout: decode wall geomean **1.0035** (min 1.0010, max
+  1.0084); prefill **1.0049** (min 0.9989, max 1.0111).
+  `bench/derive_floor.py` derives **floor 0.99** (observed min 0.9989 minus
+  0.005, capped at 0.99). Artifacts: `bench/results_aa.jsonl`,
+  `docs/aa_summary.json`, `docs/bench_aa_run_clean.log`.
+- A/A provenance (measured, from `bench/results_aa.jsonl`): git commit
+  `1a2a368f004ace439f77976fa54f3f1ddbb09ec8`, scoped dirty=False (empty
+  status over solution/baseline/tests/config/bench source+workload paths;
+  the generated docs/results files appear only in the separately recorded
+  full-worktree status), harness sha256 for all five harness files, candidate
+  source/workloads/capture hashes, .so path+sha, GPU 6 UUID, idle checks.
+  `docs/aa_summary.json` carries the A/A commit, harness hashes and scope.
+- The pool floor was changed to `max(1, 2 GiB // slot_bytes)`; the state-pool
+  probe asserts capacity >= the recorded inner count on every production row
+  (and is re-run after the formal benchmark so it checks the final inner
+  counts).

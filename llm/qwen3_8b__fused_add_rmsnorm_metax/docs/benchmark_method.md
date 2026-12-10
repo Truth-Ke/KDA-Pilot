@@ -135,16 +135,16 @@ headline geomean. The floor is derived from this task's common-inner A/A run
 sibling rmsnorm task and the older independent-inner harness and is only a
 starting reference.
 
-Common-inner A/A measured 2026-12-10 (22/22 rows PASSED): decode wall geomean
-1.0039 (min 0.9995, max 1.0072) and prefill wall geomean 1.0047 (min 0.9976,
-max 1.0119). `bench/derive_floor.py` derives **floor = 0.99** (observed
-minimum 0.9976 minus a 0.005 margin, capped at 0.99); that value gates the
-final run (`docs/aa_summary.json`, `bench/results_aa.jsonl`). The A/A ran on
-commit `405d5ee`; the later `fcc4b11` diff touches only the provenance,
-Triton-cache and per-regime-summary helpers, and the adapter, timing loop,
-prepare hooks and workloads hash are identical, so the floor is tied to the
-final timing path (`timing_path_note` and `aa_harness_sha256` in
-`docs/aa_summary.json`).
+Common-inner A/A measured 2026-12-11 from the clean checkout (22/22 rows
+PASSED, 0 errors): decode wall geomean 1.0035 (min 1.0010, max 1.0084) and
+prefill wall geomean 1.0049 (min 0.9989, max 1.0111).
+`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9989
+minus a 0.005 margin, capped at 0.99); that value gates the final run
+(`docs/aa_summary.json`, `bench/results_aa.jsonl`). The A/A ran on commit
+`1a2a368` from the clean depth-1 checkout; its provenance in
+`bench/results_aa.jsonl` carries the measured git state, source/workloads
+hashes and harness sha256, and `docs/aa_summary.json` records that commit,
+the harness hashes and the measured-input scope (`timing_path_note`).
 
 ## Provenance
 
@@ -184,3 +184,21 @@ FLOOR=<aa-derived> bash tests/run_remote.sh summarize  # -> docs/verdict.json
 `tests/run_remote.sh` exports `PATH=/opt/conda/bin:$PATH`,
 `CUDA_VISIBLE_DEVICES=6 MACA_VISIBLE_DEVICES=6 REMOTE_GPU_ID=6` and cds inside
 the script (safe under `nohup ... &`).
+
+## Clean-checkout reproducibility
+
+The authoritative correctness, A/A and benchmark stages run from a clean git
+checkout, not from the shared non-git task copy: the container was given git
+2.43.0, a depth-1 clone of the Round-1 commit `1a2a368` was created at
+`/tmp/kda-final` from the KDA-Pilot repository, and every stage ran from
+`/tmp/kda-final/llm/qwen3_8b__fused_add_rmsnorm_metax`. The benchmark's
+provenance gate measures `git status` over the source/harness/workload/config
+paths (`solution/`, `baseline/`, `tests/`, `config.toml`, the bench Python
+files, `workloads.json`, `workload_manifest.json`); generated evidence under
+`docs/` and the results jsonl files are excluded so a stage's own outputs do
+not make the next stage look dirty. The full-worktree status is still recorded
+separately (`git_status_all_worktree`). The benchmark fails at startup on an
+unavailable or dirty source state unless `--allow-unverified-git` is passed;
+that flag is not used for the evidence run. The common-inner A/A is re-run
+from this checkout after the public-entry change, and its provenance carries
+the same commit/harness-hash fields as the formal benchmark.

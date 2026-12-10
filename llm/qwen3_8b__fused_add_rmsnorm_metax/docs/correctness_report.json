@@ -9,18 +9,19 @@
   "torch": "2.10.0+metax3.10.1.3",
   "device": "MetaX C500",
   "candidate_metadata": {
-    "captured_m": 4,
-    "hidden": 2048,
+    "captured_m": 3,
+    "hidden": 4096,
     "device": 0,
     "num_warps": 4,
-    "block": 2048,
+    "block": 4096,
     "even": true,
-    "launch_path": "cached-run",
-    "n_regs": 60,
+    "launch_path": "kernel-grid",
+    "n_regs": 79,
     "n_spills": 0,
     "triton_version": "3.6.0"
   },
   "all_ok": true,
+  "expected_fail_ok": true,
   "rows": [
     {
       "id": "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096",
@@ -76,6 +77,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -151,6 +157,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -226,6 +237,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -301,6 +317,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -376,6 +397,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -451,6 +477,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -526,6 +557,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -601,6 +637,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -676,6 +717,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -751,6 +797,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -826,6 +877,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -901,6 +957,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -976,6 +1037,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1051,6 +1117,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1126,6 +1197,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1201,6 +1277,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1276,6 +1357,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1351,6 +1437,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1426,6 +1517,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1501,6 +1597,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1576,6 +1677,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1651,6 +1757,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1726,6 +1837,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1801,6 +1917,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1876,6 +1997,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -1951,6 +2077,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -2026,6 +2157,11 @@
         }
       },
       "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
         "x_vs_baseline_tol": true,
         "x_vs_oracle_tol": true,
         "residual_vs_baseline_tol": true,
@@ -2050,6 +2186,13 @@
     {
       "id": "probe__strided_rows__8x4096_stride8192",
       "route": "baseline-fallback",
+      "checks": {
+        "route_is_fallback": true,
+        "return_none": true,
+        "matches_baseline_exactly": true,
+        "candidate_vs_oracle_tol": true,
+        "stride_preserved": true
+      },
       "candidate_vs_baseline": {
         "x": {
           "max_abs": 0.0,
@@ -2158,8 +2301,243 @@
       "ok": true
     },
     {
+      "id": "probe__public_entry_fallback__strided_and_fp16",
+      "route": "baseline-fallback",
+      "strided_checks": {
+        "route_is_fallback": true,
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "pointers_unchanged": true,
+        "matches_baseline_exactly": true,
+        "stride_preserved": true
+      },
+      "fp16_checks": {
+        "route_is_fallback": true,
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "pointers_unchanged": true,
+        "matches_baseline_exactly": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__baseline_identity_assertions",
+      "route": "baseline-identity",
+      "checks": {
+        "assert_versions_passes": true,
+        "assert_binary_passes": true,
+        "wrong_sha_raises": true,
+        "wrong_suffix_raises": true,
+        "wrong_version_raises": true
+      },
+      "binary": "/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so",
+      "ok": true
+    },
+    {
+      "id": "probe__adapter_state_pools",
+      "route": "adapter-only",
+      "rows": {
+        "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 101,
+          "inner": 32,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 724,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 58,
+          "inner": 32,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 29,
+          "inner": 16,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 2849,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 181,
+          "inner": 64,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 162,
+          "inner": 64,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 16,
+          "inner": 8,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alignment_cache_key",
+      "route": "dispatch-only",
+      "checks": {
+        "keys_differ": true,
+        "alignment_components_differ": true,
+        "unkeyed_tuple_equal": true,
+        "aligned_correct": true,
+        "misaligned_correct": true
+      },
+      "key_aligned": [
+        4,
+        4096,
+        0,
+        0
+      ],
+      "key_misaligned": [
+        4,
+        4096,
+        0,
+        2
+      ],
+      "ok": true
+    },
+    {
+      "id": "probe__version_arity_guard",
+      "route": "dispatch-only",
+      "checks": {
+        "wrong_version_rejected": true,
+        "object_rejected": true,
+        "missing_metadata_rejected": true,
+        "kernel_grid_path_correct": true,
+        "metadata_reports_kernel_grid": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__device_cache_key",
+      "route": "dispatch-only",
+      "checks": {
+        "device_component_present": true,
+        "different_device_key_differs": true
+      },
+      "note": "single-GPU task: multi-device execution is not exercised",
+      "ok": true
+    },
+    {
+      "id": "probe__weight_numel_guard_necessity",
+      "route": "dispatch-only",
+      "checks": {
+        "guard_rejected": true
+      },
+      "direct_launch_raised": false,
+      "numeric_detected": false,
+      "note": "numeric detection is best-effort; the guard is the protection",
+      "ok": true
+    },
+    {
+      "id": "probe__negative_no_residual_store",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "residual_bitexact": false,
+        "residual_vs_baseline_tol": false,
+        "residual_mutated": false
+      },
+      "ok": false
+    },
+    {
+      "id": "probe__negative_rounded_residual_variance",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "cast_order_rstd_match": false,
+        "output_within_tolerance": true,
+        "residual_bitexact": true
+      },
+      "max_abs_output_drift": 0.0625,
+      "max_abs_rstd_drift": 9.47117805480957e-05,
+      "note": "output_within_tolerance may be true; the frozen bf16 rtol is larger than the rounding-induced drift, so cast-order is gated semantically by the rstd comparison",
+      "ok": false
+    },
+    {
+      "id": "probe__negative_allocates_new_buffers",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "x_mutated": false,
+        "residual_mutated": false,
+        "fresh_outputs_are_not_inputs": true
+      },
+      "ok": false
+    },
+    {
       "id": "probe__alias_x_is_residual__1x4096",
       "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
       "candidate_vs_baseline": {
         "max_abs": 0.0,
         "max_rel": 0.0,
@@ -2179,6 +2557,15 @@
     {
       "id": "probe__alias_x_is_residual__4x4096",
       "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
       "candidate_vs_baseline": {
         "max_abs": 0.001953125,
         "max_rel": 0.006211180239915848,
@@ -2198,6 +2585,15 @@
     {
       "id": "probe__alias_x_is_residual__8192x4096",
       "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
       "candidate_vs_baseline": {
         "max_abs": 0.03125,
         "max_rel": 0.0078125,
