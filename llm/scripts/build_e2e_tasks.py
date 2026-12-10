@@ -17,6 +17,22 @@ from collections import defaultdict
 LABELS = ["random_low","random_mid","random_high","sharegpt_low","sharegpt_mid","sharegpt_high"]
 CONC = {"low":"1","mid":"32","high":"100"}
 
+# Target platform. The default ("nvidia", arch b200) reproduces the original
+# generated output exactly; --platform metax is opt-in so this generator is not
+# a trap when a C500/C550 task is wanted. Shape sets and baseline numbers are
+# NOT portable across architectures: a MetaX task still needs a MetaX capture.
+PLATFORMS = {
+    "nvidia": {"gpu_prefix":"NVIDIA ", "language":"python/cuda",
+               "rules_doc":"llm/docs/llm_kernel_optimization_rules.md",
+               "rules_note":"(CUDA, no DSL)"},
+    "metax":  {"gpu_prefix":"MetaX ", "language":None,  # routed by kernel family
+               "rules_doc":"llm/docs/metax_kernel_optimization_rules.md",
+               "rules_note":"(MCTlass/MCTlassEx or mcTriton, routed by operator category)"},
+}
+METAX_ARCHES = ("c500","c550")
+# Operator categories that route to MCTlass/MCTlassEx; everything else -> mcTriton.
+GEMM_FAMILIES = {"linear_gemm","fp8_bmm","fused_moe_triton"}
+
 FAMILIES = [
     ("_chunk_scan","mamba2_ssm"),("_chunk_state","mamba2_ssm"),("_state_passing","mamba2_ssm"),
     ("segsum","mamba2_ssm"),("mamba","mamba2_ssm"),("selective_scan","mamba2_ssm"),
@@ -123,7 +139,23 @@ def main():
     ap.add_argument("--interface-map",help="optional JSON of kernel-prefix -> Python interface (+ optional "
                                           "exclude reason); used for vendor exclusions and for naming kernels "
                                           "whose launcher registers no torch op")
+    ap.add_argument("--arch",default="b200",help="target arch written to config.toml (default: b200)")
+    ap.add_argument("--platform",default="nvidia",choices=sorted(PLATFORMS),
+                    help="target platform (default: nvidia, which preserves the original output). "
+                         "metax requires --arch c500|c550; shapes/baselines must be re-captured on MetaX")
     a=ap.parse_args()
+
+    plat=PLATFORMS[a.platform]
+    if a.platform=="metax" and a.arch not in METAX_ARCHES:
+        ap.error(f"--platform metax needs --arch {'|'.join(METAX_ARCHES)}, got {a.arch!r}")
+    target_gpu=plat["gpu_prefix"]+a.arch.upper()
+    # Extra config.toml keys only for non-default platforms, so NVIDIA output is unchanged.
+    platform_keys="" if a.platform=="nvidia" else f'platform = "{a.platform}"\nrules_doc = "{plat["rules_doc"]}"\n'
+    metax_note="" if a.platform=="nvidia" else (
+        "\n\nShape sets and baseline numbers are NOT portable across architectures. The\n"
+        "%-of-GPU figures above are NVIDIA serving-profile provenance, not MetaX\n"
+        "evidence: re-capture the kernel API shapes on the target MetaX card and take\n"
+        "the baseline from the deployed MetaX call chain before starting RLCR.")
 
     if a.interface_map:
         for row in json.load(open(a.interface_map))["map"]:
@@ -174,11 +206,13 @@ def main():
         note=""
         if fam=="fused_moe_triton": note="Triton MoE expert-GEMM (sglang's own fused_experts/fused_moe kernel) — single-GPU optimizable; NOT the comm-fused trtllm MoE path (excluded)."
         if fam=="activation": note="Activation (SiLU/GELU+mul). Prior guidance: limited headroom — deprioritize."
+        lang=plat["language"] or ("cpp/mctlass" if fam in GEMM_FAMILIES else "python/mctriton")
+        route="" if a.platform=="nvidia" else f'candidate_route = "{"mctlass" if lang=="cpp/mctlass" else "mctriton"}"\n'
         open(os.path.join(d,"config.toml"),"w").write(f"""[task]
 slug = "{task}"
-arch = "b200"
-target_gpu = "NVIDIA B200"
-family = "{cat}"
+arch = "{a.arch}"
+target_gpu = "{target_gpu}"
+{platform_keys}{route}family = "{cat}"
 kernel_family = "{fam}"
 model = "{a.model}"
 model_slug = "{a.model_slug}"
@@ -197,7 +231,7 @@ dataset = "{dset}"
 concurrency = "{CONC.get(conc,conc)}"
 
 [build]
-language = "python/cuda"
+language = "{lang}"
 baseline_entry_point = "baseline/<copied_sglang_interface>::baseline"
 candidate_entry_point = "solution/<candidate_interface>::candidate"
 
@@ -258,7 +292,7 @@ the task loop.
 """)
         open(os.path.join(d,"prompt.md"),"w").write(f"""# KDA Prompt: {task}
 
-Target GPU: NVIDIA B200. Optimize the SGLang kernel behind:
+Target GPU: {target_gpu}. Optimize the SGLang kernel behind:
 
 - `{entry}`
 
@@ -271,7 +305,7 @@ selection provenance, then use `bench/workloads.json` as the standalone shape
 source. For the normal RLCR loop, optimize and validate via the task-local
 standalone benchmark on one idle target GPU, without adding external
 runtime-readiness or fleet-level A/B gates. Follow
-`llm/docs/llm_kernel_optimization_rules.md` (CUDA, no DSL) + `llm/docs/llm_correctness_contract.md`.
+`{plat["rules_doc"]}` {plat["rules_note"]} + `llm/docs/llm_correctness_contract.md`.{metax_note}
 """)
         summary.append((task,cat,fam,maxpct,best,"yes" if clean else ("mapped" if mapped else "role")))
 
