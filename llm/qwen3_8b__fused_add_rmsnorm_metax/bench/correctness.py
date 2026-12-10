@@ -50,7 +50,7 @@ from baseline.deployed_fused_add_rmsnorm import (  # noqa: E402
     fused_add_rmsnorm_baseline, loaded_binary_path,
 )
 from solution.fused_add_rmsnorm_mctriton import (  # noqa: E402
-    fused_add_rmsnorm_candidate, supported,
+    candidate_metadata, fused_add_rmsnorm_candidate, supported,
 )
 
 ATOL = 7e-2
@@ -95,12 +95,16 @@ def skip_self_test(device):
 
 def edge_rows():
     """Norm-category edge rows beyond the captured grid (contract: rows
-    {1, 2, 38, large captured M}; 1 and 8192 are already captured)."""
-    def row(rid, M, eps=1e-6):
+    {1, 2, 38, large captured M}; 1 and 8192 are already captured).
+
+    Hidden sizes beyond the captured 4096 exercise the kernel's masked branch
+    (N=6144 -> block 8192, EVEN=False) and a second power-of-two block width
+    (N=2048 -> block 2048, EVEN=True)."""
+    def row(rid, M, N=4096, eps=1e-6):
         meta_x = {"dtype": "torch.bfloat16", "is_contiguous": True, "kind": "tensor",
-                  "shape": [M, 4096], "storage_offset": 0, "stride": [4096, 1]}
+                  "shape": [M, N], "storage_offset": 0, "stride": [N, 1]}
         meta_w = {"dtype": "torch.bfloat16", "is_contiguous": True, "kind": "tensor",
-                  "shape": [4096], "storage_offset": 0, "stride": [1]}
+                  "shape": [N], "storage_offset": 0, "stride": [1]}
         return {"id": rid, "production": False, "scenario": "edge_contract",
                 "function": "sglang.srt.layers.layernorm.fused_add_rmsnorm",
                 "tensors": {"arg.0": meta_x, "arg.1": dict(meta_x), "arg.2": meta_w},
@@ -110,6 +114,8 @@ def edge_rows():
         row("edge__rows2__2x4096", 2),
         row("edge__rows38__38x4096", 38),
         row("edge__eps1e-5__38x4096", 38, eps=1e-5),
+        row("edge__masked_n6144__4x6144", 4, N=6144),
+        row("edge__pow2_n2048__4x2048", 4, N=2048),
     ]
 
 
@@ -129,7 +135,7 @@ def check_row(workload, device, seed):
     xc, rc = x0.clone(), r0.clone()
 
     fused_add_rmsnorm_baseline(xb, rb, w, eps)
-    route = "mctriton" if supported(xc, rc, w) else "baseline-fallback"
+    route = "mctriton" if supported(xc, rc, w, eps) else "baseline-fallback"
     if route == "mctriton":
         fused_add_rmsnorm_candidate(xc, rc, w, eps)
     else:
@@ -177,17 +183,17 @@ def check_row(workload, device, seed):
     }, ok
 
 
-def aliasing_probe(device, seed):
+def _aliasing_one(device, seed, M):
     """x IS residual (exact alias). The deployed kernel loads the row before
     either store, so the final buffer must be norm(2x)*w; the candidate must
     agree. (Partial overlap is a race in both implementations and never occurs
-    in the captured deployment.)"""
+    in the captured deployment; the guard rejects it rather than claiming it.)"""
     gen = torch.Generator(device=device).manual_seed(seed)
-    x0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    x0 = torch.randn(M, 4096, device=device, dtype=torch.bfloat16, generator=gen)
     w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
     xb, xc = x0.clone(), x0.clone()
     fused_add_rmsnorm_baseline(xb, xb, w, 1e-6)
-    route = "mctriton" if supported(xc, xc, w) else "baseline-fallback"
+    route = "mctriton" if supported(xc, xc, w, 1e-6) else "baseline-fallback"
     if route == "mctriton":
         fused_add_rmsnorm_candidate(xc, xc, w, 1e-6)
     else:
@@ -197,9 +203,95 @@ def aliasing_probe(device, seed):
     ox = (s * torch.rsqrt(s.pow(2).mean(-1, keepdim=True) + 1e-6) * w.float()).to(torch.bfloat16)
     ok = within(xc, xb, ATOL, RTOL) and within(xc, ox, ATOL, RTOL)
     return {
-        "id": "probe__alias_x_is_residual__4x4096", "route": route,
+        "id": f"probe__alias_x_is_residual__{M}x4096", "route": route,
         "candidate_vs_baseline": errors(xc, xb),
         "candidate_vs_oracle_norm2x": errors(xc, ox),
+        "ok": ok,
+    }, ok
+
+
+def aliasing_probes(device, seed):
+    """Exact aliasing at the call-count-dominant decode shape (M=1), a small
+    shape, and a prefill shape."""
+    rows, ok_all = [], True
+    for M in (1, 4, 8192):
+        row, ok = _aliasing_one(device, seed + M, M)
+        rows.append(row)
+        ok_all = ok_all and ok
+    return rows, ok_all
+
+
+def guard_probe(device, seed):
+    """Negative tests for the dispatch guard: only the captured contract is
+    accepted; everything else must route to the deployed baseline."""
+    gen = torch.Generator(device=device).manual_seed(seed)
+    x = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    r = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
+    base = torch.randn(8 * 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    ox = base[: 4 * 4096].view(4, 4096)
+    orr = base[2 * 4096 : 6 * 4096].view(4, 4096)
+    cases = {
+        "normal_contract": (supported(x, r, w, 1e-6), True),
+        "exact_alias": (supported(x, x, w, 1e-6), True),
+        "fp16_rejected": (supported(x.half(), r.half(), w.half(), 1e-6), False),
+        "cpu_rejected": (supported(x.cpu(), r.cpu(), w.cpu(), 1e-6), False),
+        "non_contiguous_rejected": (
+            supported(torch.randn(8, 8192, device=device, dtype=torch.bfloat16,
+                                  generator=gen)[:, :4096], r, w, 1e-6), False),
+        "short_weight_rejected": (supported(x, r, w[:4095], 1e-6), False),
+        "wrong_weight_ndim_rejected": (supported(x, r, w.view(1, 4096), 1e-6), False),
+        "bad_eps_type_rejected": (supported(x, r, w, torch.tensor(1e-6)), False),
+        "partial_overlap_rejected": (supported(ox, orr, w, 1e-6), False),
+    }
+    ok = all(got == expected for got, expected in cases.values())
+    return {
+        "id": "probe__guard_negative_cases__4x4096",
+        "route": "guard-only",
+        "cases": {name: {"got": got, "expected": expected}
+                  for name, (got, expected) in cases.items()},
+        "ok": ok,
+    }, ok
+
+
+def stream_probe(device, seed):
+    """The kernel must run on the caller's CURRENT stream. Two different
+    non-default streams plus a default-stream call catch a cached stream
+    handle or a launch on the wrong stream."""
+    gen = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    r0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
+    w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
+    eps = 1e-6
+    ox, orr = oracle(x0, r0, w, eps)
+
+    route = "mctriton" if supported(x0, r0, w, eps) else "baseline-fallback"
+    streams = [torch.cuda.Stream(device=device) for _ in range(2)]
+    results = []
+    for stream in streams:
+        xc, rc = x0.clone(), r0.clone()
+        with torch.cuda.stream(stream):
+            if route == "mctriton":
+                fused_add_rmsnorm_candidate(xc, rc, w, eps)
+            else:
+                fused_add_rmsnorm_baseline(xc, rc, w, eps)
+            done = torch.cuda.Event()
+            done.record(stream)
+        done.synchronize()
+        results.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+    # Switch back to the default stream: a cached stream handle must not leak.
+    xc, rc = x0.clone(), r0.clone()
+    if route == "mctriton":
+        fused_add_rmsnorm_candidate(xc, rc, w, eps)
+    else:
+        fused_add_rmsnorm_baseline(xc, rc, w, eps)
+    torch.cuda.synchronize()
+    results.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+    ok = all(results)
+    return {
+        "id": "probe__stream_switch__4x4096",
+        "route": route,
+        "stream_checks": results,
         "ok": ok,
     }, ok
 
@@ -215,7 +307,7 @@ def strided_probe(device, seed):
     xc, rc = big_c[:, :4096], big_c[:, 4096:]
     x0, r0 = xb.clone(), rb.clone()
     fused_add_rmsnorm_baseline(xb, rb, w, 1e-6)
-    route = "mctriton" if supported(xc, rc, w) else "baseline-fallback"
+    route = "mctriton" if supported(xc, rc, w, 1e-6) else "baseline-fallback"
     if route == "mctriton":
         fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
     else:
@@ -259,17 +351,28 @@ def main() -> int:
               f"{cb['x']['max_abs']:9.2e} {cb['residual']['max_abs']:9.2e} {co['x']['max_abs']:9.2e} "
               f"{'PASS' if ok else 'FAIL':>4} {row['route']}")
 
-    for probe in (aliasing_probe, strided_probe):
+    def print_probe(row, ok):
+        print(f"{row['id'][-56:]:>56} {'':>9} {'':>9} {'':>9} {'':>9} {'':>9} "
+              f"{'PASS' if ok else 'FAIL':>4} {row['route']}")
+
+    for probe in (strided_probe, guard_probe, stream_probe):
         row, ok = probe(device, args.seed + 9999)
         all_ok = all_ok and ok
         rows.append(row)
-        print(f"{row['id'][-56:]:>56} {'':>9} {'':>9} {'':>9} {'':>9} {'':>9} "
-              f"{'PASS' if ok else 'FAIL':>4} {row['route']}")
+        print_probe(row, ok)
+
+    alias_rows, alias_ok = aliasing_probes(device, args.seed + 9999)
+    for row in alias_rows:
+        rows.append(row)
+        print_probe(row, row["ok"])
+    all_ok = all_ok and alias_ok
 
     # Read the loaded binary AFTER the baseline has run: the AOT module is
     # loaded lazily on first call, so an earlier read sees nothing.
     binary_path = loaded_binary_path()
     print(f"\nbaseline binary: {binary_path}")
+    meta = candidate_metadata()
+    print(f"candidate metadata: {meta}")
     report = {
         "task": TASK_ROOT.name,
         "baseline_kind": "binary_api",
@@ -277,6 +380,7 @@ def main() -> int:
         "tolerance": {"atol": ATOL, "rtol": RTOL},
         "torch": torch.__version__,
         "device": torch.cuda.get_device_name(device),
+        "candidate_metadata": meta,
         "all_ok": all_ok,
         "rows": rows,
     }

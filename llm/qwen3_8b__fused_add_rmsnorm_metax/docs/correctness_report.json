@@ -8,6 +8,18 @@
   },
   "torch": "2.10.0+metax3.10.1.3",
   "device": "MetaX C500",
+  "candidate_metadata": {
+    "captured_m": 4,
+    "hidden": 2048,
+    "device": 0,
+    "num_warps": 4,
+    "block": 2048,
+    "even": true,
+    "launch_path": "cached-run",
+    "n_regs": 60,
+    "n_spills": 0,
+    "triton_version": "3.6.0"
+  },
   "all_ok": true,
   "rows": [
     {
@@ -1886,21 +1898,152 @@
       "ok": true
     },
     {
-      "id": "probe__alias_x_is_residual__4x4096",
+      "id": "edge__masked_n6144__4x6144",
+      "observed_calls": 0,
+      "production": false,
       "route": "mctriton",
-      "candidate_vs_baseline": {
-        "max_abs": 0.0,
-        "max_rel": 0.0,
-        "rms": 0.0,
-        "nan": false,
-        "inf": false
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
       },
-      "candidate_vs_oracle_norm2x": {
-        "max_abs": 0.0,
-        "max_rel": 0.0,
-        "rms": 0.0,
-        "nan": false,
-        "inf": false
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated_baseline": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__pow2_n2048__4x2048",
+      "observed_calls": 0,
+      "production": false,
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated_baseline": true
       },
       "ok": true
     },
@@ -1938,6 +2081,116 @@
           "nan": false,
           "inf": false
         }
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__guard_negative_cases__4x4096",
+      "route": "guard-only",
+      "cases": {
+        "normal_contract": {
+          "got": true,
+          "expected": true
+        },
+        "exact_alias": {
+          "got": true,
+          "expected": true
+        },
+        "fp16_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "cpu_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "non_contiguous_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "short_weight_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "wrong_weight_ndim_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "bad_eps_type_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "partial_overlap_rejected": {
+          "got": false,
+          "expected": false
+        }
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__stream_switch__4x4096",
+      "route": "mctriton",
+      "stream_checks": [
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "id": "probe__alias_x_is_residual__1x4096",
+      "route": "mctriton",
+      "candidate_vs_baseline": {
+        "max_abs": 0.0,
+        "max_rel": 0.0,
+        "rms": 0.0,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.0,
+        "max_rel": 0.0,
+        "rms": 0.0,
+        "nan": false,
+        "inf": false
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alias_x_is_residual__4x4096",
+      "route": "mctriton",
+      "candidate_vs_baseline": {
+        "max_abs": 0.001953125,
+        "max_rel": 0.006211180239915848,
+        "rms": 1.52587890625e-05,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.001953125,
+        "max_rel": 0.006211180239915848,
+        "rms": 1.52587890625e-05,
+        "nan": false,
+        "inf": false
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alias_x_is_residual__8192x4096",
+      "route": "mctriton",
+      "candidate_vs_baseline": {
+        "max_abs": 0.03125,
+        "max_rel": 0.0078125,
+        "rms": 1.4073336387809832e-05,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.03125,
+        "max_rel": 0.007751937955617905,
+        "rms": 1.4311585800896864e-05,
+        "nan": false,
+        "inf": false
       },
       "ok": true
     }

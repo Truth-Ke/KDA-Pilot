@@ -24,13 +24,17 @@ Two things are optimized, mattering in different regimes:
    CompiledKernel.run. Decode (M=1) is 5328 of 7272 captured production calls,
    so dispatch is the dominant regime.
 
-The direct launch is only valid for the exact specialization the kernel was
-compiled against. The cache key covers everything Triton specializes on that
-can vary here: grid extent, hidden size, row strides, device index, and the
-16-byte alignment class of every pointer. A key miss goes through the normal
-JIT path, which compiles (or reuses) the right specialization and hands back
-the exact CompiledKernel used. bound_args INCLUDES the constexpr arguments
-(BLOCK, EVEN) in signature order.
+Safety of the private ABI: the direct launch is only attempted when the
+installed mcTriton is the tested major.minor and the CompiledKernel exposes the
+run/function/packed_metadata attributes. Otherwise the normal `kernel[grid]`
+launch is used. The cache key covers everything Triton specializes on that can
+vary on this contract: M, hidden size, device index, and the 16-byte alignment
+class of the pointers. Contiguity and the fixed bf16 dtypes are enforced by
+supported(), so the row strides are exactly N. A key miss goes through the
+normal JIT path under `torch.cuda.device(device)`, which compiles (or reuses)
+the right specialization and initializes the device module handles there; the
+cached path passes that device's raw stream on every call, so a stream switch
+is honored and no stale stream handle is ever reused.
 
 The current stream is read on every call: a cached stream would silently
 launch on the wrong stream if the caller switched.
@@ -41,6 +45,12 @@ from __future__ import annotations
 import torch
 import triton
 import triton.language as tl
+
+# Hidden sizes beyond this are not part of the captured contract and would
+# produce an impractically wide single-program block; fall back instead.
+_MAX_HIDDEN = 16384
+# row * stride_x is int32 inside the kernel; keep the product in range.
+_MAX_NUMEL = (1 << 31) - 1
 
 
 @triton.jit
@@ -90,7 +100,22 @@ def _fused_add_rmsnorm_kernel(
 def _num_warps_for(M: int) -> int:
     return 2 if 384 <= M < 1024 else 4
 
-_launchers: dict[tuple, tuple] = {}
+
+def _raw_run_supported() -> bool:
+    """The cached direct launch is a private mcTriton ABI. Only use it on the
+    tested major.minor and when the attributes we bind are present."""
+    if not hasattr(torch._C, "_cuda_getCurrentRawStream"):
+        return False
+    parts = triton.__version__.split(".")
+    try:
+        return (int(parts[0]), int(parts[1])) == (3, 6)
+    except (IndexError, ValueError):
+        return False
+
+
+_RAW_RUN_OK = _raw_run_supported()
+_launchers: dict[tuple, dict] = {}
+_last_metadata: dict = {}
 _raw_stream = torch._C._cuda_getCurrentRawStream
 
 
@@ -102,59 +127,128 @@ def fused_add_rmsnorm_candidate(
 ) -> None:
     """In-place: residual <- bf16(x+residual); x <- bf16(rmsnorm(x+residual)*w)."""
     M, N = x.shape
-    stride_x = x.stride(0)
-    stride_r = residual.stride(0)
     device = x.device.index
+    # Contiguity is guaranteed by supported(); row strides are therefore N.
+    # The alignment mask captures Triton's 16-byte pointer divisibility class.
+    align_mask = (x.data_ptr() | residual.data_ptr() | weight.data_ptr()) & 15
+    key = (M, N, device, align_mask)
 
-    # Everything Triton specializes on that can vary here. dtypes are fixed by
-    # supported(); BLOCK/EVEN are functions of N, num_warps a function of M --
-    # all covered by the key. The device index is part of the key: a kernel
-    # compiled for one card is not valid on another, and capability must follow
-    # the TENSOR's device.
-    key = (
-        M, N, stride_x, stride_r, device,
-        x.data_ptr() % 16 == 0,
-        residual.data_ptr() % 16 == 0,
-        weight.data_ptr() % 16 == 0,
-    )
     entry = _launchers.get(key)
     if entry is None:
         block = triton.next_power_of_2(N)
+        even = block == N
+        num_warps = _num_warps_for(M)
         # First compile must happen in the tensor's device context, or the
         # binary can be built for the wrong card. This call also launches the
         # kernel on the real arguments, so the mutation happens exactly once.
         with torch.cuda.device(device):
             kernel = _fused_add_rmsnorm_kernel[(M,)](
-                x, residual, weight, stride_x, stride_r, N, eps,
-                BLOCK=block, EVEN=(block == N), num_warps=_num_warps_for(M),
+                x, residual, weight, N, N, N, eps,
+                BLOCK=block, EVEN=even, num_warps=num_warps,
             )
-        _launchers[key] = (kernel.run, kernel.function, kernel.packed_metadata,
-                           block, block == N)
+            # Force device module-handle initialization here, under the right
+            # device, so a later cached run cannot lazily load on another card.
+            init_handles = getattr(kernel, "_init_handles", None)
+            if callable(init_handles):
+                init_handles()
+        use_raw = (
+            _RAW_RUN_OK
+            and hasattr(kernel, "run")
+            and hasattr(kernel, "function")
+            and hasattr(kernel, "packed_metadata")
+        )
+        entry = {
+            "kernel": kernel,
+            "use_raw": use_raw,
+            "run": getattr(kernel, "run", None),
+            "function": getattr(kernel, "function", None),
+            "packed_metadata": getattr(kernel, "packed_metadata", None),
+            "block": block,
+            "even": even,
+            "num_warps": num_warps,
+        }
+        _launchers[key] = entry
+        _last_metadata.clear()
+        _last_metadata.update({
+            "captured_m": M,
+            "hidden": N,
+            "device": device,
+            "num_warps": num_warps,
+            "block": block,
+            "even": even,
+            "launch_path": "cached-run" if use_raw else "kernel-grid",
+            "n_regs": getattr(kernel, "n_regs", None),
+            "n_spills": getattr(kernel, "n_spills", None),
+            "triton_version": triton.__version__,
+        })
         return
 
-    run, function, packed_metadata, block, even = entry
-    # torch.cuda.current_stream() costs ~4 us on this MACA build -- more than
-    # the entire kernel launch. _cuda_getCurrentRawStream returns the same
-    # handle for ~0.1 us and is what Inductor uses for the same reason.
-    run(
-        M, 1, 1, _raw_stream(device), function, packed_metadata,
-        None, None, None,
-        x, residual, weight, stride_x, stride_r, N, eps, block, even,
-    )
+    if entry["use_raw"]:
+        # torch.cuda.current_stream() costs ~4 us on this MACA build -- more
+        # than the entire kernel launch. _cuda_getCurrentRawStream returns the
+        # same handle for ~0.1 us and is what Inductor uses for the same reason.
+        entry["run"](
+            M, 1, 1, _raw_stream(device), entry["function"],
+            entry["packed_metadata"], None, None, None,
+            x, residual, weight, N, N, N, eps, entry["block"], entry["even"],
+        )
+    else:
+        entry["kernel"][(M,)](
+            x, residual, weight, N, N, N, eps,
+            BLOCK=entry["block"], EVEN=entry["even"],
+            num_warps=entry["num_warps"],
+        )
 
 
-def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor) -> bool:
-    """Dispatch guard: 2D bf16, contiguous x/residual, unit-stride weight.
-    Anything else falls back to the deployed baseline. Exact x/residual
-    aliasing is allowed only because the deployed kernel and this kernel
-    provably agree on it (both load the row before either store; verified in
-    bench/correctness.py). Partial overlap is a race in BOTH implementations
-    and never occurs in the captured deployment."""
-    return (
-        x.dim() == 2
-        and x.dtype == residual.dtype == weight.dtype == torch.bfloat16
-        and x.is_contiguous()
-        and residual.is_contiguous()
-        and weight.stride(0) == 1
-        and x.shape == residual.shape
-    )
+def candidate_metadata() -> dict:
+    """Most recent compiled-specialization metadata, for benchmark provenance."""
+    return dict(_last_metadata)
+
+
+def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
+              eps: float) -> bool:
+    """Dispatch guard: this kernel is only valid for the captured contract.
+
+    Requires 2D bf16 CUDA tensors on the same device, contiguous x/residual,
+    a unit-stride 1-D weight of the same hidden size, an int32-safe element
+    count, a bounded hidden size, and a Python scalar eps. Exact x/residual
+    aliasing (x is residual) is allowed because the deployed kernel and this
+    kernel provably agree on it (both load the row before either store;
+    verified in bench/correctness.py). Partial overlap is a race in BOTH
+    implementations and is rejected here.
+    """
+    if not (isinstance(x, torch.Tensor) and isinstance(residual, torch.Tensor)
+            and isinstance(weight, torch.Tensor)):
+        return False
+    if x.dtype != torch.bfloat16 or residual.dtype != torch.bfloat16 \
+            or weight.dtype != torch.bfloat16:
+        return False
+    if x.device.type != "cuda" or residual.device != x.device or weight.device != x.device:
+        return False
+    if x.dim() != 2 or weight.dim() != 1 or residual.dim() != 2:
+        return False
+    if x.shape != residual.shape:
+        return False
+    M, N = x.shape
+    if M <= 0 or N <= 0 or N > _MAX_HIDDEN:
+        return False
+    if x.numel() > _MAX_NUMEL:
+        return False
+    if not x.is_contiguous() or not residual.is_contiguous():
+        return False
+    if weight.stride(0) != 1 or weight.numel() != N:
+        return False
+    if not isinstance(eps, (int, float)) or isinstance(eps, bool):
+        return False
+    # Exact aliasing is the captured-and-verified case. Any other shared
+    # storage with overlapping byte ranges is undefined in both implementations.
+    if x.data_ptr() != residual.data_ptr():
+        sx, sr = x.untyped_storage(), residual.untyped_storage()
+        if sx.data_ptr() == sr.data_ptr():
+            x0 = x.data_ptr()
+            x1 = x0 + x.numel() * x.element_size()
+            r0 = residual.data_ptr()
+            r1 = r0 + residual.numel() * residual.element_size()
+            if x0 < r1 and r0 < x1:
+                return False
+    return True

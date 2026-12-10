@@ -352,9 +352,14 @@ def _stats_dict(stats: Stats) -> dict[str, Any]:
 
 def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
     adapter = _load_adapter()
+    # Isolation gate AFTER the adapter import: if sgl_kernel/flashinfer pulled
+    # in sglang, this is the point where it becomes visible.
+    metax_gate.assert_no_banned_imports()
     device = torch.device(args.device)
     torch.cuda.set_device(device)
     torch.set_grad_enabled(False)
+    physical_id = metax_gate.assert_device_identity()
+    metax_gate.assert_runtime_device(physical_id)
 
     # In-place delta: optional per-side fresh-state preparation hooks.
     prep_b = getattr(adapter, "prepare_baseline", None)
@@ -474,11 +479,37 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     baseline = _stats(baseline_samples, baseline_inner)
     candidate = _stats(candidate_samples, candidate_inner)
     speedup = baseline.median_us / candidate.median_us if candidate.median_us > 0 else math.inf
+
+    route = candidate_meta = binary_path = binary_sha = None
+    route_fn = getattr(adapter, "candidate_route", None)
+    if route_fn is not None:
+        try:
+            route = route_fn(inputs)
+        except Exception:
+            route = None
+    meta_fn = getattr(adapter, "candidate_metadata", None)
+    if meta_fn is not None:
+        try:
+            candidate_meta = meta_fn()
+        except Exception:
+            candidate_meta = None
+    binary_fn = getattr(adapter, "loaded_binary_path", None)
+    if binary_fn is not None:
+        try:
+            binary_path = binary_fn()
+            binary_sha = _sha256_file(Path(binary_path))
+        except Exception:
+            pass
+
     return {
         "id": workload_id,
         "status": "PASSED",
         "production": bool(workload.get("production", True)),
         "workload": workload,
+        "route": route,
+        "candidate_metadata": candidate_meta,
+        "baseline_binary": binary_path,
+        "baseline_binary_sha256": binary_sha,
         "baseline": _stats_dict(baseline),
         "candidate": _stats_dict(candidate),
         "baseline_wall_us": baseline_wall_samples,
@@ -493,7 +524,6 @@ def _worker_main(
     result_queue: Any,
 ) -> None:
     try:
-        metax_gate.assert_no_banned_imports()
         ns = argparse.Namespace(**args_dict)
         result_queue.put(_run_one_workload(workload, ns))
     except BaseException:
@@ -577,7 +607,75 @@ def _nvidia_smi() -> str:
         return f"unavailable: {exc}"
 
 
+def _sha256_file(path: Path) -> str | None:
+    try:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+    except OSError:
+        return None
+
+
+def _git_value(*args: str) -> str | None:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), *args], text=True,
+            stderr=subprocess.DEVNULL, timeout=30,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _package_version(name: str) -> str | None:
+    try:
+        import importlib.metadata as metadata
+
+        return metadata.version(name)
+    except Exception:
+        return None
+
+
+def _module_version(name: str) -> str | None:
+    """Fallback for packages that ship no importlib metadata (sgl_kernel)."""
+    try:
+        module = __import__(name)
+        return getattr(module, "__version__", None)
+    except Exception:
+        return None
+
+
+def _maca_version() -> str | None:
+    try:
+        text = subprocess.check_output(["mx-smi"], text=True, timeout=30)
+        for line in text.splitlines():
+            if "MACA Version:" in line:
+                return line.split("MACA Version:", 1)[1].strip().split()[0]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def _triton_cache_dir() -> str | None:
+    try:
+        import triton.runtime.cache as triton_cache
+
+        return os.environ.get("TRITON_CACHE_DIR") or str(triton_cache.default_cache_dir())
+    except Exception:
+        return None
+
+
 def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> dict[str, Any]:
+    candidate_source = ROOT / "solution" / "fused_add_rmsnorm_mctriton.py"
+    workloads_path = BENCH_DIR / "workloads.json"
+    capture_path = os.environ.get(
+        "KDA_CAPTURE_PATH", "/tmp/kda-metax/capture/all-calls.jsonl")
+    capture_file = Path(capture_path)
+    dirty = _git_value("status", "--porcelain", "--", ".")
+    env_dirty = os.environ.get("KDA_GIT_DIRTY")
+    git_dirty = (env_dirty.lower() in ("1", "true", "yes")) if env_dirty else bool(dirty)
+    git_commit = os.environ.get("KDA_GIT_COMMIT") or _git_value("rev-parse", "HEAD")
     return {
         "task_dir": str(ROOT),
         "command": " ".join(sys.argv),
@@ -589,6 +687,26 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "gpu": _gpu_name(),
         "smi_tool": _smi_tool(),
         "device_smi_before": _nvidia_smi(),
+        "git_commit": git_commit,
+        "git_dirty": git_dirty,
+        "git_status": dirty,
+        "candidate_source": str(candidate_source),
+        "candidate_source_sha256": _sha256_file(candidate_source),
+        "workloads_sha256": _sha256_file(workloads_path),
+        "capture_path": capture_path if capture_file.exists() else None,
+        "capture_sha256": _sha256_file(capture_file) if capture_file.exists() else None,
+        "versions": {
+            "torch": torch.__version__,
+            "triton": _package_version("triton"),
+            "sgl_kernel": _package_version("sgl_kernel") or _module_version("sgl_kernel"),
+            "flashinfer": _package_version("flashinfer"),
+            "mcoplib": _package_version("mcoplib"),
+        },
+        "maca_sdk": _maca_version(),
+        "triton_cache_dir": _triton_cache_dir(),
+        "triton_enable_persistent_autotune_configs": os.environ.get(
+            "TRITON_ENABLE_PERSISTENT_AUTOTUNE_CONFIGS"),
+        "triton_autotune_config_path": os.environ.get("TRITON_AUTOTUNE_CONFIG_PATH"),
         "workload_count": len(workloads),
         "settings": {
             "warmup_runs": args.warmup_runs,
@@ -602,20 +720,41 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
     }
 
 
-def _headline(results: list[dict[str, Any]]) -> dict[str, Any]:
+def _regime_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Per-regime descriptive summary. Deliberately no cross-regime geomean."""
     passed = [r for r in results if r.get("status") == "PASSED"]
     production = [r for r in passed if r.get("production", True)]
-    speedups = [float(r["speedup"]) for r in production if float(r["speedup"]) > 0]
-    if not speedups:
-        return {"production_workloads": len(production), "geomean_speedup": None}
-    log_mean = sum(math.log(x) for x in speedups) / len(speedups)
-    return {
-        "production_workloads": len(production),
-        "geomean_speedup": math.exp(log_mean),
-        "arithmetic_mean_speedup": statistics.mean(speedups),
-        "min_speedup": min(speedups),
-        "max_speedup": max(speedups),
-    }
+
+    def geomean(values: list[float]) -> float | None:
+        return math.exp(sum(math.log(v) for v in values) / len(values)) if values else None
+
+    regimes: dict[str, Any] = {}
+    for name, predicate in (
+        ("decode", lambda m: m <= 8),
+        ("prefill", lambda m: m > 8),
+    ):
+        rows = []
+        for r in production:
+            try:
+                m = int(r["workload"]["tensors"]["arg.0"]["shape"][0])
+            except (KeyError, TypeError, IndexError, ValueError):
+                continue
+            if predicate(m):
+                rows.append(r)
+        speedups = [float(r["speedup"]) for r in rows if float(r["speedup"]) > 0]
+        calls = [int(r["workload"].get("observed_calls", 0)) for r in rows]
+        total_calls = sum(calls)
+        call_weighted = (
+            math.exp(sum(c * math.log(s) for c, s in zip(calls, speedups)) / total_calls)
+            if total_calls > 0 and speedups else None
+        )
+        regimes[name] = {
+            "production_rows": len(rows),
+            "production_calls": total_calls,
+            "wall_geomean_equal_weight": geomean(speedups),
+            "wall_geomean_call_weighted": call_weighted,
+        }
+    return regimes
 
 
 def _load_workloads(path: Path, only: list[str] | None) -> list[dict[str, Any]]:
@@ -660,12 +799,14 @@ def main() -> int:
         raise SystemExit(f"no workloads selected from {args.workloads}")
 
     physical_id = metax_gate.assert_device_identity()
+    runtime_device = metax_gate.assert_runtime_device(physical_id)
     idle_before = metax_gate.assert_idle(physical_id, "start")
     _poison_self_test()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     provenance = _provenance(args, workloads)
     provenance["physical_gpu_id"] = physical_id
+    provenance["runtime_device"] = runtime_device
     provenance["idle_before"] = idle_before
     results: list[dict[str, Any]] = []
     with args.out.open("w") as f:
@@ -689,7 +830,8 @@ def main() -> int:
 
         summary = {
             "event": "summary",
-            "headline": _headline(results),
+            # Per-regime only; the cross-regime headline was deliberately removed.
+            "regimes": _regime_summary(results),
             "passed": sum(r.get("status") == "PASSED" for r in results),
             "total": len(results),
             "device_smi_after": _nvidia_smi(),

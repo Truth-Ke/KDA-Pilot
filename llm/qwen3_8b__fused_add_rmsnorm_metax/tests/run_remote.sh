@@ -28,6 +28,9 @@ case "${1:-}" in
   tune)
     "$PY" tests/tune_warps.py
     ;;
+  envelope)
+    "$PY" tests/bench_envelope.py --json docs/envelope.json
+    ;;
   probe)
     "$PY" tests/probe_deployed.py
     ;;

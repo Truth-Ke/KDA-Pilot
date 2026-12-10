@@ -109,6 +109,45 @@ def assert_idle(physical_id: int, stage: str) -> dict:
     return state
 
 
+def _normalise_uuid(value: object) -> str:
+    text = str(value).strip()
+    return text[4:] if text.upper().startswith("GPU-") else text
+
+
+def mx_smi_uuid(physical_id: int) -> str | None:
+    """Physical UUID of one GPU from `mx-smi -L` (the identity source of truth)."""
+    text = subprocess.check_output(["mx-smi", "-L"], text=True, timeout=30)
+    prefix = f"GPU#{physical_id} "
+    for line in text.splitlines():
+        if line.startswith(prefix):
+            marker = "UUID: "
+            if marker in line:
+                return line.split(marker, 1)[1].split(")", 1)[0].strip()
+    return None
+
+
+def assert_runtime_device(physical_id: int) -> dict:
+    """The runtime's visible device 0 must be the pinned physical GPU.
+
+    CUDA_VISIBLE_DEVICES renumbers the card to logical cuda:0, so a visibility
+    mix-up would silently attribute a run to the wrong physical device. The
+    UUID survives the renumbering; compare it with the mx-smi identity.
+    """
+    import torch
+
+    expected = mx_smi_uuid(physical_id)
+    if expected is None:
+        raise SystemExit(f"could not read the UUID of physical GPU {physical_id} from mx-smi -L")
+    props = torch.cuda.get_device_properties(0)
+    got = _normalise_uuid(getattr(props, "uuid", ""))
+    if got != _normalise_uuid(expected):
+        raise SystemExit(
+            f"runtime device 0 UUID {got!r} != mx-smi physical GPU {physical_id} "
+            f"UUID {expected!r}; refusing to attribute measurements"
+        )
+    return {"physical_id": physical_id, "uuid": expected, "name": props.name}
+
+
 def assert_no_banned_imports() -> None:
     import sys
 

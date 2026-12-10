@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Verdict from results.jsonl. The exit code is the decision, not prose.
+"""Per-regime verdict from results.jsonl. The exit code is the decision.
 
-Three gates, per the KDA-Pilot promotion discipline:
-  1. no failed rows,
-  2. headline geomean over production rows > 1.0,
-  3. no unexplained row below the regression floor.
+Decode and prefill are scored and judged SEPARATELY. There is deliberately no
+cross-regime headline geomean: the two regimes have different active bounds
+(decode is dispatch-bound, prefill is bandwidth-bound), so collapsing them
+would hide which regime carries the result.
 
-The floor is a TASK-level judgement, not a global constant. It must be set
-from this chip's measured A/A artifact spread, never copied from a B200 task.
+Regime boundary (fixed by the captured workload, not by scenario labels):
+  * decode  : captured M <= 8 (the serving decode batch sizes observed)
+  * prefill : captured M > 8
 
-C500 measurement: an A/A run (KDA_AA=1, baseline on both sides) over the 13
-production rows gave wall geomean 1.0045 with min 0.965 and max 1.038. Identical
-code therefore reads as low as 0.965 on this chip, so a 0.97 floor borrowed
-from B200 would reject pure measurement noise. The floor is set to 0.96, just
-below the observed A/A minimum. See docs/run_log.md.
+For each regime:
+  * equal-weight wall geomean over its production rows,
+  * within-regime call-weighted wall geomean (observed_calls weights),
+  * a verdict: GO only when the equal-weight wall geomean >= the 1.2x target;
+    parity or regression is NO-GO with a named active bound.
+The floor is a TASK-level judgement derived from this chip's measured A/A
+spread, never copied from another chip.
 
-Reports event and wall separately. Wall is the primary metric for standalone
-operator call cost on this task; event explains the kernel change.
-
-    python bench/summarize_results.py [--floor 0.97] [--self-test]
+    python bench/summarize_results.py [--floor 0.96] [--self-test]
 """
 
 from __future__ import annotations
@@ -30,6 +30,80 @@ import statistics
 from pathlib import Path
 
 BENCH_DIR = Path(__file__).resolve().parent
+DECODE_MAX_M = 8
+TARGET = 1.2
+
+
+def _captured_m(row: dict) -> int:
+    w = row.get("workload") or {}
+    try:
+        return int(w["tensors"]["arg.0"]["shape"][0])
+    except (KeyError, TypeError, IndexError, ValueError):
+        raise SystemExit(
+            f"row {row.get('id')!r} carries no captured M; refusing to score it"
+        )
+
+
+def _captured_calls(row: dict) -> int:
+    w = row.get("workload") or {}
+    try:
+        return int(w.get("observed_calls", 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _regime_name(m: int) -> str:
+    return "decode" if m <= DECODE_MAX_M else "prefill"
+
+
+def _geomean(values: list[float]) -> float | None:
+    return math.exp(sum(math.log(v) for v in values) / len(values)) if values else None
+
+
+def _call_weighted(values: list[float], weights: list[int]) -> float | None:
+    total = sum(weights)
+    if not values or total <= 0:
+        return None
+    return math.exp(sum(w * math.log(v) for v, w in zip(values, weights)) / total)
+
+
+def _score_rows(rows: list[dict], floor: float) -> dict:
+    """rows are PASSED per-row records with M/calls/speedups attached."""
+    walls = [r["wall_speedup"] for r in rows]
+    events = [r["event_speedup"] for r in rows]
+    calls = [r["observed_calls"] for r in rows]
+    geomean = _geomean(walls)
+    below_floor = [r for r in rows if r["wall_speedup"] < floor]
+    below_target = [r for r in rows if r["wall_speedup"] < TARGET]
+    gates = {
+        "no_failed_rows": True,  # failed rows are excluded before this call
+        "wall_geomean_at_least_target": bool(geomean is not None and geomean >= TARGET),
+        "no_row_below_floor": not below_floor,
+    }
+    verdict = "GO" if all(gates.values()) else "NO-GO"
+    if verdict == "GO":
+        reason = None
+    elif geomean is not None and geomean < 1.0:
+        reason = f"regime wall geomean {geomean:.4f} is parity or worse"
+    elif geomean is not None and geomean < TARGET:
+        reason = f"regime wall geomean {geomean:.4f} is below the {TARGET}x target"
+    else:
+        reason = "regime has a row below the regression floor"
+    return {
+        "production_rows": len(rows),
+        "production_calls": sum(calls),
+        "rows": rows,
+        "wall_geomean": geomean,
+        "event_geomean": _geomean(events),
+        "wall_call_weighted_geomean": _call_weighted(walls, calls),
+        "wall_min": min(walls, default=None),
+        "wall_max": max(walls, default=None),
+        "below_floor_rows": [r["id"] for r in below_floor],
+        "below_target_rows": [r["id"] for r in below_target],
+        "gates": gates,
+        "verdict": verdict,
+        "verdict_reason": reason,
+    }
 
 
 def summarize(rows: list[dict], floor: float) -> dict:
@@ -39,12 +113,16 @@ def summarize(rows: list[dict], floor: float) -> dict:
     for r in results:
         if r.get("status") != "PASSED":
             continue
+        m = _captured_m(r)
         b_ev = r["baseline"]["median_us"]
         c_ev = r["candidate"]["median_us"]
         b_wl = statistics.median(r["baseline_wall_us"])
         c_wl = statistics.median(r["candidate_wall_us"])
         per_row.append({
             "id": r["id"],
+            "regime": _regime_name(m),
+            "captured_m": m,
+            "observed_calls": _captured_calls(r),
             "production": r.get("production", True),
             "baseline_event_us": b_ev,
             "candidate_event_us": c_ev,
@@ -54,57 +132,101 @@ def summarize(rows: list[dict], floor: float) -> dict:
             "wall_speedup": b_wl / c_wl if c_wl > 0 else float("inf"),
         })
 
-    prod = [r for r in per_row if r["production"]]
+    production = [r for r in per_row if r["production"]]
+    regimes = {}
+    for name, bound in (("decode", "M <= 8"), ("prefill", "M > 8")):
+        regime_rows = [r for r in production if r["regime"] == name]
+        scored = _score_rows(regime_rows, floor)
+        scored["boundary"] = bound
+        if failed:
+            scored["gates"]["no_failed_rows"] = False
+            scored["verdict"] = "NO-GO"
+            scored["verdict_reason"] = "the run contains failed rows"
+        regimes[name] = scored
 
-    def geomean(values):
-        return math.exp(sum(math.log(v) for v in values) / len(values)) if values else None
-
-    below_floor = [r for r in prod if r["wall_speedup"] < floor]
-    headline = {
-        "production_rows": len(prod),
-        "wall_geomean": geomean([r["wall_speedup"] for r in prod]),
-        "event_geomean": geomean([r["event_speedup"] for r in prod]),
-        "wall_min": min((r["wall_speedup"] for r in prod), default=None),
-        "wall_max": max((r["wall_speedup"] for r in prod), default=None),
-    }
-    gates = {
-        "no_failed_rows": not failed,
-        "wall_geomean_above_1": bool(headline["wall_geomean"] and headline["wall_geomean"] > 1.0),
-        "no_unexplained_below_floor": not below_floor,
-    }
+    promote = bool(
+        not failed
+        and all(regimes[name]["verdict"] == "GO" for name in ("decode", "prefill"))
+    )
+    # Deliberately no cross-regime headline geomean: the verdict is per regime.
     return {
         "floor": floor,
-        "headline": headline,
-        "gates": gates,
-        "promote": all(gates.values()),
+        "target": TARGET,
+        "decode_max_m": DECODE_MAX_M,
+        "regimes": regimes,
+        "promote": promote,
         "failed_rows": [r["id"] for r in failed],
-        "below_floor_rows": [r["id"] for r in below_floor],
         "rows": per_row,
     }
 
 
 def self_test() -> int:
-    """Prove the judge itself works: a failing row and a sub-floor row must
-    both block promotion, and a clean run must pass."""
-    def row(rid, b, c, status="PASSED", production=True):
-        return {"event": "result", "id": rid, "status": status, "production": production,
+    """Prove the judge works: each regime is gated independently, and no
+    aggregate headline is emitted."""
+    def row(rid, m, b, c, calls=10, production=True, status="PASSED"):
+        workload = {
+            "id": rid,
+            "production": production,
+            "tensors": {
+                "arg.0": {"shape": [m, 4096]},
+                "arg.1": {"shape": [m, 4096]},
+                "arg.2": {"shape": [4096]},
+            },
+            "args": [None, None, None, 1e-6],
+            "observed_calls": calls,
+        }
+        return {"event": "result", "id": rid, "status": status,
+                "production": production, "workload": workload,
                 "baseline": {"median_us": b}, "candidate": {"median_us": c},
                 "baseline_wall_us": [b], "candidate_wall_us": [c]}
 
+    decode_ok = [row("d1", 1, 10, 8), row("d2", 8, 10, 8)]
+    prefill_ok = [row("p1", 721, 10, 6), row("p2", 8192, 10, 6)]
     cases = [
-        ("clean win", [row("a", 10, 5)], True),
-        ("failed row", [row("a", 10, 5), row("b", 10, 5, status="INCORRECT")], False),
-        ("regression", [row("a", 10, 20)], False),
-        ("below floor", [row("a", 10, 10.5)], False),
-        ("non-prod ignored", [row("a", 10, 5), row("w", 10, 20, production=False)], True),
+        ("both regimes GO", decode_ok + prefill_ok, True),
+        ("decode below target", [row("d1", 1, 10, 9)] + prefill_ok, False),
+        ("prefill below target", decode_ok + [row("p1", 721, 10, 9)], False),
+        ("decode regression", [row("d1", 1, 10, 11)] + prefill_ok, False),
+        ("failed row", decode_ok + prefill_ok + [row("bad", 1, 10, 5, status="INCORRECT")], False),
+        ("warmup-only ignored", decode_ok + prefill_ok
+         + [row("w", 1, 10, 100, production=False)], True),
     ]
     ok = True
     for name, rows, expected in cases:
-        got = summarize(rows, 0.97)["promote"]
-        good = got == expected
+        report = summarize(rows, 0.96)
+        got = report["promote"]
+        no_headline = "headline" not in report and "wall_geomean" not in report
+        good = got == expected and no_headline
         ok = ok and good
-        print(f"  self-test {name:22s} expected={expected} got={got} {'OK' if good else 'FAIL'}")
+        print(f"  self-test {name:22s} expected={expected} got={got} "
+              f"no_aggregate_headline={no_headline} {'OK' if good else 'FAIL'}")
     return 0 if ok else 1
+
+
+def _print_regime(name: str, block: dict) -> None:
+    print(f"\n== {name.upper()} ({block['boundary']}) ==")
+    print(f"{'id':>50} {'M':>5} {'calls':>6} {'b_wall':>8} {'c_wall':>8} "
+          f"{'wall_sp':>8} {'ev_sp':>7}")
+    for r in sorted(block["rows"], key=lambda x: x["captured_m"]):
+        print(f"{r['id'][-50:]:>50} {r['captured_m']:>5} {r['observed_calls']:>6} "
+              f"{r['baseline_wall_us']:8.2f} {r['candidate_wall_us']:8.2f} "
+              f"{r['wall_speedup']:8.3f} {r['event_speedup']:7.3f}")
+    print(f"production rows: {block['production_rows']}  "
+          f"production calls: {block['production_calls']}")
+    if block["wall_geomean"] is None:
+        print("no PASSED production rows; nothing to score")
+    else:
+        print(f"wall geomean (equal-weight): {block['wall_geomean']:.4f}  "
+              f"min {block['wall_min']:.3f}  max {block['wall_max']:.3f}")
+        cw = block["wall_call_weighted_geomean"]
+        print(f"wall geomean (call-weighted): {cw:.4f}" if cw is not None
+              else "wall geomean (call-weighted): n/a")
+        print(f"event geomean (equal-weight): {block['event_geomean']:.4f}")
+    for gate, passed in block["gates"].items():
+        print(f"  gate {gate:32s} {'PASS' if passed else 'FAIL'}")
+    print(f"VERDICT [{name}]: {block['verdict']}")
+    if block.get("verdict_reason"):
+        print(f"  reason: {block['verdict_reason']}")
 
 
 def main() -> int:
@@ -120,20 +242,9 @@ def main() -> int:
 
     rows = [json.loads(line) for line in args.results.read_text().splitlines() if line.strip()]
     report = summarize(rows, args.floor)
-    h = report["headline"]
-    print(f"{'id':>50} {'b_wall':>8} {'c_wall':>8} {'wall_sp':>8} {'ev_sp':>7} prod")
-    for r in report["rows"]:
-        print(f"{r['id'][-50:]:>50} {r['baseline_wall_us']:8.2f} {r['candidate_wall_us']:8.2f} "
-              f"{r['wall_speedup']:8.3f} {r['event_speedup']:7.3f} {r['production']}")
-    print(f"\nproduction rows: {h['production_rows']}")
-    if h["wall_geomean"] is None:
-        print("no PASSED production rows; nothing to score")
-    else:
-        print(f"wall  geomean: {h['wall_geomean']:.4f}  min {h['wall_min']:.3f}  max {h['wall_max']:.3f}")
-        print(f"event geomean: {h['event_geomean']:.4f}")
-    for name, passed in report["gates"].items():
-        print(f"  gate {name:32s} {'PASS' if passed else 'FAIL'}")
-    print(f"\nVERDICT: {'PROMOTE' if report['promote'] else 'NO-GO'}")
+    _print_regime("decode", report["regimes"]["decode"])
+    _print_regime("prefill", report["regimes"]["prefill"])
+    print(f"\nVERDICT: {'PROMOTE (both regimes GO)' if report['promote'] else 'NO-GO'}")
     if args.json:
         args.json.write_text(json.dumps(report, indent=2) + "\n")
     return 0 if report["promote"] else 1

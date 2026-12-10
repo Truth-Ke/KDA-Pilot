@@ -1,0 +1,445 @@
+== workload fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4541 baseline=11.976us candidate=8.236us
+== workload fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4675 baseline=12.292us candidate=8.376us
+== workload fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4105 baseline=12.404us candidate=8.794us
+== workload fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.8556 baseline=65.776us candidate=35.448us
+== workload fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5821 baseline=14.872us candidate=9.400us
+== workload fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.8587 baseline=104.920us candidate=56.448us
+== workload fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.8568 baseline=197.152us candidate=106.176us
+== workload fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5796 baseline=13.038us candidate=8.254us
+== workload fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.9043 baseline=40.432us candidate=21.232us
+== workload fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.8407 baseline=41.960us candidate=22.796us
+== workload fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.8838 baseline=357.952us candidate=190.016us
+== workload fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5336 baseline=12.474us candidate=8.134us
+== workload fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5250 baseline=12.740us candidate=8.354us
+== workload fused_add_rmsnorm__warmup_only__0014__16x4096_16x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4701 baseline=12.608us candidate=8.576us
+== workload fused_add_rmsnorm__warmup_only__0015__20x4096_20x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5345 baseline=12.620us candidate=8.224us
+== workload fused_add_rmsnorm__warmup_only__0016__6x4096_6x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4750 baseline=12.142us candidate=8.232us
+== workload fused_add_rmsnorm__warmup_only__0017__10x4096_10x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4455 baseline=12.362us candidate=8.552us
+== workload fused_add_rmsnorm__warmup_only__0018__11x4096_11x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5191 baseline=12.384us candidate=8.152us
+== workload fused_add_rmsnorm__warmup_only__0019__27x4096_27x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.5611 baseline=12.782us candidate=8.188us
+== workload fused_add_rmsnorm__warmup_only__0020__34x4096_34x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4851 baseline=12.748us candidate=8.584us
+== workload fused_add_rmsnorm__warmup_only__0021__4x4096_4x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4669 baseline=12.152us candidate=8.284us
+== workload fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096 ==
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+PASSED speedup=1.4836 baseline=12.112us candidate=8.164us
+{
+  "event": "summary",
+  "regimes": {
+    "decode": {
+      "production_rows": 3,
+      "production_calls": 6552,
+      "wall_geomean_equal_weight": 1.4438393235359992,
+      "wall_geomean_call_weighted": 1.4559678011226391
+    },
+    "prefill": {
+      "production_rows": 10,
+      "production_calls": 720,
+      "wall_geomean_equal_weight": 1.7349903545549779,
+      "wall_geomean_call_weighted": 1.7349903545549779
+    }
+  },
+  "passed": 22,
+  "total": 22,
+  "device_smi_after": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Thu Dec 10 22:47:28 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 0%          Disabled |\n| 57W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 0%          Disabled |\n| 69W / 350W       | 32C          P9 | 1761/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 58W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 55W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 1121/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  0                    94512         sglang::schedul              55744          |\n|  1                    94743         sglang::schedul              55744          |\n|  3                   136157         python                       256            |\n|  3                   148002         python                       640            |\n|  6                   142341         python                       256            |\n+---------------------------------------------------------------------------------+\n\nEnd of Log",
+  "idle_after": {
+    "physical_id": 6,
+    "util_pct": 0.0,
+    "mem_used_mib": 1121.0,
+    "mem_total_mib": 65536.0,
+    "compute_processes": []
+  }
+}

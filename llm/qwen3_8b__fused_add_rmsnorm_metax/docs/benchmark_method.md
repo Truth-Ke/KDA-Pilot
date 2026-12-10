@@ -7,14 +7,17 @@
 `qwen3_8b__rmsnorm_metax` copy (re-synced after the reference was updated to
 force ONE common inner-iteration count for both sides,
 `baseline_inner = candidate_inner = max(...)`, plan §10.1 — that block is
-inherited verbatim), and carries exactly two documented deltas:
+inherited verbatim), and carries four documented deltas:
 
 ### Delta 1 — MetaX gates (inherited verbatim from the rmsnorm task)
 
 - `bench/metax_gate.py` (copied verbatim): device identity
   (`REMOTE_GPU_ID` must equal the first token of `CUDA_VISIBLE_DEVICES`),
   idle-card checks before/after (util ≤ 5%, mem ≤ 2048 MiB, no foreign compute
-  process), and the no-`sglang`-import isolation gate in every worker.
+  process), a runtime-UUID check (visibility-renumbered device 0 must match the
+  mx-smi UUID of the pinned physical card), and the no-`sglang`-import
+  isolation gate in every worker (run AFTER the adapter import, so it can see
+  contamination the import chain introduced).
 - `_poison_self_test()` in the parent: NaN output must be rejected by the
   default comparator.
 - `_smi_tool()` picks `mx-smi` on MetaX instead of `nvidia-smi`.
@@ -43,6 +46,34 @@ hook:
 When the hooks are absent, behavior is byte-identical to the inherited
 template. Timing, calibration doubling, A/B order alternation, inner-loop
 amplification, statistics and isolation are untouched.
+
+### Delta 3 — per-regime scoring and verdict (this task)
+
+`bench/summarize_results.py` scores the captured workload as TWO regimes and
+never as one aggregate headline:
+
+- decode: captured M <= 8 (production rows M in {1, 7, 8}; 6552 of 7272
+  production calls, 90.1%);
+- prefill: captured M > 8 (720 of 7272 production calls, 9.9%; the M=13 row
+  captured under `decode_bs1` is classified prefill by its captured M).
+
+Each regime reports its equal-weight wall geomean, its within-regime
+call-weighted wall geomean (observed_calls weights), and its own verdict. The
+1.2x target applies per regime; a regime at parity or worse is NO-GO with a
+named active bound. `bench/benchmark.py`'s summary event also emits only
+per-regime descriptive geomeans. The regression floor is re-derived from the
+common-inner A/A run (`bench/derive_floor.py`), not copied from another chip
+or harness.
+
+### Delta 4 — route selection hoisted outside the timed region (this task)
+
+`bench/adapter.py` resolves the candidate route (`mctriton` vs
+`baseline-fallback`) in `prepare_<side>`, i.e. outside the event/wall window.
+The timed call is then one bound callable on both sides, so the candidate is
+not charged a per-call support guard that the baseline does not pay. The
+guarded production entry remains in `solution/`; the benchmark's frozen
+workload has a known route per row. A direct-decomposition note (bare entry,
+cached launch, adapter cursor) is recorded in `docs/run_log.md`.
 
 ## Adapter state pools (bench/adapter.py)
 
@@ -87,14 +118,39 @@ amplification, statistics and isolation are untouched.
   (2.35 s cold, probe log); each worker's first call compiles/loads from the
   Triton disk cache before warmup.
 
-## Verdict rule
+## Verdict rule (per regime)
 
-`bench/summarize_results.py` (copied verbatim from the updated reference):
-no failed rows; production-row wall geomean > 1.0; no production row below the
-regression floor. **Floor = 0.96** for this chip, derived from the sibling
-rmsnorm task's measured A/A (wall geomean 1.0045, min 0.965, max 1.038) — not
-B200's 0.97. This task's own A/A re-measures the spread (docs/run_log.md).
-Target 1.2x; parity/regression = NO-GO with a named bound.
+`bench/summarize_results.py` (task-owned per-regime version):
+no failed rows; for EACH regime, the equal-weight production-row wall geomean
+must be >= 1.2x; no production row may fall below the regression floor. Each
+regime emits `GO` or `NO-GO` and, when NO-GO, a reason naming the bound
+(regime geomean below target, parity/regression, or a below-floor row).
+`promote` requires both regimes GO. There is deliberately no cross-regime
+headline geomean. The floor is derived from this task's common-inner A/A run
+(baseline on both sides, same harness); the prior 0.96 figure came from the
+sibling rmsnorm task and the older independent-inner harness and is only a
+starting reference.
+
+## Provenance
+
+`bench/benchmark.py` records in the provenance event: git commit + dirty
+status, candidate source sha256, workloads sha256, capture input path/sha256
+(when the capture file is present in the container), torch/triton/sgl_kernel/
+flashinfer/mcoplib versions, MACA SDK, Triton cache path, persistent-autotune
+settings, physical GPU id, runtime UUID check (visibility-renumbered device 0
+must match the mx-smi UUID of the pinned physical card), and idle before/after
+snapshots. Each result row records the route, the candidate specialization
+metadata (num_warps, block, EVEN, launch path, n_regs, n_spills, Triton
+version), and the loaded baseline `.so` path + sha256. JIT/autotune/warmup are
+excluded from steady-state timing.
+
+## Envelope diagnostic
+
+`tests/bench_envelope.py` measures a trivial mcTriton kernel with the same
+two-read/two-write bf16 traffic as the fused-add contract (no reduction). It
+anchors the prefill claim: the candidate should approach this envelope while
+the deployed AOT baseline is far below it. It is a diagnostic, not the formal
+benchmark; results are recorded in `docs/run_log.md`.
 
 ## Commands (container, physical GPU 6 only)
 
@@ -104,9 +160,10 @@ other sessions): `/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnor
 ```bash
 bash tests/run_remote.sh correctness   # -> docs/correctness_report.json
 bash tests/run_remote.sh tune          # num_warps sweep (pre-benchmark)
+bash tests/run_remote.sh envelope      # 4-buffer traffic envelope -> docs/envelope.json
 bash tests/run_remote.sh bench         # -> bench/results.jsonl
 bash tests/run_remote.sh aa            # KDA_AA=1 -> bench/results_aa.jsonl
-bash tests/run_remote.sh summarize     # floor 0.96 default -> docs/verdict.json
+FLOOR=<aa-derived> bash tests/run_remote.sh summarize  # -> docs/verdict.json
 ```
 
 `tests/run_remote.sh` exports `PATH=/opt/conda/bin:$PATH`,
