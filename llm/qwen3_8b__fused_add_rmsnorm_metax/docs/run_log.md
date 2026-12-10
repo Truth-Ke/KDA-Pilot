@@ -498,7 +498,7 @@ closed:
   and reverts cleanly; `assert_baseline_callable()` is wired into the
   correctness and benchmark identity gates.
 
-Final clean-checkout run (commit `f6d4865`, worktree `/tmp/kda-ev4`):
+Final clean-checkout run (commit `b0541b7`, worktree `/tmp/kda-ev5`):
 
 - Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes).
 - Common-inner A/A: 24/24 workloads PASSED (the floor uses the 13
@@ -506,10 +506,13 @@ Final clean-checkout run (commit `f6d4865`, worktree `/tmp/kda-ev4`):
   prefill 1.0058 (min 0.9995, CI [1.0014, 1.0088]);
   observed minimum 0.9987 (CI [0.9813, 0.9995]); floor 0.99.
 - Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set
-  7272/7272. Decode (M<=8): equal-weight **1.2175x**, call-weighted 1.2091x,
-  CI [1.2071, 1.2298] -> **GO**. Prefill (M>8): **1.5948x**, CI
-  [1.5851, 1.6003] -> **GO**. Overall **PROMOTE**.
-- Fallback bucket: strided bf16 0.997x, fp16 1.000x (parity by design).
+  7272/7272. Decode (M<=8): equal-weight **1.2221x**, CI [1.2125, 1.2325];
+  call-weighted 1.1933x, CI [1.1751, 1.2126] (disclosed) -> **GO**. Prefill
+  (M>8): **1.5921x**, CI [1.5830, 1.5967] -> **GO**. Overall **PROMOTE**.
+- Fallback bucket: strided bf16 0.997x, fp16 0.996x (parity by design).
+- First-call cost is structured per row (`first_call_us`): the candidate's
+  trial-0 call median 2.17 s per worker (Triton compile/disk-cache load), the
+  baseline's 0.005 s; both are excluded from the steady-state samples.
 - Envelope: M=8192 186 us event class / ~1.44 TB/s; M=721 ~1.26 TB/s.
-- Provenance (measured): commit `f6d4865`, scoped dirty=False,
+- Provenance (measured): commit `b0541b7`, scoped dirty=False,
   workload_count=24, GPU 6 UUID and before/after idle checks.

@@ -2683,6 +2683,7 @@
       },
       "failure_kind": "numeric_mismatch",
       "oob_read_relative_to_tensor": true,
+      "sentinel_index": 4095,
       "note": "the short weight's last element is a sentinel; the bypass launch reads it and produces a large deterministic mismatch",
       "ok": true
     },

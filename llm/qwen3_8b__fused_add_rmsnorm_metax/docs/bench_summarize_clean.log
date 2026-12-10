@@ -11,14 +11,15 @@
 
 == DECODE (M <= 8) ==
                                                 id     M  calls   b_wall   c_wall  wall_sp   ev_sp
-_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096     1   5328    12.91    10.70    1.206   1.203
-norm__mixed_concurrency8__0003__7x4096_7x4096_4096     7     72    13.20    10.80    1.223   1.225
-norm__mixed_concurrency8__0002__8x4096_8x4096_4096     8   1152    13.27    10.84    1.224   1.221
+_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096     1   5328    12.83    10.85    1.183   1.175
+norm__mixed_concurrency8__0003__7x4096_7x4096_4096     7     72    13.24    10.63    1.245   1.249
+norm__mixed_concurrency8__0002__8x4096_8x4096_4096     8   1152    13.15    10.61    1.240   1.242
 production rows: 3  production calls: 6552
-wall geomean (equal-weight): 1.2175  min 1.206  max 1.224
-wall geomean (call-weighted): 1.2091
-event geomean (equal-weight): 1.2167
-bootstrap 95% CI (geomean): [1.2071, 1.2298]  n=10000  low_clears_1.2x=True
+wall geomean (equal-weight): 1.2221  min 1.183  max 1.245
+wall geomean (call-weighted): 1.1933
+event geomean (equal-weight): 1.2211
+bootstrap 95% CI (geomean): [1.2125, 1.2325]  n=10000  low_clears_1.2x=True
+bootstrap 95% CI (call-weighted): [1.1751, 1.2126]
   gate no_failed_rows                   PASS
   gate wall_geomean_at_least_target     PASS
   gate no_row_below_floor               PASS
@@ -26,21 +27,22 @@ VERDICT [decode]: GO
 
 == PREFILL (M > 8) ==
                                                 id     M  calls   b_wall   c_wall  wall_sp   ev_sp
-dd_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096    13     72    13.34    10.80    1.235   1.249
-rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096    32     72    13.62    10.80    1.262   1.276
-rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096    46     72    13.93    10.69    1.303   1.304
-snorm__prefill_sweep__0005__181x4096_181x4096_4096   181     72    15.79    10.78    1.464   1.470
-snorm__prefill_sweep__0009__721x4096_721x4096_4096   721     72    41.76    22.64    1.845   1.885
-snorm__prefill_sweep__0010__809x4096_809x4096_4096   809     72    43.21    24.00    1.800   1.842
-orm__prefill_sweep__0004__1291x4096_1291x4096_4096  1291     72    67.89    37.64    1.804   1.843
-orm__prefill_sweep__0006__2251x4096_2251x4096_4096  2251     72   107.23    58.80    1.824   1.861
-orm__prefill_sweep__0007__4501x4096_4501x4096_4096  4501     72   201.61   111.27    1.812   1.835
-orm__prefill_sweep__0011__8192x4096_8192x4096_4096  8192     72   363.77   201.02    1.810   1.834
+dd_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096    13     72    13.30    11.01    1.208   1.214
+rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096    32     72    13.64    10.97    1.243   1.246
+rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096    46     72    14.10    10.65    1.324   1.320
+snorm__prefill_sweep__0005__181x4096_181x4096_4096   181     72    15.78    10.81    1.459   1.466
+snorm__prefill_sweep__0009__721x4096_721x4096_4096   721     72    41.99    22.72    1.848   1.892
+snorm__prefill_sweep__0010__809x4096_809x4096_4096   809     72    43.10    24.11    1.787   1.835
+orm__prefill_sweep__0004__1291x4096_1291x4096_4096  1291     72    68.11    37.83    1.801   1.840
+orm__prefill_sweep__0006__2251x4096_2251x4096_4096  2251     72   107.35    58.99    1.820   1.860
+orm__prefill_sweep__0007__4501x4096_4501x4096_4096  4501     72   201.18   110.77    1.816   1.839
+orm__prefill_sweep__0011__8192x4096_8192x4096_4096  8192     72   363.47   198.12    1.835   1.856
 production rows: 10  production calls: 720
-wall geomean (equal-weight): 1.5948  min 1.235  max 1.845
-wall geomean (call-weighted): 1.5948
-event geomean (equal-weight): 1.6174
-bootstrap 95% CI (geomean): [1.5851, 1.6003]  n=10000  low_clears_1.2x=True
+wall geomean (equal-weight): 1.5921  min 1.208  max 1.848
+wall geomean (call-weighted): 1.5921
+event geomean (equal-weight): 1.6123
+bootstrap 95% CI (geomean): [1.5830, 1.5967]  n=10000  low_clears_1.2x=True
+bootstrap 95% CI (call-weighted): [1.5830, 1.5967]
   gate no_failed_rows                   PASS
   gate wall_geomean_at_least_target     PASS
   gate no_row_below_floor               PASS
