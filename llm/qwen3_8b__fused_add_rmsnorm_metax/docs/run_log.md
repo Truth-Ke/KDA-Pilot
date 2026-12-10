@@ -282,9 +282,11 @@ authoritative run and the common-inner A/A are recorded immediately below.
   (min 0.9976, max 1.0119). `bench/derive_floor.py` derives **floor 0.99**
   (observed min 0.9976 minus 0.005, capped at 0.99); artifacts:
   `bench/results_aa.jsonl`, `docs/aa_summary.json`, `docs/bench_aa_run.log`.
-  The A/A ran on commit 405d5ee; `docs/aa_summary.json` records its harness
-  hashes and notes that the 405d5ee→fcc4b11 diff touches only
-  provenance/summary helpers, not the timing path or workloads.
+  The A/A ran on commit 405d5ee; its measured provenance (git state, harness
+  hashes) is in `bench/results_aa.jsonl`, and `docs/aa_summary.json` records
+  the derivation inputs (per-regime geomeans/minima, margin, floor). The
+  405d5ee→fcc4b11 diff touches only provenance/summary helpers, not the timing
+  path or workloads.
 - Final authoritative run (commit `fcc4b118b757bf3a09a0431e6a17d013359033d7`):
   **22/22 PASSED**, 7 trials each. `git_dirty=False` is an asserted value
   (`KDA_GIT_DIRTY=0`) because the remote copy is not a git repository; the
@@ -383,7 +385,8 @@ authoritative run and the common-inner A/A are recorded immediately below.
   the generated docs/results files appear only in the separately recorded
   full-worktree status), harness sha256 for all five harness files, candidate
   source/workloads/capture hashes, .so path+sha, GPU 6 UUID, idle checks.
-  `docs/aa_summary.json` carries the A/A commit, harness hashes and scope.
+  the A/A commit, harness hashes and scope are in `bench/results_aa.jsonl`;
+  `docs/aa_summary.json` records the derivation inputs.
 - The pool floor was changed to `max(1, 2 GiB // slot_bytes)`; the state-pool
   probe asserts capacity >= the recorded inner count on every production row
   (and is re-run after the formal benchmark so it checks the final inner

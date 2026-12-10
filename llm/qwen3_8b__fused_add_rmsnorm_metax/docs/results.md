@@ -48,7 +48,7 @@ Equal-weight wall geomean **1.5956x** (event 1.6157x), min 1.229, max 1.863. Wit
 
 - 41 pass rows and 3 expected-fail negative probes; `all_ok=True`. Both mutated buffers are verified against the baseline and the independent fp32 oracle; return values are None; input/weight pointers are stable; weight bytes are unchanged; raw outputs are finite; dtype/device/stride/contiguity checks pass.
 - Frozen bf16 tolerance atol=7e-2, rtol=2e-2 (never widened).
-- Coverage: 22 frozen captured rows + edge rows M in {2,38}, eps=1e-5, masked N=6144 (EVEN=False), power-of-two N=2048; exact aliasing at M=1/4/8192; strided fallback; 13 guard negatives; busy-default-stream side-stream proof; public-entry fallback (strided + fp16); baseline `.so`/version drift assertions; state-pool identity/capacity/overflow; alignment/version/arity/device/weight dispatch tests.
+- Coverage: 22 frozen captured rows + edge rows M in {2,38}, eps=1e-5, masked N=6144 (EVEN=False), power-of-two N=2048; exact aliasing at M=1/4/8192; strided fallback; 14 guard negatives; busy-default-stream side-stream proof; public-entry fallback (strided + fp16); baseline `.so`/version drift assertions; state-pool identity/capacity/overflow; alignment/version/arity/device/weight dispatch tests.
 - Expected-fail probes: no-residual-store kernel, rounded-residual-variance variant, and allocating-new-buffers variant; all three correctly fail the semantic checks.
 - Candidate metadata at the last compiled specialization: `{'captured_m': 3, 'hidden': 4096, 'device': 0, 'num_warps': 4, 'block': 4096, 'even': True, 'launch_path': 'kernel-grid', 'n_regs': 79, 'n_spills': 0, 'triton_version': '3.6.0'}`.
 

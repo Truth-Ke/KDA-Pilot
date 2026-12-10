@@ -13,7 +13,7 @@ pruned in round 1; the git history retains them if ever needed.
 | `docs/bench_summarize_clean.log` | console log of the per-regime summarizer/verdict |
 | `docs/bench_envelope_clean.log` | console log of the traffic-envelope diagnostic |
 | `docs/envelope.json` | measured four-buffer traffic envelope (machine-limit anchor) |
-| `docs/aa_summary.json` | A/A per-regime geomeans, harness hashes and derived floor |
+| `docs/aa_summary.json` | A/A per-regime geomeans/minima, margin and derived floor (provenance is in `bench/results_aa.jsonl`) |
 | `docs/verdict.json` | machine-readable per-regime verdict with the row-set gate |
 | `docs/results.md` | per-regime tables, verdicts and interpretation |
 | `docs/correctness_report.json` | full correctness evidence including expected-fail probes |
