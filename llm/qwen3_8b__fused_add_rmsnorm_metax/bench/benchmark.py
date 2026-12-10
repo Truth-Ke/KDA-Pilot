@@ -658,12 +658,21 @@ def _maca_version() -> str | None:
 
 
 def _triton_cache_dir() -> str | None:
+    env = os.environ.get("TRITON_CACHE_DIR")
+    if env:
+        return env
     try:
         import triton.runtime.cache as triton_cache
 
-        return os.environ.get("TRITON_CACHE_DIR") or str(triton_cache.default_cache_dir())
+        getter = getattr(triton_cache, "default_cache_dir", None)
+        if callable(getter):
+            return str(getter())
     except Exception:
-        return None
+        pass
+    for candidate in (os.path.expanduser("~/.triton/cache"), "/tmp/triton_cache"):
+        if os.path.isdir(candidate):
+            return candidate
+    return None
 
 
 def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> dict[str, Any]:
@@ -674,8 +683,15 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
     capture_file = Path(capture_path)
     dirty = _git_value("status", "--porcelain", "--", ".")
     env_dirty = os.environ.get("KDA_GIT_DIRTY")
-    git_dirty = (env_dirty.lower() in ("1", "true", "yes")) if env_dirty else bool(dirty)
+    if env_dirty is not None and env_dirty != "":
+        git_dirty = env_dirty.lower() in ("1", "true", "yes")
+    elif dirty is None:
+        git_dirty = None  # git unavailable: do not claim a clean tree
+    else:
+        git_dirty = bool(dirty)
     git_commit = os.environ.get("KDA_GIT_COMMIT") or _git_value("rev-parse", "HEAD")
+    harness_files = ("benchmark.py", "adapter.py", "correctness.py",
+                     "summarize_results.py", "metax_gate.py")
     return {
         "task_dir": str(ROOT),
         "command": " ".join(sys.argv),
@@ -692,6 +708,9 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "git_status": dirty,
         "candidate_source": str(candidate_source),
         "candidate_source_sha256": _sha256_file(candidate_source),
+        "harness_sha256": {
+            name: _sha256_file(BENCH_DIR / name) for name in harness_files
+        },
         "workloads_sha256": _sha256_file(workloads_path),
         "capture_path": capture_path if capture_file.exists() else None,
         "capture_sha256": _sha256_file(capture_file) if capture_file.exists() else None,
@@ -733,26 +752,37 @@ def _regime_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
         ("decode", lambda m: m <= 8),
         ("prefill", lambda m: m > 8),
     ):
-        rows = []
+        scored: list[tuple[float, int]] = []
         for r in production:
             try:
                 m = int(r["workload"]["tensors"]["arg.0"]["shape"][0])
             except (KeyError, TypeError, IndexError, ValueError):
                 continue
-            if predicate(m):
-                rows.append(r)
-        speedups = [float(r["speedup"]) for r in rows if float(r["speedup"]) > 0]
-        calls = [int(r["workload"].get("observed_calls", 0)) for r in rows]
+            if not predicate(m):
+                continue
+            b_wall = statistics.median(r["baseline_wall_us"])
+            c_wall = statistics.median(r["candidate_wall_us"])
+            if c_wall <= 0:
+                continue
+            speed = b_wall / c_wall
+            if not math.isfinite(speed):
+                continue
+            # Keep the speedup and its call weight paired from the same row.
+            scored.append((speed, int(r["workload"].get("observed_calls", 0))))
+        speedups = [speed for speed, _ in scored]
+        calls = [calls for _, calls in scored]
         total_calls = sum(calls)
         call_weighted = (
             math.exp(sum(c * math.log(s) for c, s in zip(calls, speedups)) / total_calls)
             if total_calls > 0 and speedups else None
         )
         regimes[name] = {
-            "production_rows": len(rows),
+            "production_rows": len(scored),
             "production_calls": total_calls,
             "wall_geomean_equal_weight": geomean(speedups),
             "wall_geomean_call_weighted": call_weighted,
+            "wall_min": min(speedups) if speedups else None,
+            "wall_max": max(speedups) if speedups else None,
         }
     return regimes
 

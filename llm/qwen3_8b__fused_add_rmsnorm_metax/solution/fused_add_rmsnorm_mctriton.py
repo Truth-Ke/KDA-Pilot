@@ -102,15 +102,12 @@ def _num_warps_for(M: int) -> int:
 
 
 def _raw_run_supported() -> bool:
-    """The cached direct launch is a private mcTriton ABI. Only use it on the
-    tested major.minor and when the attributes we bind are present."""
+    """The cached direct launch is a private mcTriton ABI. Pin the exact
+    tested release (3.6.0, ignoring the MetaX build suffix) and require the
+    attributes we bind; any other build uses the normal kernel[grid] path."""
     if not hasattr(torch._C, "_cuda_getCurrentRawStream"):
         return False
-    parts = triton.__version__.split(".")
-    try:
-        return (int(parts[0]), int(parts[1])) == (3, 6)
-    except (IndexError, ValueError):
-        return False
+    return triton.__version__.split("+", 1)[0] == "3.6.0"
 
 
 _RAW_RUN_OK = _raw_run_supported()
@@ -205,6 +202,19 @@ def candidate_metadata() -> dict:
     return dict(_last_metadata)
 
 
+def _byte_overlap(a: torch.Tensor, b: torch.Tensor) -> bool:
+    """True when two tensors share storage and their byte spans overlap."""
+    if a.data_ptr() == b.data_ptr():
+        return True
+    if a.untyped_storage().data_ptr() != b.untyped_storage().data_ptr():
+        return False
+    a0 = a.data_ptr()
+    a1 = a0 + a.numel() * a.element_size()
+    b0 = b.data_ptr()
+    b1 = b0 + b.numel() * b.element_size()
+    return a0 < b1 and b0 < a1
+
+
 def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
               eps: float) -> bool:
     """Dispatch guard: this kernel is only valid for the captured contract.
@@ -240,15 +250,13 @@ def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
         return False
     if not isinstance(eps, (int, float)) or isinstance(eps, bool):
         return False
-    # Exact aliasing is the captured-and-verified case. Any other shared
-    # storage with overlapping byte ranges is undefined in both implementations.
-    if x.data_ptr() != residual.data_ptr():
-        sx, sr = x.untyped_storage(), residual.untyped_storage()
-        if sx.data_ptr() == sr.data_ptr():
-            x0 = x.data_ptr()
-            x1 = x0 + x.numel() * x.element_size()
-            r0 = residual.data_ptr()
-            r1 = r0 + residual.numel() * residual.element_size()
-            if x0 < r1 and r0 < x1:
-                return False
+    # Exact x is residual aliasing is the captured-and-verified case. Any
+    # other shared storage with overlapping byte ranges is undefined in both
+    # implementations. weight is loaded AFTER the residual store, so overlap
+    # between weight and either mutated buffer would silently read updated
+    # bytes; reject it too.
+    if x.data_ptr() != residual.data_ptr() and _byte_overlap(x, residual):
+        return False
+    if _byte_overlap(weight, x) or _byte_overlap(weight, residual):
+        return False
     return True

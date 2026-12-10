@@ -188,3 +188,84 @@ mx-smi before probe: GPU 6 util 0%, 864/65536 MiB, no compute processes
 (only foreign process: sglang::schedul pid 33248 on GPU 2, 52480 MiB —
 untouched). Per-run before/after idle states are recorded in
 bench/results.jsonl provenance (metax_gate).
+
+## Round-2 audit and re-run (2026-12-10, RLCR round 0)
+
+### Environment/device verification
+
+- Remote container `kezengxiang_sglang` on host 10.201.6.8 reached through the
+  task-owned `tests/run_remote.sh` path. Physical GPU **6** (PCI
+  `0000:3b:00.0`, UUID `GPU-e10795df-ae93-e389-eb71-d7d9026d7d13`) verified
+  idle before the runs: util 0%, 865 MiB, no compute processes. Other GPUs
+  carried foreign processes (GPU 0/1 sglang, GPU 2/3 python) and were never
+  touched. Runtime device 0 under `CUDA_VISIBLE_DEVICES=6` reports UUID
+  `e10795df-ae93-e389-eb71-d7d9026d7d13`; the harness now asserts this match.
+- Stack re-probed: Python 3.12.11, torch 2.10.0+metax3.10.1.3, mcTriton
+  3.6.0+metax3.10.1.3torch2.10, MACA 3.10.1.11, sgl_kernel 0.4.6.post1,
+  flashinfer 0.2.6+metax3.10.1.3torch2.10, mcoplib 0.4.13+g7419a0a.
+- The AOT baseline `.so` read from `/proc/self/maps`:
+  `/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so`,
+  sha256 recorded per result row.
+
+### Audit findings and fixes
+
+- The committed decode result was 1.124x because the candidate paid
+  `supported()` + shape/stride/device/data_ptr key work inside the timed call
+  while the baseline adapter paid no equivalent guard. Fixed by resolving the
+  route in `prepare_*` (outside the timed region, matched lean entries) and by
+  reducing the hot-path key to `(M, N, device, alignment mask)`; contiguity is
+  enforced by the guard, so row strides are exactly N.
+- `supported()` now also checks same device / `is_cuda`, `weight.numel() == N`,
+  1-D weight, bounded hidden size (16384), int32-safe numel, scalar eps, and
+  rejects partial storage overlap; exact `x is residual` aliasing remains
+  accepted.
+- The cached `CompiledKernel.run` path now has a major.minor version/arity
+  guard (`triton 3.6`), falls back to `kernel[grid]` when the private ABI is
+  unavailable, and forces device handle initialization under
+  `torch.cuda.device(device)` on the compiling call. The raw current stream is
+  re-read on every call.
+- Correctness coverage extended: masked branch (N=6144, EVEN=False), a second
+  power-of-two block (N=2048), exact aliasing at M=1/4/8192, guard negative
+  cases (fp16/CPU/strided/short weight/wrong ndim/tensor eps/partial overlap),
+  and two-stream + default-stream switching.
+- The isolation gate now runs AFTER the adapter import (it can see
+  contamination introduced by that import chain); the harness also asserts the
+  runtime UUID against the mx-smi identity (physical id + PCI + UUID recorded).
+- Per-regime scoring replaces the single aggregate headline: decode (M<=8) and
+  prefill (M>8) each get an equal-weight wall geomean, a within-regime
+  call-weighted value, and a GO/NO-GO verdict. The regression floor is
+  re-derived from the common-inner A/A run (`bench/derive_floor.py`).
+
+### Correctness (docs/correctness_report.json)
+
+Extended grid: **33/33 rows PASS** (22 frozen + 5 edge rows including masked
+N=6144 and N=2048 + strided fallback + guard negatives + stream switching +
+alias at M=1/4/8192). Residual remains bit-exact `bf16(x0+r0)` on both sides;
+normalized-x errors stay within the frozen bf16 tolerance (atol=7e-2,
+rtol=2e-2) on every row; weight unmutated; both buffers mutate; fallback and
+aliasing routes match the deployed baseline. Sample of the candidate
+specialization metadata: `num_warps=4`, `block=4096`, `EVEN=True`,
+`launch_path=cached-run`, `n_regs=79`, `n_spills=0` at M=1.
+
+### Envelope diagnostic (docs/envelope.json)
+
+`tests/bench_envelope.py` measures a trivial mcTriton kernel with the same
+two-read/two-write bf16 traffic as the fused-add contract:
+
+| M | event us | wall us | event TB/s | wall TB/s |
+|---|---|---|---|---|
+| 721 | 18.79 | 23.24 | 1.257 | 1.017 |
+| 8192 | 186.05 | 193.66 | 1.443 | 1.386 |
+
+At M=8192 the candidate kernel (event ~193.7 us in the prior run) is within
+~4% of this pure-traffic envelope, so the prefill result is at the machine
+limit rather than a tuning artifact.
+
+### Benchmark re-run (pre-final harness, 22/22 PASSED)
+
+One formal common-inner run after the dispatch fix: decode equal-weight wall
+geomean **1.4438x** (call-weighted 1.4560x), prefill equal-weight **1.7350x**
+(call-weighted 1.7350x). Per-row wall speedups ranged 1.381–1.862
+(decode M=1: 1.4534; M=8: 1.4491; prefill M=8192: 1.8476). This run is kept in
+`docs/results_prior_common_inner.jsonl`; the authoritative run and the
+common-inner A/A are recorded below when complete.

@@ -167,7 +167,8 @@ def check_row(workload, device, seed):
         "no_nan_inf": not (e_co_x["nan"] or e_co_x["inf"] or e_co_r["nan"] or e_co_r["inf"]),
         "x_mutated": not torch.equal(xc, x0),
         "residual_mutated": not torch.equal(rc, r0),
-        "weight_unmutated_baseline": bool(torch.equal(w, w_before)),
+        # Both sides share this object and the check runs after both calls.
+        "weight_unmutated": bool(torch.equal(w, w_before)),
     }
     ok = all(checks.values())
     return {
@@ -243,6 +244,7 @@ def guard_probe(device, seed):
         "wrong_weight_ndim_rejected": (supported(x, r, w.view(1, 4096), 1e-6), False),
         "bad_eps_type_rejected": (supported(x, r, w, torch.tensor(1e-6)), False),
         "partial_overlap_rejected": (supported(ox, orr, w, 1e-6), False),
+        "weight_overlap_rejected": (supported(ox, r, ox.view(-1)[:4096].view(4096), 1e-6), False),
     }
     ok = all(got == expected for got, expected in cases.values())
     return {
@@ -264,6 +266,9 @@ def stream_probe(device, seed):
     w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
     eps = 1e-6
     ox, orr = oracle(x0, r0, w, eps)
+    # x0/r0/w were created on the default stream; make them visible before
+    # the side-stream launches rather than relying on implicit ordering.
+    torch.cuda.synchronize()
 
     route = "mctriton" if supported(x0, r0, w, eps) else "baseline-fallback"
     streams = [torch.cuda.Stream(device=device) for _ in range(2)]

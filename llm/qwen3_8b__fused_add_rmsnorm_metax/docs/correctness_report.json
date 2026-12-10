@@ -93,7 +93,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -168,7 +168,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -243,7 +243,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -318,7 +318,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -393,7 +393,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -468,7 +468,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -543,7 +543,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -618,7 +618,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -693,7 +693,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -768,7 +768,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -843,7 +843,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -918,7 +918,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -993,7 +993,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1068,7 +1068,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1143,7 +1143,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1218,7 +1218,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1293,7 +1293,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1368,7 +1368,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1443,7 +1443,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1518,7 +1518,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1593,7 +1593,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1668,7 +1668,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1743,7 +1743,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1818,7 +1818,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1893,7 +1893,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -1968,7 +1968,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -2043,7 +2043,7 @@
         "no_nan_inf": true,
         "x_mutated": true,
         "residual_mutated": true,
-        "weight_unmutated_baseline": true
+        "weight_unmutated": true
       },
       "ok": true
     },
@@ -2121,6 +2121,10 @@
           "expected": false
         },
         "partial_overlap_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "weight_overlap_rejected": {
           "got": false,
           "expected": false
         }

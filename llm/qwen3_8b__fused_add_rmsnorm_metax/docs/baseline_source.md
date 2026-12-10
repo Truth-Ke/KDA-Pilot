@@ -84,3 +84,25 @@ The wheel ships `data/csrc/norm.cu` + `data/include/flashinfer/norm.cuh`, but
 the running module is the prebuilt `norm.so` (AOT). This is therefore a
 **binary/API baseline**, not a source baseline. The shipped header is used
 only to pin the cast order of the oracle; the oracle is independent torch math.
+
+## Round-2 verification (2026-12-10)
+
+- Re-probed on the target container through the task-owned remote runner:
+  Python 3.12.11; torch 2.10.0+metax3.10.1.3; mcTriton
+  3.6.0+metax3.10.1.3torch2.10; MACA 3.10.1.11 (KMD 2.15.9); sgl_kernel
+  0.4.6.post1; flashinfer 0.2.6+metax3.10.1.3torch2.10; mcoplib
+  0.4.13+g7419a0a.maca3.9.0.31.torch2.10.
+- Physical GPU 6, PCI `0000:3b:00.0`, UUID
+  `GPU-e10795df-ae93-e389-eb71-d7d9026d7d13`. Under `CUDA_VISIBLE_DEVICES=6`
+  the runtime's logical device 0 reports UUID
+  `e10795df-ae93-e389-eb71-d7d9026d7d13`; `bench/metax_gate.py` now asserts
+  this match on every parent/worker, so a visibility mix-up cannot be
+  attributed to physical 6.
+- Loaded baseline binary (read from `/proc/self/maps` after live calls):
+  `/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so`.
+  Its sha256 is recorded per result row in `bench/results.jsonl`
+  (`baseline_binary_sha256`); the baseline adapter's symbol is still the exact
+  `sgl_kernel.fused_add_rmsnorm` object the capture hooked.
+- Importing `sgl_kernel` loads no `sglang` module; the isolation gate now runs
+  after the adapter import in every worker so it can detect contamination
+  introduced by that import chain.
