@@ -623,12 +623,13 @@ def negative_allocates_new_buffers_probe(device, seed):
     r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
     w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
     ptrs = (x0.data_ptr(), r0.data_ptr())
+    x_before, r_before = x0.clone(), r0.clone()  # snapshots for the mutation checks
     x_out, r_out = oracle(x0, r0, w, 1e-6)  # fresh tensors, inputs untouched
     checks = {
         "x_ptr_unchanged": x0.data_ptr() == ptrs[0],
         "residual_ptr_unchanged": r0.data_ptr() == ptrs[1],
-        "x_mutated": not torch.equal(x0, x0),
-        "residual_mutated": not torch.equal(r0, r0),
+        "x_mutated": not torch.equal(x0, x_before),
+        "residual_mutated": not torch.equal(r0, r_before),
         "fresh_outputs_are_not_inputs": x_out.data_ptr() != x0.data_ptr()
                                         and r_out.data_ptr() != r0.data_ptr(),
     }
@@ -845,6 +846,9 @@ def version_arity_guard_probe(device, seed):
     checks = {}
     original_version = triton.__version__
     original_ok = solution_mod._RAW_RUN_OK
+    # This probe deliberately compiles a kernel-grid launcher; keep the
+    # production dispatch metadata intact for the report's provenance.
+    meta_before = dict(solution_mod._last_metadata)
     try:
         triton.__version__ = "3.5.0"
         checks["wrong_version_rejected"] = solution_mod._raw_run_supported() is False
@@ -877,6 +881,8 @@ def version_arity_guard_probe(device, seed):
     finally:
         triton.__version__ = original_version
         solution_mod._RAW_RUN_OK = original_ok
+        solution_mod._last_metadata.clear()
+        solution_mod._last_metadata.update(meta_before)
     ok = all(checks.values())
     return {
         "id": "probe__version_arity_guard",

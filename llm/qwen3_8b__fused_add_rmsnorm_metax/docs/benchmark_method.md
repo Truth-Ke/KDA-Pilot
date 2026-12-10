@@ -148,14 +148,13 @@ starting reference.
 
 Common-inner A/A measured 2026-12-11 from the final clean checkout (24/24
 workloads PASSED, 0 errors; the floor uses the 13 production rows): decode
-wall geomean 1.0039 (min 1.0011, max 1.0060, bootstrap 95% CI
-[0.9978, 1.0149]) and prefill wall geomean 1.0048 (min 0.9987, max 1.0133, CI
-[1.0020, 1.0100]).
-`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9987,
-bootstrap 95% CI [0.9815, 0.9986], minus a 0.005 margin = 0.9937, capped at
+wall geomean 1.0018 (min 0.9981, max 1.0043, bootstrap 95% CI
+[0.9957, 1.0134]) and prefill wall geomean 1.0045 (min 0.9986, max 1.0126,
+CI [1.0013, 1.0086]).
+`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9981,
+bootstrap 95% CI [0.9815, 0.9986], minus a 0.005 margin = 0.9931, capped at
 0.99); that value gates the final run (`docs/aa_summary.json`,
-`bench/results_aa.jsonl`). The A/A ran on commit `da54f25` from the clean
-evidence worktree; the measured git state, source/workloads hashes and harness
+`bench/results_aa.jsonl`). The A/A ran on commit `da54f25` from the clean evidence worktree; the measured git state, source/workloads hashes and harness
 sha256 are in `bench/results_aa.jsonl`, and `docs/aa_summary.json` records the
 derivation inputs (per-regime A/A geomeans/minima and intervals, margin,
 floor).
