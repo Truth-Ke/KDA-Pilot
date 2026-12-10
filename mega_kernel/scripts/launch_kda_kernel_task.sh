@@ -101,6 +101,7 @@ CLAUDE_EFFORT="${CLAUDE_EFFORT:-max}"
 # layout encodes it in the path (llm/<model>/<arch>/kernels/...). Prefer config.toml,
 # fall back to the path.
 TASK_ARCH="$(sed -n 's/^[[:space:]]*arch[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$REPO_ROOT/$TASK_DIR/config.toml" 2>/dev/null | head -1)"
+IS_METAX=0
 case "${TASK_ARCH}::/$TASK_DIR/" in
   b200::*|*/b200/*)
     TARGET_GPU_LABEL="B200"
@@ -111,11 +112,235 @@ case "${TASK_ARCH}::/$TASK_DIR/" in
     TARGET_GPU_LABEL="H200"
     REMOTE_HOST_HINT="ion8-h200 or ion9-h200"
     ;;
+  c500::*|*/c500/*)
+    TARGET_GPU_LABEL="C500"
+    # Same convention as B200: no internal hostnames, IPs or container names.
+    REMOTE_HOST_HINT="the MetaX MACA host and container named in the task prompt"
+    IS_METAX=1
+    ;;
+  c550::*|*/c550/*)
+    TARGET_GPU_LABEL="C550"
+    REMOTE_HOST_HINT="the MetaX MACA host and container named in the task prompt"
+    IS_METAX=1
+    ;;
   *)
     TARGET_GPU_LABEL="target"
     REMOTE_HOST_HINT="the task prompt's target host"
     ;;
 esac
+
+# Platform-specific draft blocks. The NVIDIA values below are the original
+# wording byte-for-byte (quoted heredocs, so nothing is re-wrapped); the MetaX
+# branch replaces only what is factually wrong on MACA (CUDA-only candidates,
+# upstream SGLang main, NVIDIA skill submodules, NCU and warp-specialization
+# timelines). Everything else in the draft is shared.
+# The llm / diffusion / mega_kernel launchers are INDEPENDENT copies: this
+# block is deliberately duplicated here, not sourced from a shared file.
+SMI_TOOL="nvidia-smi"
+PROFILER_LABEL="NCU"
+PLATFORM_RULES_DOC="llm/docs/llm_kernel_optimization_rules.md"
+
+KNOWLEDGE_BLOCK=$(cat <<EOF
+- Read \`${WORKTREE_ROOT}/external/KernelWiki/SKILL.md\`,
+  \`${WORKTREE_ROOT}/external/ncu-report-skill/SKILL.md\`, and
+  \`${WORKTREE_ROOT}/external/warp-specialization-report-skill/SKILL.md\`
+  before implementation. The launcher auto-runs
+  git submodule update --init --recursive in this worktree so these are
+  checked out; if any SKILL.md is missing, re-run that command from the
+  worktree root.
+- Use KernelWiki for upstream design ideas and ncu-report-skill for
+  evidence-backed kernel diagnosis when profiling would change the next edit.
+EOF
+)
+
+LANGUAGE_BLOCK=$(cat <<'KDAEOF'
+- IMPLEMENTATION LANGUAGE (CUDA only): iterate and implement the candidate in
+  native CUDA. The final candidate that is benchmarked and promoted must be a
+  CUDA kernel built from workspace-owned C++/CUDA source (`.cu`, `.cuh`,
+  `.cpp`, `.h`) compiled with nvcc or an equivalent CUDA extension build
+  (CUTLASS / CuTe C++ templates are allowed because they are CUDA C++). Do NOT
+  use Triton, TileLang, CuTe-DSL (Python `cute.compile`), `torch.compile`, or
+  any other DSL / prebuilt op as the candidate execution path. The upstream
+  SGLang kernel and such DSL sources may be studied or ported into
+  workspace-owned C++/CUDA, but the promoted candidate must be the native CUDA
+  implementation. Python is allowed only for harnesses, bindings, benchmark
+  scripts, and dispatch glue, never as the primary kernel implementation. If the
+  recovered SGLang baseline is itself Triton/Python, keep it unchanged as the
+  baseline oracle and write the candidate as a new native CUDA kernel.
+KDAEOF
+)
+
+PROFILING_BLOCK=$(cat <<'KDAEOF'
+- WARP-SPECIALIZATION PROFILING (mandatory when applicable): whenever a
+  candidate is a warp-specialized CUDA C++ kernel (e.g. CUTLASS/CuTe templates,
+  with producer/consumer warp roles coordinated by mbarrier / named-barrier /
+  pipeline objects), use
+  the `warp-specialization-report-skill` to profile it as a closed loop
+  (predict feeds-and-speeds -> stamp clock() timeline -> reconcile): locate
+  per-warp stalls, confirm the producer/consumer data dependencies, and verify
+  that the specialized warps actually overlap. The skill does NOT apply to
+  Triton kernels (use ncu-report-skill for those); record in
+  `docs/results.md` which kernels were warp-specialization-profiled and what
+  the timeline showed, or why the skill did not apply.
+KDAEOF
+)
+
+BASELINE_BLOCK=$(cat <<'KDAEOF'
+- Resolve the latest upstream SGLang `main` commit at baseline-recovery time
+  and copy the relevant kernel source for this exact Python interface from that
+  exact commit. Record the SGLang repository URL, branch, resolved commit SHA,
+  resolution time, and copied files in `docs/baseline_source.md`.
+KDAEOF
+)
+
+PLAN_BASELINE_BLOCK=$(cat <<'KDAEOF'
+- Resolve upstream SGLang `main` to its latest commit, copy the matching
+  baseline source into `baseline/`, and record upstream URL, branch, commit,
+  resolution time, copied files, and local edits in
+  `docs/baseline_source.md`.
+KDAEOF
+)
+
+REFRESH_CONTEXT_BLOCK=$(cat <<'KDAEOF'
+- In every RLCR iteration, refresh the context from the source prompt, current
+  benchmark/profile evidence, KernelWiki, ncu-report-skill, and (for
+  warp-specialized candidates) the warp-specialization timeline before choosing
+  the next edit, profiling command, benchmark command, or no-go conclusion.
+KDAEOF
+)
+
+RLCR_GATE_BLOCK=$(cat <<'KDAEOF'
+- Do not implement kernels, run long benchmarks, or collect NCU evidence before
+  RLCR is active.
+KDAEOF
+)
+
+RLCR_RECORD_BLOCK=$(cat <<'KDAEOF'
+- At the start of every RLCR iteration, record the refreshed KernelWiki,
+  ncu-report-skill, and (for warp-specialized candidates)
+  warp-specialization-report-skill context that affects the next edit, or
+  explain why no new query/profile is needed for that iteration.
+KDAEOF
+)
+
+PROFILER_EVIDENCE_BLOCK=$(cat <<'KDAEOF'
+- Use NCU/profile and warp-specialization-timeline evidence for non-obvious
+  bottlenecks.
+KDAEOF
+)
+
+if [[ "$IS_METAX" == "1" ]]; then
+  SMI_TOOL="mx-smi"
+  PROFILER_LABEL="MACA measurement"
+  PLATFORM_RULES_DOC="llm/docs/metax_kernel_optimization_rules.md"
+  KNOWLEDGE_BLOCK=$(cat <<EOF
+- Read \`${WORKTREE_ROOT}/llm/docs/metax_kernel_optimization_rules.md\` before
+  implementation. It REPLACES the NVIDIA rules for this task: candidate routing,
+  baseline provenance, device identity, build toolchain and measurement policy.
+- MetaX knowledge comes from MetaX-KernelWiki, referenced through
+  \`KDA_METAX_WIKI_DIR\` (a local checkout) or
+  https://github.com/Truth-Ke/MetaX-KernelWiki. It is NOT a submodule of this
+  repo; do not run git submodule update for it. Query it with
+  \`python3 "\$KDA_METAX_WIKI_DIR/scripts/query.py" --operator <op> --chip ${TASK_ARCH} --dtype <dtype> --strict\`
+  and read pages with \`get_page.py <page-id> --summary\`. \`--strict\` exits 3 when
+  nothing matches: that means stop searching that route, not widen the query.
+- Record the wiki commit, pages consulted and APIs used. A wiki page is a lead,
+  not evidence: compile and verify against the installed SDK before adopting.
+- The NVIDIA \`external/\` skill submodules (KernelWiki, ncu-report-skill,
+  warp-specialization-report-skill) do NOT apply to this task. NCU and
+  warp-specialization clock() timelines do not exist on MACA.
+EOF
+)
+  LANGUAGE_BLOCK=$(cat <<'KDAEOF'
+- IMPLEMENTATION LANGUAGE (MCTlass or mcTriton only): route by operator category.
+  GEMM / Grouped GEMM / MoE GEMM -> MCTlassEx first, MCTlass Base only when Ex has
+  no exact instantiated match. Norm / RoPE / Elementwise / Reduction / Layout /
+  Copy / Concat -> mcTriton. Do not run a MCTlass API search for a non-GEMM
+  operator. If the operator matches neither route, create NO candidate: keep the
+  baseline and record why.
+- Do NOT use TileLang-MACA, TileOPs-Metax, hand-written CUDA-C++ kernels,
+  CuTe-DSL, `torch.compile`, or another vendor's kernel framework as the
+  candidate. This is a deliberate scope cut for this phase. Existing
+  CUDA-compatible .cu files in mcoplib are valid BASELINE source, not a third
+  candidate route.
+- mcTriton must be the container's MetaX wheel, never an upstream NVIDIA Triton
+  wheel. Record the actual torch / triton / Python / MACA SDK combination.
+- MCTlass availability must be proven, not assumed. A header declaration does
+  not mean the binary instantiated that layout, and a template can compile
+  against an empty primary specialization and compute nothing. Confirm all five:
+  which partial specialization was selected, that it compiled, that a GPU kernel
+  actually launched, that the output was written, and that the output matches an
+  independent reference. `can_implement()` and `Status::kSuccess` are NOT output
+  checks.
+KDAEOF
+)
+  PROFILING_BLOCK=$(cat <<'KDAEOF'
+- MEASUREMENT (MACA has no NCU): report TWO latency families and never merge
+  them. Event latency is the same-stream event window normalized per call; wall
+  latency includes Python dispatch, wrapper, launch and the end-of-window sync.
+  For these tasks WALL latency judges standalone operator call cost and event
+  latency explains the kernel change. A candidate that wins on event but loses
+  on wall because of Python dispatch overhead is a real result and must be
+  reported as such, not hidden.
+- Use one common inner-iteration count for both sides so the faster side still
+  has a long enough timing window. Alternate A/B order per trial and keep raw
+  per-row event and wall samples.
+- Record JIT compile time, autotune time and warmup separately from steady-state
+  latency; formal benchmarks exclude JIT. If persistent autotune is on, record
+  TRITON_ENABLE_PERSISTENT_AUTOTUNE_CONFIGS and TRITON_AUTOTUNE_CONFIG_PATH, and
+  keep autotune results task-local.
+- Prove the candidate actually ran: record source commit, build command, build
+  target, output path, the ACTUAL loaded .so path, package version and
+  source/binary hashes. A build switch that does not cover the edited file
+  leaves the old .so loaded and silently measures the baseline. Poison output
+  buffers; do not use cosine similarity alone as proof of effect.
+KDAEOF
+)
+  BASELINE_BLOCK=$(cat <<'KDAEOF'
+- Baseline comes from the DEPLOYED MetaX call chain, not from upstream SGLang
+  `main`. Trace model code -> sglang layer -> registered custom op -> actual
+  kernel library in the INSTALLED packages and record every hop. Then either
+  copy the minimal source closure into `baseline/` (source baseline) or call the
+  exact deployed API through a task-local adapter (binary/API baseline), and say
+  which you used. Do not claim a source baseline while calling a prebuilt binary.
+- Record in `docs/baseline_source.md`: image and SGLang-MetaX build string,
+  baseline package and version, MACA SDK / KMD, PyTorch / Python / mcTriton /
+  MCTlassEx versions, physical GPU id + PCI bus + UUID, the real operator call
+  path, dispatch/fusion switches, baseline source file list, and the build
+  target, compile command and loaded path actually used.
+KDAEOF
+)
+  PLAN_BASELINE_BLOCK=$(cat <<'KDAEOF'
+- Trace the deployed MetaX call chain in the installed packages, choose a
+  source or binary/API baseline accordingly, and record the image, SGLang-MetaX
+  build string, baseline package version, MACA SDK, toolchain versions, physical
+  GPU identity, real call path and loaded .so path in
+  `docs/baseline_source.md`.
+KDAEOF
+)
+  REFRESH_CONTEXT_BLOCK=$(cat <<'KDAEOF'
+- In every RLCR iteration, refresh the context from the source prompt, current
+  dual event/wall benchmark evidence, and MetaX-KernelWiki before choosing the
+  next edit, measurement command, benchmark command, or no-go conclusion.
+KDAEOF
+)
+  RLCR_GATE_BLOCK=$(cat <<'KDAEOF'
+- Do not implement kernels, run long benchmarks, or collect measurement evidence
+  before RLCR is active.
+KDAEOF
+)
+  RLCR_RECORD_BLOCK=$(cat <<'KDAEOF'
+- At the start of every RLCR iteration, record the refreshed MetaX-KernelWiki
+  query and the current per-row event/wall numbers that affect the next edit, or
+  explain why no new query/measurement is needed for that iteration.
+KDAEOF
+)
+  PROFILER_EVIDENCE_BLOCK=$(cat <<'KDAEOF'
+- Use measured event/wall evidence and a named active bound for non-obvious
+  bottlenecks; MACA has no NCU.
+KDAEOF
+)
+fi
 
 # Optional pinned single GPU. Leave KDA_GPU_ID unset for the default autonomous
 # idle-GPU selection policy; set it only when the user explicitly wants a fixed
@@ -234,14 +459,20 @@ git -C "$WORKTREE_ROOT" submodule update --init --recursive \
 cd "$WORKTREE_ROOT/$TASK_DIR"
 
 if [[ -n "${KDA_GPU_ID:-}" ]]; then
-  GPU_SELECTION_POLICY="- This task is explicitly pinned to one ${TARGET_GPU_LABEL} GPU: id ${KDA_GPU_ID}. Export REMOTE_GPU_ID=${KDA_GPU_ID}, optionally set CUDA_VISIBLE_DEVICES=${KDA_GPU_ID}, and use exactly that one GPU for local baseline, candidate, correctness, benchmark, profiler, and NCU commands in this run.
+  GPU_SELECTION_POLICY="- This task is explicitly pinned to one ${TARGET_GPU_LABEL} GPU: id ${KDA_GPU_ID}. Export REMOTE_GPU_ID=${KDA_GPU_ID}, optionally set CUDA_VISIBLE_DEVICES=${KDA_GPU_ID}, and use exactly that one GPU for local baseline, candidate, correctness, benchmark, profiler, and ${PROFILER_LABEL} commands in this run.
 - Before measuring, verify GPU ${KDA_GPU_ID} is completely idle: no active compute processes, utilization around 0-1%, and memory at the driver baseline / near empty. If it is busy, keep polling that exact GPU until it becomes completely idle. Do not ask the user, do not measure on another GPU, and do not run on a busy card unless the user explicitly changes KDA_GPU_ID.
 - Never wait for all GPUs on the machine to become idle. This task needs one idle target GPU, not an 8-GPU serving slot."
 else
-  GPU_SELECTION_POLICY="- Before any GPU work, autonomously inspect the matching target host and select one completely idle ${TARGET_GPU_LABEL} GPU: no active compute processes, utilization around 0-1%, and memory at the driver baseline / near empty. Export that id as REMOTE_GPU_ID, optionally set CUDA_VISIBLE_DEVICES to that id, and use it consistently for local baseline, candidate, correctness, benchmark, profiler, and NCU commands in the current run.
-- If no completely idle ${TARGET_GPU_LABEL} GPU is available, keep polling with short reconnecting nvidia-smi checks until one appears. Do not ask the user, do not switch hosts, and do not run measurements on a busy GPU.
+  GPU_SELECTION_POLICY="- Before any GPU work, autonomously inspect the matching target host and select one completely idle ${TARGET_GPU_LABEL} GPU: no active compute processes, utilization around 0-1%, and memory at the driver baseline / near empty. Export that id as REMOTE_GPU_ID, optionally set CUDA_VISIBLE_DEVICES to that id, and use it consistently for local baseline, candidate, correctness, benchmark, profiler, and ${PROFILER_LABEL} commands in the current run.
+- If no completely idle ${TARGET_GPU_LABEL} GPU is available, keep polling with short reconnecting ${SMI_TOOL} checks until one appears. Do not ask the user, do not switch hosts, and do not run measurements on a busy GPU.
 - Never wait for all GPUs on the machine to become idle. This task needs one idle target GPU, not an 8-GPU serving slot.
-- Re-check the selected GPU immediately before and after every correctness, benchmark, profiler, or NCU run. Discard performance data from any run whose before/after checks are not completely idle except for the current task process itself."
+- Re-check the selected GPU immediately before and after every correctness, benchmark, profiler, or ${PROFILER_LABEL} run. Discard performance data from any run whose before/after checks are not completely idle except for the current task process itself."
+fi
+
+if [[ "$IS_METAX" == "1" ]]; then
+  GPU_SELECTION_POLICY="${GPU_SELECTION_POLICY}
+- MetaX device identity: KDA_GPU_ID and CUDA_VISIBLE_DEVICES carry a PHYSICAL id from \`mx-smi -L\`. The runtime renumbers that card to logical cuda:0, so the runner uses cuda:0. Record the physical id, PCI bus id and UUID from mx-smi as provenance; never record the logical index as the device identity. Set MACA_VISIBLE_DEVICES to the same single id.
+- Prepare the environment with \`python platforms/metax.py --env --device \$KDA_GPU_ID\` rather than hand-rolled exports. Note that /opt/conda/bin is NOT on this container's PATH; invoking /opt/conda/bin/python by absolute path leaves ninja unreachable and breaks every SGLang JIT kernel path."
 fi
 
 if [[ "${KDA_BOOTSTRAP_DRAFT:-1}" != "0" ]]; then
@@ -290,7 +521,7 @@ EOF
   claim is the per-shape/per-regime standalone baseline-vs-candidate result.
 - MANDATORY before implementation: read
   \`${WORKTREE_ROOT}/llm/docs/standalone_llm_benchmark.md\`,
-  \`${WORKTREE_ROOT}/llm/docs/llm_kernel_optimization_rules.md\`, and
+  \`${WORKTREE_ROOT}/${PLATFORM_RULES_DOC}\`, and
   \`${WORKTREE_ROOT}/llm/docs/llm_correctness_contract.md\`. Their benchmark
   timing/fairness rules, baseline-pairing and compile-flag symmetry, ABI rules,
   per-category correctness oracle + dtype tolerances (incl. fp8/quant,
@@ -309,39 +540,9 @@ EOF
   hook, launcher, or helper scripts. The launcher exports \`KDA_BASH_BIN\` and
   prepends its directory to \`PATH\`; preserve that environment so
   \`#!/usr/bin/env bash\` resolves to the selected modern bash.
-- Read \`${WORKTREE_ROOT}/external/KernelWiki/SKILL.md\`,
-  \`${WORKTREE_ROOT}/external/ncu-report-skill/SKILL.md\`, and
-  \`${WORKTREE_ROOT}/external/warp-specialization-report-skill/SKILL.md\`
-  before implementation. The launcher auto-runs
-  git submodule update --init --recursive in this worktree so these are
-  checked out; if any SKILL.md is missing, re-run that command from the
-  worktree root.
-- Use KernelWiki for upstream design ideas and ncu-report-skill for
-  evidence-backed kernel diagnosis when profiling would change the next edit.
-- IMPLEMENTATION LANGUAGE (CUDA only): iterate and implement the candidate in
-  native CUDA. The final candidate that is benchmarked and promoted must be a
-  CUDA kernel built from workspace-owned C++/CUDA source (\`.cu\`, \`.cuh\`,
-  \`.cpp\`, \`.h\`) compiled with nvcc or an equivalent CUDA extension build
-  (CUTLASS / CuTe C++ templates are allowed because they are CUDA C++). Do NOT
-  use Triton, TileLang, CuTe-DSL (Python \`cute.compile\`), \`torch.compile\`, or
-  any other DSL / prebuilt op as the candidate execution path. The upstream
-  SGLang kernel and such DSL sources may be studied or ported into
-  workspace-owned C++/CUDA, but the promoted candidate must be the native CUDA
-  implementation. Python is allowed only for harnesses, bindings, benchmark
-  scripts, and dispatch glue, never as the primary kernel implementation. If the
-  recovered SGLang baseline is itself Triton/Python, keep it unchanged as the
-  baseline oracle and write the candidate as a new native CUDA kernel.
-- WARP-SPECIALIZATION PROFILING (mandatory when applicable): whenever a
-  candidate is a warp-specialized CUDA C++ kernel (e.g. CUTLASS/CuTe templates,
-  with producer/consumer warp roles coordinated by mbarrier / named-barrier /
-  pipeline objects), use
-  the \`warp-specialization-report-skill\` to profile it as a closed loop
-  (predict feeds-and-speeds -> stamp clock() timeline -> reconcile): locate
-  per-warp stalls, confirm the producer/consumer data dependencies, and verify
-  that the specialized warps actually overlap. The skill does NOT apply to
-  Triton kernels (use ncu-report-skill for those); record in
-  \`docs/results.md\` which kernels were warp-specialization-profiled and what
-  the timeline showed, or why the skill did not apply.
+${KNOWLEDGE_BLOCK}
+${LANGUAGE_BLOCK}
+${PROFILING_BLOCK}
 - PER-SHAPE KERNEL DISPATCH (expected): the captured interface spans many
   distinct shapes (see the Shape Summary and Captured Variants in the source
   prompt; e.g. different token counts / hidden sizes / dtypes / contiguity).
@@ -354,16 +555,12 @@ EOF
   back to the recovered SGLang baseline so correctness is never lost. Record the
   dispatch table (shape regime -> chosen kernel) and per-regime
   baseline-vs-candidate results in \`docs/results.md\`.
-- In every RLCR iteration, refresh the context from the source prompt, current
-  benchmark/profile evidence, KernelWiki, ncu-report-skill, and (for
-  warp-specialized candidates) the warp-specialization timeline before choosing
-  the next edit, profiling command, benchmark command, or no-go conclusion.
+${REFRESH_CONTEXT_BLOCK}
 - Recover K/R/W from the source prompt before implementation:
   - K: kernel semantics and Python-interface callsite contract
   - R: correctness oracle and baseline path
   - W: captured workload shape set and benchmark methodology
-- Do not implement kernels, run long benchmarks, or collect NCU evidence before
-  RLCR is active.
+${RLCR_GATE_BLOCK}
 - Check the selected single GPU before and after every benchmark/profile run,
   and treat performance data as valid only when that card is idle except for
   the current task process itself.
@@ -379,10 +576,7 @@ EOF
 - Keep copied upstream baseline code under \`baseline/\`, candidate code under
   \`solution/\`, benchmark/correctness harnesses under \`bench/\`, and
   provenance/results under \`docs/\`.
-- Resolve the latest upstream SGLang \`main\` commit at baseline-recovery time
-  and copy the relevant kernel source for this exact Python interface from that
-  exact commit. Record the SGLang repository URL, branch, resolved commit SHA,
-  resolution time, and copied files in \`docs/baseline_source.md\`.
+${BASELINE_BLOCK}
 - Do not import, patch, monkey-patch, or install into a live SGLang server or
   checkout during correctness or benchmark runtime. Copy the SGLang
   implementation into \`baseline/\` and expose it through the same low-overhead
@@ -414,16 +608,13 @@ ${GPU_SELECTION_POLICY}
   outside the task workspace would be required.
 - Do not finalize an evidence-backed no-go just because the first candidate did
   not win. A no-go needs correctness, baseline numbers, candidate attempts,
-  benchmark or NCU evidence, and a named active bound or blocker.
+  benchmark or ${PROFILER_LABEL} evidence, and a named active bound or blocker.
 
 ## Expected Plan Shape
 
 - Recover the baseline source, exact Python-interface callsite, and captured
   workload shape set.
-- Resolve upstream SGLang \`main\` to its latest commit, copy the matching
-  baseline source into \`baseline/\`, and record upstream URL, branch, commit,
-  resolution time, copied files, and local edits in
-  \`docs/baseline_source.md\`.
+${PLAN_BASELINE_BLOCK}
 - Define matching baseline and candidate entry points using the same ABI,
   argument order, stream behavior, output allocation policy, and build path.
 - Fill \`bench/correctness.py\` before optimization, covering every retained
@@ -435,10 +626,7 @@ ${GPU_SELECTION_POLICY}
   uncovered shapes fall back to the baseline.
 - Rank candidate directions by expected benefit and risk.
 - Implement bounded optimization attempts under RLCR.
-- At the start of every RLCR iteration, record the refreshed KernelWiki,
-  ncu-report-skill, and (for warp-specialized candidates)
-  warp-specialization-report-skill context that affects the next edit, or
-  explain why no new query/profile is needed for that iteration.
+${RLCR_RECORD_BLOCK}
 - Include a single-GPU measurement phase that records selected host/GPU
   id/model, before/after GPU idleness, exact commands, benchmark artifacts,
   optional NCU artifacts, and any warp-specialization timelines.
@@ -446,8 +634,7 @@ ${GPU_SELECTION_POLICY}
   \`run_capture\`, or multi-GPU e2e validation. If the source prompt mentions an
   e2e scenario, treat it as provenance explaining why the kernel was selected;
   validation for this RLCR task is the task-local standalone benchmark.
-- Use NCU/profile and warp-specialization-timeline evidence for non-obvious
-  bottlenecks.
+${PROFILER_EVIDENCE_BLOCK}
 - Update \`docs/results.md\` (including the per-shape dispatch table and
   per-regime baseline-vs-candidate numbers) and keep raw
   benchmark/profiler/timeline artifacts in this kernel folder before final
