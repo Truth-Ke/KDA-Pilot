@@ -1,0 +1,4 @@
+decode: rows=3 geomean=1.0073 min=1.0048 max=1.0108
+prefill: rows=10 geomean=1.0061 min=0.9986 max=1.0114
+observed A/A minimum: 0.9986
+recommended floor:    0.9900

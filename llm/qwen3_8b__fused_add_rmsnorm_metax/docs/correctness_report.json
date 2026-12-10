@@ -2282,7 +2282,24 @@
         "mixed_device_rejected": {
           "got": false,
           "expected": false
+        },
+        "wrong_residual_shape_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "short_residual_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "cpu_weight_rejected": {
+          "got": false,
+          "expected": false
         }
+      },
+      "fast_key_partition": {
+        "wrong_residual_shape": true,
+        "cpu_residual": true,
+        "cpu_weight": true
       },
       "ok": true
     },
@@ -2317,6 +2334,10 @@
         "return_none_candidate": true,
         "pointers_unchanged": true,
         "matches_baseline_exactly": true
+      },
+      "collision_checks": {
+        "warm_call_returns_none": true,
+        "wrong_shape_falls_back_and_raises": true
       },
       "ok": true
     },

@@ -360,8 +360,8 @@ authoritative run and the common-inner A/A are recorded immediately below.
 
 ### Clean-checkout rerun
 
-- The container was given `git` 2.43.0; a depth-1 clone of the Round-1 commit
-  `260129d1d21864bc186fd7ae31aebad856d4a356` was created from the KDA-Pilot
+- The container was given `git` 2.43.0; a depth-1 clone of commit
+  `1a2a368f004ace439f77976fa54f3f1ddbb09ec8` was created from the KDA-Pilot
   repo at `/tmp/kda-final` (clean `git status`, task tree clean). All stages
   below ran from that worktree, so git provenance is measured, not asserted.
 - Envelope from the clean checkout: M=8192 185.92 us event / 1.444 TB/s;
@@ -388,3 +388,62 @@ authoritative run and the common-inner A/A are recorded immediately below.
   probe asserts capacity >= the recorded inner count on every production row
   (and is re-run after the formal benchmark so it checks the final inner
   counts).
+
+## Round-1 review fixes and final evidence (2026-12-11, RLCR round 1)
+
+### Review P1: the configured public entry is the timed candidate
+
+The round-1 review found that the scored benchmark timed the lean launch, not
+the configured entry. `bench/adapter.py` now binds the PUBLIC entry for every
+route label, so the guard is part of the measured call.
+
+The guard was made cheap without weakening it:
+
+- a contract-class dispatch cache whose key covers dtype/shape/device of both
+  mutated buffers, contiguity, weight geometry, the eps scalar kind and the
+  launcher's 16-byte alignment mask. The steady state is one dict lookup to a
+  prebuilt launch closure (each compiled specialization builds one); the
+  current raw stream is still read live on every call.
+- exact aliasing and any pointer-close pair bypass the cache and run the full
+  `supported()` every call (they never occur in the captured deployment).
+- the same-numel-different-shape residual / foreign-device hole found during
+  this round is closed: the class includes residual's logical shape and the
+  residual/weight device indices, and a warmed-cache collision probe requires
+  the baseline fallback (which raises) instead of a silent launch.
+
+Public-entry decode progression on the three decode rows (7 trials each,
+ad-hoc task copy; authoritative numbers are the clean-checkout run below):
+0.92-0.96x (initial guard) -> 1.11-1.14x (fast key) -> 1.19-1.24x (strict
+class checks) -> 1.21-1.26x (merged dispatch, inlined pointer math).
+
+### Review P2 fixes
+
+- `_raw_stream` is bound conditionally, so the `kernel[grid]` fallback is
+  reachable on builds without the private symbol.
+- the manifest pins per-row `warmup_calls`; the validator rejects a
+  redistributed warmup split (new self-test case).
+- the task-subtree git status field is named `git_status_task_subtree`.
+- `tests/run_remote.sh summarize` defaults to the A/A-derived floor 0.99.
+- docs corrections: 40 pass rows (not 33), the floor cap wording, the
+  clean-checkout commit/paths, and the hot-path description.
+
+### Final clean-checkout run (commit aa33422)
+
+- A thin bundle of the round-1 commits was fetched into the container's
+  `/tmp/kda-final` repo and a fresh worktree at `aa33422` was created at
+  `/tmp/kda-ev`; every stage ran from
+  `/tmp/kda-ev/llm/qwen3_8b__fused_add_rmsnorm_metax` with an empty scoped
+  `git status`.
+- Correctness: 43 rows, `all_ok=True` (40 pass + 3 expected-fail probes).
+- Common-inner A/A: 22/22 PASSED; decode 1.0073 (min 1.0048), prefill 1.0061
+  (min 0.9986); floor 0.99.
+- Formal benchmark: 22/22 PASSED, row set 7272/7272. Decode (M<=8):
+  equal-weight **1.2311x**, call-weighted 1.2104x, min 1.200 -> **GO**.
+  Prefill (M>8): **1.5964x** equal/call-weighted, min 1.247 -> **GO**.
+  Overall **PROMOTE**.
+- Envelope: M=8192 190.66 us event / 1.408 TB/s; M=721 18.82 us / 1.256 TB/s.
+- Provenance (measured): commit `aa33422b8c73ffaefece7accd97683718d3c27eb`,
+  scoped dirty=False, candidate source sha256 `5a7f59853e56e780...`,
+  workloads sha256 `060dd2628ed32158...`, loaded `.so` sha256
+  `5b59e5aff217449c...`, GPU 6 UUID and before/after idle checks, all recorded
+  in `bench/results.jsonl` and `docs/verdict.json`.

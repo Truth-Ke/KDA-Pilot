@@ -9,6 +9,9 @@ pruned in round 1; the git history retains them if ever needed.
 | `docs/bench_run_clean.log` | console log of the authoritative clean-checkout benchmark run |
 | `docs/bench_aa_run_clean.log` | console log of the common-inner A/A run |
 | `docs/correctness_run_clean.log` | console log of the expanded correctness run |
+| `docs/bench_floor_clean.log` | console log of the A/A floor derivation |
+| `docs/bench_summarize_clean.log` | console log of the per-regime summarizer/verdict |
+| `docs/bench_envelope_clean.log` | console log of the traffic-envelope diagnostic |
 | `docs/envelope.json` | measured four-buffer traffic envelope (machine-limit anchor) |
 | `docs/aa_summary.json` | A/A per-regime geomeans, harness hashes and derived floor |
 | `docs/verdict.json` | machine-readable per-regime verdict with the row-set gate |
