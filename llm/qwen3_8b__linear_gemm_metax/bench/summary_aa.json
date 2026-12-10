@@ -1,0 +1,100 @@
+{
+  "floor": 0.96,
+  "headline": {
+    "production_rows": 8,
+    "wall_geomean": 0.9988419454033095,
+    "event_geomean": 0.9985040357572655,
+    "wall_min": 0.9864213881937104,
+    "wall_max": 1.0067378180250108
+  },
+  "gates": {
+    "no_failed_rows": true,
+    "wall_geomean_above_1": false,
+    "no_unexplained_below_floor": true
+  },
+  "promote": false,
+  "failed_rows": [],
+  "below_floor_rows": [],
+  "rows": [
+    {
+      "id": "linear__decode_bs1__0001__1x12288_4096x12288",
+      "production": true,
+      "baseline_event_us": 68.12799721956253,
+      "candidate_event_us": 68.04800033569336,
+      "baseline_wall_us": 71.90927863121033,
+      "candidate_wall_us": 72.1118412911892,
+      "event_speedup": 1.0011755949252665,
+      "wall_speedup": 0.9971909930969463
+    },
+    {
+      "id": "linear__decode_bs1__0002__1x4096_24576x4096",
+      "production": true,
+      "baseline_event_us": 128.51199507713318,
+      "candidate_event_us": 128.80000472068787,
+      "baseline_wall_us": 135.04549860954285,
+      "candidate_wall_us": 135.19171625375748,
+      "event_speedup": 0.9977639003649165,
+      "wall_speedup": 0.998918442281329
+    },
+    {
+      "id": "linear__decode_bs1__0003__1x4096_4096x4096",
+      "production": true,
+      "baseline_event_us": 26.108000427484512,
+      "candidate_event_us": 26.51599980890751,
+      "baseline_wall_us": 27.48530823737383,
+      "candidate_wall_us": 27.863658033311367,
+      "event_speedup": 0.9846130870280841,
+      "wall_speedup": 0.9864213881937104
+    },
+    {
+      "id": "linear__decode_bs1__0004__1x4096_6144x4096",
+      "production": true,
+      "baseline_event_us": 36.80000081658363,
+      "candidate_event_us": 36.81600093841553,
+      "baseline_wall_us": 38.96048292517662,
+      "candidate_wall_us": 38.81356678903103,
+      "event_speedup": 0.9995654030469344,
+      "wall_speedup": 1.0037851748318867
+    },
+    {
+      "id": "linear__mixed_concurrency8__0005__8x12288_4096x12288",
+      "production": true,
+      "baseline_event_us": 79.0719985961914,
+      "candidate_event_us": 78.20799946784973,
+      "baseline_wall_us": 83.39714258909225,
+      "candidate_wall_us": 83.0632634460926,
+      "event_speedup": 1.011047452104907,
+      "wall_speedup": 1.0040195765149094
+    },
+    {
+      "id": "linear__mixed_concurrency8__0008__8x4096_6144x4096",
+      "production": true,
+      "baseline_event_us": 38.12799975275993,
+      "candidate_event_us": 38.44799846410751,
+      "baseline_wall_us": 40.37516191601753,
+      "candidate_wall_us": 40.58401100337505,
+      "event_speedup": 0.9916771035130396,
+      "wall_speedup": 0.9948539071867453
+    },
+    {
+      "id": "linear__prefill_sweep__0016__1291x4096_6144x4096",
+      "production": true,
+      "baseline_event_us": 378.2399892807007,
+      "candidate_event_us": 378.87999415397644,
+      "baseline_wall_us": 390.64139127731323,
+      "candidate_wall_us": 391.05117321014404,
+      "event_speedup": 0.9983107979224269,
+      "wall_speedup": 0.9989521015127844
+    },
+    {
+      "id": "linear__prefill_sweep__0041__8192x12288_4096x12288",
+      "production": true,
+      "baseline_event_us": 3700.7360458374023,
+      "candidate_event_us": 3685.6319904327393,
+      "baseline_wall_us": 3757.171332836151,
+      "candidate_wall_us": 3732.025623321533,
+      "event_speedup": 1.0040980910312995,
+      "wall_speedup": 1.0067378180250108
+    }
+  ]
+}

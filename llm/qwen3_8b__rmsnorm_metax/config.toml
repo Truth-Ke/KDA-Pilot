@@ -1,0 +1,44 @@
+[task]
+slug = "qwen3_8b__rmsnorm_metax"
+arch = "c500"
+target_gpu = "MetaX C500"
+platform = "metax"
+family = "norm"
+kernel_family = "rmsnorm"
+model = "/mnt2/models/Qwen3-8B"
+model_slug = "qwen3_8b"
+entry_points = [
+  "sglang.srt.layers.layernorm.rmsnorm",
+]
+candidate_route = "mctriton"
+evidence_json = "docs/profile_evidence.json"
+shape_source_json = "docs/captured_kernel_api_shapes.json"
+workloads_json = "bench/workloads.json"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+
+[selection]
+method = "real MetaX deployment call capture (Qwen3-8B BF16, TP=1, eager, one C500)"
+dataset = "synthetic prompt-length sweep + fixed decode + concurrency 8"
+note = "Plain no-residual RMSNorm. The residual path (fused_add_rmsnorm) is a separate contract and is NOT this task."
+
+[build]
+language = "python/mctriton"
+baseline_kind = "binary_api"
+baseline_entry_point = "baseline/deployed_rmsnorm.py::rmsnorm_baseline"
+candidate_entry_point = "solution/rmsnorm_mctriton.py::rmsnorm_candidate"
+
+[benchmark]
+warmup_runs = 10
+num_trials = 7
+use_isolated_runner = true
+primary_metric = "wall_us"
+secondary_metric = "event_us"
+required_matched_ratio = 1.0
+
+[promotion]
+standalone_status = "pending"
+
+[integration]
+status = "not_started"
+integration_commit = ""
+serving_result = ""

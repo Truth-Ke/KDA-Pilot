@@ -75,3 +75,35 @@ interfaces, and benchmark only task-local code on one idle target GPU. The live
 SGLang server is used for shape discovery and target selection, not as the
 correctness or benchmark baseline. Do not require `sglang serve`, `run_capture`,
 TP/EP, or an all-GPU idle serving slot during the kernel optimization loop.
+
+## Platforms
+
+The tasks in this subtree are NVIDIA: the overwhelming majority declare
+`arch = "b200"`, and the `qwen38_nvfp4__*` tasks declare `arch = "sm120"` instead.
+MetaX tasks are the exception and are marked as described below. (Counts move as
+tasks are added and retired; read `arch` from each `config.toml` rather than
+trusting a total quoted here.)
+
+MetaX (MACA, chip C500) tasks are marked `arch = "c500"` **and**
+`platform = "metax"`, and follow
+[`docs/metax_kernel_optimization_rules.md`](docs/metax_kernel_optimization_rules.md)
+instead of `docs/llm_kernel_optimization_rules.md`. That document replaces the
+CUDA-only candidate rule (candidates are MCTlass/MCTlassEx or mcTriton, routed by
+operator category), the "resolve latest upstream SGLang `main`" baseline rule
+(the baseline comes from the deployed MetaX call chain), and the NCU evidence
+rule (MACA has no NCU; report event and wall latency separately). The launcher
+selects this path from `arch`, so a MetaX task must declare it — an unrecognised
+arch falls through to a generic `target` GPU label and host hint without
+erroring. See `_INDEX_metax.md` for the current MetaX tasks.
+
+**Shape sets and baseline numbers are NOT portable across architectures.** A
+`bench/workloads.json`, dispatch table, promotion floor, or %-of-GPU figure
+captured on B200 is not evidence about C500: batch distributions, chunk lengths
+and concurrency points differ with the hardware, and reduction order differs
+enough that bitwise (`torch.equal`) expectations do not carry over. A MetaX task
+must be re-captured on MetaX and its baseline re-measured there. Only the
+harness templates and the non-bitwise correctness grid are reusable.
+
+New MetaX tasks start from a MetaX serving capture. Use
+`scripts/build_metax_workloads.py` to freeze the captured workload in its own
+`_metax` task directory.

@@ -1,0 +1,13 @@
+     M w=2  ev_us w=4  ev_us w=8  ev_us w=16 ev_us   best
+     1      6.597      6.536      6.577      7.942   w=4
+     8      6.675      6.583      6.323      7.740   w=8
+    46      6.436      6.338      6.468      7.545   w=4
+   181      6.723      6.508      6.645      8.612   w=4
+   721     17.971     20.864     21.227     27.473   w=2
+  1291     34.871     34.714     34.833     44.681   w=4
+  2251     55.804     55.603     56.201     72.282   w=4
+  4501    105.651    104.973    105.178    137.011   w=4
+  8192    187.430    186.253    185.805    242.099   w=8
+
+NOTE: event time at small M includes launch gaps (dispatch-bound);
+the formal benchmark judges wall latency with fresh per-call states.
