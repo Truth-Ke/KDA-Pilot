@@ -383,7 +383,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     if versions_fn is not None:
         versions_fn()
     callable_fn = getattr(adapter, "assert_baseline_callable", None)
-    if callable(callable_fn) is not None:
+    if callable_fn is not None:
         callable_fn()
     assert_binary_fn = getattr(adapter, "assert_loaded_binary", None)
 

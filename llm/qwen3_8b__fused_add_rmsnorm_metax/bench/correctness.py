@@ -134,20 +134,41 @@ def edge_rows():
     ]
 
 
+def _record_dtype(meta: dict) -> torch.dtype:
+    name = str(meta.get("dtype", "torch.bfloat16"))
+    return getattr(torch, name.split(".", 1)[1])
+
+
 def check_row(workload, device, seed):
     tensors = workload["tensors"]
     xm, rm, wm = tensors["arg.0"], tensors["arg.1"], tensors["arg.2"]
     eps = float(workload["args"][3])
     M, N = xm["shape"]
+    x_dtype = _record_dtype(xm)
+    r_dtype = _record_dtype(rm)
+    w_dtype = _record_dtype(wm)
     gen = torch.Generator(device=device).manual_seed(seed)
-    x0 = torch.randn(xm["shape"], device=device, dtype=torch.bfloat16, generator=gen)
-    r0 = torch.randn(rm["shape"], device=device, dtype=torch.bfloat16, generator=gen)
-    w = torch.randn(wm["shape"], device=device, dtype=torch.bfloat16, generator=gen)
+    # Canonical contiguous values; the per-side buffers are materialized with
+    # the RECORDED dtype/layout so a strided or fp16 workload row genuinely
+    # exercises that route (the oracle sees the contiguous values).
+    x0 = torch.randn(xm["shape"], device=device, dtype=x_dtype, generator=gen)
+    r0 = torch.randn(rm["shape"], device=device, dtype=r_dtype, generator=gen)
+    w = torch.randn(wm["shape"], device=device, dtype=w_dtype, generator=gen)
     w_before = w.clone()
 
+    def _side(meta, values):
+        stride = [int(v) for v in meta.get("stride", [N, 1])]
+        if meta.get("is_contiguous", True):
+            return values.clone()
+        span = (M - 1) * stride[0] + (N - 1) * stride[1] + 1
+        base = torch.empty(span, device=device, dtype=values.dtype)
+        view = base.as_strided((M, N), stride)
+        view.copy_(values)
+        return view
+
     # Separate copies per side: in-place kernels must not share initial state.
-    xb, rb = x0.clone(), r0.clone()
-    xc, rc = x0.clone(), r0.clone()
+    xb, rb = _side(xm, x0), _side(rm, r0)
+    xc, rc = _side(xm, x0), _side(rm, r0)
     ptrs = {"xb": xb.data_ptr(), "rb": rb.data_ptr(), "xc": xc.data_ptr(),
             "rc": rc.data_ptr(), "w": w.data_ptr()}
 
@@ -161,7 +182,7 @@ def check_row(workload, device, seed):
     e_cb_x, e_cb_r = errors(xc, xb), errors(rc, rb)
     e_co_x, e_co_r = errors(xc, ox), errors(rc, orr)
 
-    res_exact = (x0.float() + r0.float()).to(torch.bfloat16)
+    res_exact = (x0.float() + r0.float()).to(x0.dtype)
     checks = {
         "return_none_baseline": ret_b is None,
         "return_none_candidate": ret_c is None,
@@ -176,8 +197,8 @@ def check_row(workload, device, seed):
         "residual_candidate_bitexact": bool(torch.equal(rc, res_exact)),
         "x_shape": tuple(xc.shape) == tuple(xb.shape) == (M, N),
         "residual_shape": tuple(rc.shape) == tuple(rb.shape) == (M, N),
-        "x_dtype": xc.dtype == xb.dtype == torch.bfloat16,
-        "residual_dtype": rc.dtype == rb.dtype == torch.bfloat16,
+        "x_dtype": xc.dtype == xb.dtype == x_dtype,
+        "residual_dtype": rc.dtype == rb.dtype == r_dtype,
         "device": xc.device == xb.device == rc.device == rb.device == device,
         "x_stride": xc.stride() == xb.stride(),
         "residual_stride": rc.stride() == rb.stride(),
@@ -189,11 +210,18 @@ def check_row(workload, device, seed):
         # Both sides share this object and the check runs after both calls.
         "weight_unmutated": bool(torch.equal(w, w_before)),
     }
+    if workload.get("fallback_probe"):
+        checks["route_is_fallback"] = route == "baseline-fallback"
+        checks["candidate_vs_baseline_exact"] = bool(
+            torch.equal(xc, xb) and torch.equal(rc, rb))
     ok = all(checks.values())
     return {
         "id": workload["id"],
         "observed_calls": workload.get("observed_calls"),
         "production": workload.get("production", False),
+        "fallback_probe": bool(workload.get("fallback_probe")),
+        "x_dtype": str(x_dtype),
+        "x_stride": list(xm.get("stride", [N, 1])),
         "route": route,
         "baseline_vs_oracle": {"x": e_bo_x, "residual": e_bo_r},
         "candidate_vs_baseline": {"x": e_cb_x, "residual": e_cb_r},
