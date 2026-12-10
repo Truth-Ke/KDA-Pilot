@@ -1,0 +1,39 @@
+[task]
+slug = "qwen3_32b__rmsnorm_metax"
+arch = "c500"
+target_gpu = "MetaX C500"
+platform = "metax"
+family = "norm"
+kernel_family = "rmsnorm"
+model = "/mnt2/models/Qwen3-32B"
+model_slug = "qwen3_32b"
+entry_points = [
+  "sglang.srt.layers.layernorm.rmsnorm",
+]
+candidate_route = "mctriton"
+evidence_json = "docs/profile_evidence.json"
+shape_source_json = "docs/captured_kernel_api_shapes.json"
+workloads_json = "bench/workloads.json"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+
+[selection]
+method = "real MetaX deployment call capture (Qwen3-32B BF16, TP=2, eager, C500)"
+note = "Plain no-residual BF16 RMSNorm, hidden 5120. Residual and quantized paths are separate contracts."
+
+[build]
+language = "python/mctriton"
+baseline_kind = "binary_api"
+
+[benchmark]
+warmup_runs = 10
+num_trials = 7
+use_isolated_runner = true
+primary_metric = "wall_us"
+secondary_metric = "event_us"
+regression_floor = 0.96
+
+[promotion]
+standalone_status = "pending"
+
+[integration]
+status = "not_started"
