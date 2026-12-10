@@ -84,17 +84,17 @@ field).
 Filled from the authoritative run (`docs/verdict.json`, `docs/results.md`):
 
 These are the configured public entry's numbers (guard included), measured on
-the clean checkout at commit `aa33422` (`docs/verdict.json`, `docs/results.md`):
+the clean checkout at commit `f71153f` (`docs/verdict.json`, `docs/results.md`):
 
 | Regime | Production rows | Production calls | Equal-weight wall geomean | Call-weighted wall geomean | Verdict |
 |---|---|---|---|---|---|
-| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2311x** | 1.2104x | **GO** |
-| prefill (M > 8) | 10 | 720 (9.9%) | **1.5964x** | 1.5964x | **GO** |
+| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2254x** | 1.2125x | **GO** |
+| prefill (M > 8) | 10 | 720 (9.9%) | **1.5956x** | 1.5956x | **GO** |
 
-Per-row wall speedups — decode: M=1 1.200, M=7 1.235, M=8 1.259.
-Prefill: M=13 1.247, M=32 1.250, M=46 1.303, M=181 1.475, M=721 1.838,
-M=809 1.795, M=1291 1.785, M=2251 1.817, M=4501 1.824, M=8192 1.839.
+Per-row wall speedups — decode: M=1 1.206, M=7 1.228, M=8 1.242.
+Prefill: M=13 1.229, M=32 1.275, M=46 1.305, M=181 1.462, M=721 1.863,
+M=809 1.775, M=1291 1.789, M=2251 1.819, M=4501 1.815, M=8192 1.833.
 All rows use the mcTriton route; no production row falls back. The strided,
 fp16 and guard probes exercise the PUBLIC entry's baseline-fallback route in
-`bench/correctness.py` (43-row suite: 40 pass rows + 3 expected-fail probes,
+`bench/correctness.py` (44-row suite: 41 pass rows + 3 expected-fail probes,
 `all_ok=True`, exact baseline match on fallback).

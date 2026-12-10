@@ -327,7 +327,7 @@ authoritative run and the common-inner A/A are recorded immediately below.
 - `probe__baseline_identity_assertions` verifies the correct pins pass and
   that a wrong sha, wrong suffix and wrong version each raise.
 
-### Correctness coverage (43 rows; 40 pass + 3 expected-fail + probes)
+### Correctness coverage (44 rows; 41 pass + 3 expected-fail + probes)
 
 - Return-value (`None`), input/weight `data_ptr` stability, raw-output
   finiteness, and mutation checks are now part of every row.
@@ -426,26 +426,43 @@ class checks) -> 1.21-1.26x (merged dispatch, inlined pointer math).
   redistributed warmup split (new self-test case).
 - the task-subtree git status field is named `git_status_task_subtree`.
 - `tests/run_remote.sh summarize` defaults to the A/A-derived floor 0.99.
-- docs corrections: 40 pass rows (not 33), the floor cap wording, the
-  clean-checkout commit/paths, and the hot-path description.
+- docs corrections: the pass-row count (40 at the time, 41 after the eps
+  probe was added), the floor cap wording, the clean-checkout commit/paths,
+  and the hot-path description.
 
-### Final clean-checkout run (commit aa33422)
+### Post-review hardening (independent review of this round)
+
+- The launcher key originally OR-ed the three pointers' low 4 bits. Triton
+  specializes 16-byte divisibility per pointer, so mixed-alignment
+  combinations with the same OR could share an over-aligned binary. The key
+  now packs each pointer's low 4 bits separately, and the alignment probe
+  builds two combinations with the same OR, asserts their keys differ, and
+  runs both for correctness.
+- eps is normalized to a Python float before every launch, so the compiled
+  scalar is always fp32: int and float eps share one specialization, and
+  Triton's int32 / equal-to-1 axis cannot be hit by a cached launcher. The
+  eps probe runs int 1, int 2, float 1e-6 and float 1.0 sequentially on one
+  class and requires the oracle result for each.
+- The correctness suite is 44 rows (41 pass + 3 expected-fail); the report is
+  JSON-serialized with default=str for diagnostic key reprs.
+
+### Final clean-checkout run (commit f71153f)
 
 - A thin bundle of the round-1 commits was fetched into the container's
-  `/tmp/kda-final` repo and a fresh worktree at `aa33422` was created at
-  `/tmp/kda-ev`; every stage ran from
-  `/tmp/kda-ev/llm/qwen3_8b__fused_add_rmsnorm_metax` with an empty scoped
+  `/tmp/kda-final` repo and a fresh worktree at `f71153f` was created at
+  `/tmp/kda-ev3`; every stage ran from
+  `/tmp/kda-ev3/llm/qwen3_8b__fused_add_rmsnorm_metax` with an empty scoped
   `git status`.
-- Correctness: 43 rows, `all_ok=True` (40 pass + 3 expected-fail probes).
-- Common-inner A/A: 22/22 PASSED; decode 1.0073 (min 1.0048), prefill 1.0061
-  (min 0.9986); floor 0.99.
+- Correctness: 44 rows, `all_ok=True` (41 pass + 3 expected-fail probes).
+- Common-inner A/A: 22/22 PASSED; decode 1.0060 (min 1.0057), prefill 1.0042
+  (min 0.9964); floor 0.99.
 - Formal benchmark: 22/22 PASSED, row set 7272/7272. Decode (M<=8):
-  equal-weight **1.2311x**, call-weighted 1.2104x, min 1.200 -> **GO**.
-  Prefill (M>8): **1.5964x** equal/call-weighted, min 1.247 -> **GO**.
+  equal-weight **1.2254x**, call-weighted 1.2125x, min 1.206 -> **GO**.
+  Prefill (M>8): **1.5956x** equal/call-weighted, min 1.229 -> **GO**.
   Overall **PROMOTE**.
-- Envelope: M=8192 190.66 us event / 1.408 TB/s; M=721 18.82 us / 1.256 TB/s.
-- Provenance (measured): commit `aa33422b8c73ffaefece7accd97683718d3c27eb`,
-  scoped dirty=False, candidate source sha256 `5a7f59853e56e780...`,
+- Envelope: M=8192 186.11 us event / 1.442 TB/s; M=721 18.8 us / 1.26 TB/s.
+- Provenance (measured): commit `f71153f91a15610845e3e49639d5b61b02aeda7d`,
+  scoped dirty=False, candidate source sha256 `85d2c5ac5ce7c2e9...`,
   workloads sha256 `060dd2628ed32158...`, loaded `.so` sha256
   `5b59e5aff217449c...`, GPU 6 UUID and before/after idle checks, all recorded
   in `bench/results.jsonl` and `docs/verdict.json`.

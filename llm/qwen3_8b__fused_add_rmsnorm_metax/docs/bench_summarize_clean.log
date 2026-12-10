@@ -8,13 +8,13 @@
 
 == DECODE (M <= 8) ==
                                                 id     M  calls   b_wall   c_wall  wall_sp   ev_sp
-_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096     1   5328    12.80    10.67    1.200   1.195
-norm__mixed_concurrency8__0003__7x4096_7x4096_4096     7     72    13.12    10.62    1.235   1.237
-norm__mixed_concurrency8__0002__8x4096_8x4096_4096     8   1152    13.29    10.56    1.259   1.266
+_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096     1   5328    12.81    10.62    1.206   1.201
+norm__mixed_concurrency8__0003__7x4096_7x4096_4096     7     72    13.08    10.65    1.228   1.232
+norm__mixed_concurrency8__0002__8x4096_8x4096_4096     8   1152    13.23    10.65    1.242   1.246
 production rows: 3  production calls: 6552
-wall geomean (equal-weight): 1.2311  min 1.200  max 1.259
-wall geomean (call-weighted): 1.2104
-event geomean (equal-weight): 1.2324
+wall geomean (equal-weight): 1.2254  min 1.206  max 1.242
+wall geomean (call-weighted): 1.2125
+event geomean (equal-weight): 1.2265
   gate no_failed_rows                   PASS
   gate wall_geomean_at_least_target     PASS
   gate no_row_below_floor               PASS
@@ -22,20 +22,20 @@ VERDICT [decode]: GO
 
 == PREFILL (M > 8) ==
                                                 id     M  calls   b_wall   c_wall  wall_sp   ev_sp
-dd_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096    13     72    13.24    10.62    1.247   1.258
-rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096    32     72    13.55    10.84    1.250   1.250
-rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096    46     72    13.88    10.66    1.303   1.301
-snorm__prefill_sweep__0005__181x4096_181x4096_4096   181     72    15.74    10.67    1.475   1.481
-snorm__prefill_sweep__0009__721x4096_721x4096_4096   721     72    42.04    22.87    1.838   1.896
-snorm__prefill_sweep__0010__809x4096_809x4096_4096   809     72    43.13    24.02    1.795   1.839
-orm__prefill_sweep__0004__1291x4096_1291x4096_4096  1291     72    67.57    37.85    1.785   1.841
-orm__prefill_sweep__0006__2251x4096_2251x4096_4096  2251     72   107.15    58.97    1.817   1.856
-orm__prefill_sweep__0007__4501x4096_4501x4096_4096  4501     72   202.17   110.83    1.824   1.840
-orm__prefill_sweep__0011__8192x4096_8192x4096_4096  8192     72   363.38   197.62    1.839   1.860
+dd_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096    13     72    13.25    10.78    1.229   1.235
+rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096    32     72    13.61    10.68    1.275   1.269
+rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096    46     72    13.92    10.67    1.305   1.303
+snorm__prefill_sweep__0005__181x4096_181x4096_4096   181     72    15.66    10.71    1.462   1.472
+snorm__prefill_sweep__0009__721x4096_721x4096_4096   721     72    42.17    22.64    1.863   1.897
+snorm__prefill_sweep__0010__809x4096_809x4096_4096   809     72    42.81    24.11    1.775   1.824
+orm__prefill_sweep__0004__1291x4096_1291x4096_4096  1291     72    67.59    37.79    1.789   1.847
+orm__prefill_sweep__0006__2251x4096_2251x4096_4096  2251     72   106.72    58.68    1.819   1.856
+orm__prefill_sweep__0007__4501x4096_4501x4096_4096  4501     72   202.56   111.60    1.815   1.828
+orm__prefill_sweep__0011__8192x4096_8192x4096_4096  8192     72   363.10   198.11    1.833   1.858
 production rows: 10  production calls: 720
-wall geomean (equal-weight): 1.5964  min 1.247  max 1.839
-wall geomean (call-weighted): 1.5964
-event geomean (equal-weight): 1.6189
+wall geomean (equal-weight): 1.5956  min 1.229  max 1.863
+wall geomean (call-weighted): 1.5956
+event geomean (equal-weight): 1.6157
   gate no_failed_rows                   PASS
   gate wall_geomean_at_least_target     PASS
   gate no_row_below_floor               PASS

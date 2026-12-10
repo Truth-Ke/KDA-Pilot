@@ -1,99 +1,99 @@
 {
   "decode": {
     "production_rows": 3,
-    "wall_geomean": 1.0072765072000283,
-    "wall_min": 1.0047895157366615,
-    "wall_max": 1.0108336097390431,
+    "wall_geomean": 1.005987775808061,
+    "wall_min": 1.0056528904315163,
+    "wall_max": 1.0064977663928025,
     "rows": [
       {
         "id": "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096",
         "captured_m": 1,
-        "wall_speedup": 1.0062162958054957,
-        "event_speedup": 1.0016832311768118
+        "wall_speedup": 1.0056528904315163,
+        "event_speedup": 1.0015198077468364
       },
       {
         "id": "fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096",
         "captured_m": 8,
-        "wall_speedup": 1.0047895157366615,
-        "event_speedup": 1.0096721668136173
+        "wall_speedup": 1.0058128707866663,
+        "event_speedup": 1.0118420418756622
       },
       {
         "id": "fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096",
         "captured_m": 7,
-        "wall_speedup": 1.0108336097390431,
-        "event_speedup": 1.0050886415180007
+        "wall_speedup": 1.0064977663928025,
+        "event_speedup": 1.0041084564548919
       }
     ]
   },
   "prefill": {
     "production_rows": 10,
-    "wall_geomean": 1.0061270447888802,
-    "wall_min": 0.9985913322915062,
-    "wall_max": 1.011449137579791,
+    "wall_geomean": 1.0042378098483316,
+    "wall_min": 0.9964002879769619,
+    "wall_max": 1.0107044498832474,
     "rows": [
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096",
         "captured_m": 1291,
-        "wall_speedup": 1.011449137579791,
-        "event_speedup": 1.0031768979196936
+        "wall_speedup": 0.9964002879769619,
+        "event_speedup": 1.0007309429765763
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096",
         "captured_m": 181,
-        "wall_speedup": 1.0109271175508858,
-        "event_speedup": 1.004616464227824
+        "wall_speedup": 1.0106199716750932,
+        "event_speedup": 1.0039525674139418
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096",
         "captured_m": 2251,
-        "wall_speedup": 1.0010711658500282,
-        "event_speedup": 1.0024487483945232
+        "wall_speedup": 1.0004471406644337,
+        "event_speedup": 1.0047436882054661
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096",
         "captured_m": 4501,
-        "wall_speedup": 1.002901885996681,
-        "event_speedup": 1.0071731118949734
+        "wall_speedup": 1.0050418778928807,
+        "event_speedup": 1.0063537955983706
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096",
         "captured_m": 46,
-        "wall_speedup": 1.0113432151004957,
-        "event_speedup": 1.0007731258933665
+        "wall_speedup": 1.0091574080756707,
+        "event_speedup": 1.0009286558771051
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096",
         "captured_m": 721,
-        "wall_speedup": 1.0112888364111874,
-        "event_speedup": 1.002773946218751
+        "wall_speedup": 1.0070604007670287,
+        "event_speedup": 1.0003947138669094
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096",
         "captured_m": 809,
-        "wall_speedup": 1.0015109772766102,
-        "event_speedup": 1.0036433196980443
+        "wall_speedup": 0.998028692879915,
+        "event_speedup": 0.9986608340370517
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096",
         "captured_m": 8192,
-        "wall_speedup": 1.007781922700587,
-        "event_speedup": 1.0109011611920726
+        "wall_speedup": 1.0107044498832474,
+        "event_speedup": 1.0083454071283686
       },
       {
         "id": "fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096",
         "captured_m": 13,
-        "wall_speedup": 0.9985913322915062,
-        "event_speedup": 1.00615581118186
+        "wall_speedup": 0.9992261037803526,
+        "event_speedup": 1.0046653778576253
       },
       {
         "id": "fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096",
         "captured_m": 32,
-        "wall_speedup": 1.004516528156919,
-        "event_speedup": 1.0004738256211385
+        "wall_speedup": 1.005819966161981,
+        "event_speedup": 1.0
       }
     ]
   },
-  "observed_min": 0.9985913322915062,
+  "observed_min": 0.9964002879769619,
   "margin": 0.005,
   "floor": 0.99
 }

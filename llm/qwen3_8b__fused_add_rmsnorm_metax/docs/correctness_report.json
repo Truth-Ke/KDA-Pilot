@@ -2460,20 +2460,26 @@
         "alignment_components_differ": true,
         "unkeyed_tuple_equal": true,
         "aligned_correct": true,
-        "misaligned_correct": true
+        "misaligned_correct": true,
+        "mixed_or_would_collide": true,
+        "mixed_per_pointer_keys_differ": true,
+        "mixed_a_correct": true,
+        "mixed_b_correct": true
       },
-      "key_aligned": [
-        4,
-        4096,
-        0,
-        0
-      ],
-      "key_misaligned": [
-        4,
-        4096,
-        0,
-        2
-      ],
+      "key_aligned": "(4, 4096, 0, 0)",
+      "key_misaligned": "(4, 4096, 0, 512)",
+      "ok": true
+    },
+    {
+      "id": "probe__eps_scalar_specialization",
+      "route": "dispatch-only",
+      "checks": {
+        "eps_1_correct": true,
+        "eps_2_correct": true,
+        "eps_1e-06_correct": true,
+        "eps_1.0_correct": true,
+        "launcher_key_epsilon_independent": true
+      },
       "ok": true
     },
     {

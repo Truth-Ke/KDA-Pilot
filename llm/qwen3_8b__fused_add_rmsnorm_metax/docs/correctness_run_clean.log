@@ -50,6 +50,7 @@ fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.
                      probe__baseline_identity_assertions                                                             PASS baseline-identity
                               probe__adapter_state_pools                                                             PASS adapter-only
                               probe__alignment_cache_key                                                             PASS dispatch-only
+                        probe__eps_scalar_specialization                                                             PASS dispatch-only
                               probe__version_arity_guard                                                             PASS dispatch-only
                                  probe__device_cache_key                                                             PASS dispatch-only
                      probe__weight_numel_guard_necessity                                                             PASS dispatch-only
@@ -63,4 +64,4 @@ fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.
 baseline binary: /opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
 candidate metadata: {'captured_m': 3, 'hidden': 4096, 'device': 0, 'num_warps': 4, 'block': 4096, 'even': True, 'launch_path': 'kernel-grid', 'n_regs': 79, 'n_spills': 0, 'triton_version': '3.6.0'}
 
-all_ok=True  rows=43  expected_fail_ok=True
+all_ok=True  rows=44  expected_fail_ok=True
