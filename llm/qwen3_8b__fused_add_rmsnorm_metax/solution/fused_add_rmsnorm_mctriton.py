@@ -170,8 +170,11 @@ def fused_add_rmsnorm_candidate_lean(
         # First compile must happen in the tensor's device context, or the
         # binary can be built for the wrong card. This call also launches the
         # kernel on the real arguments, so the mutation happens exactly once.
+        # The launcher (not the CompiledKernel it returns) is what repeat
+        # kernel[grid] calls must invoke; capture it for the fallback closure.
+        launcher = _fused_add_rmsnorm_kernel[(M,)]
         with torch.cuda.device(device):
-            kernel = _fused_add_rmsnorm_kernel[(M,)](
+            kernel = launcher(
                 x, residual, weight, N, N, N, eps,
                 BLOCK=block, EVEN=even, num_warps=num_warps,
             )
@@ -207,10 +210,10 @@ def fused_add_rmsnorm_candidate_lean(
                      None, None, None,
                      x_, r_, w_, _N, _N, _N, float(eps_), _b, _e)
         else:
-            def _launch(x_, r_, w_, eps_, _kernel=kernel, _M=M,
+            def _launch(x_, r_, w_, eps_, _launcher=launcher,
                         _N=N, _b=block, _e=even, _nw=num_warps):
-                _kernel[(_M,)](x_, r_, w_, _N, _N, _N, float(eps_),
-                               BLOCK=_b, EVEN=_e, num_warps=_nw)
+                _launcher(x_, r_, w_, _N, _N, _N, float(eps_),
+                          BLOCK=_b, EVEN=_e, num_warps=_nw)
         entry["launch"] = _launch
         _launchers[key] = entry
         _last_metadata.clear()

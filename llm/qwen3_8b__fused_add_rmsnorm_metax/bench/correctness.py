@@ -880,6 +880,23 @@ def version_arity_guard_probe(device, seed):
             within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
         checks["metadata_reports_kernel_grid"] = (
             candidate_metadata().get("launch_path") == "kernel-grid")
+        # Second call on the same contract class and the SAME buffers (values
+        # restored) so the dispatch key is identical and the cached non-raw
+        # launch closure is what runs -- the path a non-3.6.0 build would use
+        # for every repeat call. It must not raise and must stay correct.
+        xc.copy_(x0)
+        rc.copy_(r0)
+        torch.cuda.synchronize()
+        try:
+            fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
+            torch.cuda.synchronize()
+            second_ran = True
+        except Exception:
+            second_ran = False
+        checks["kernel_grid_second_call_ran"] = second_ran
+        checks["kernel_grid_second_call_correct"] = bool(
+            second_ran and within(xc, ox, ATOL, RTOL)
+            and within(rc, orr, ATOL, RTOL))
         solution_mod._launchers.pop(key, None)
     finally:
         triton.__version__ = original_version
