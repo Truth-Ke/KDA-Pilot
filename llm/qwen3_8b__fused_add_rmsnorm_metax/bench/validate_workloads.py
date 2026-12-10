@@ -39,6 +39,34 @@ def _shape_numel(shape: list[int]) -> int:
     return total
 
 
+def _validate_fallback_tensors(rid: str, xm: dict, rm: dict, wm: dict,
+                                manifest: dict) -> None:
+    """Synthetic fallback rows exercise the guarded baseline route: they must
+    stay inside the hidden-size contract while relaxing bf16/contiguity."""
+    for name, meta in (("x", xm), ("residual", rm), ("weight", wm)):
+        if meta.get("kind") != "tensor":
+            _fail(f"{rid}: {name} is not a tensor record")
+        if meta.get("dtype") not in ("torch.bfloat16", "torch.float16"):
+            _fail(f"{rid}: {name} dtype {meta.get('dtype')} is not bf16/fp16")
+    if xm.get("dtype") != rm.get("dtype") or xm.get("dtype") != wm.get("dtype"):
+        _fail(f"{rid}: x/residual/weight dtypes must match")
+    if xm.get("shape") != rm.get("shape") or len(xm.get("shape", [])) != 2:
+        _fail(f"{rid}: fallback x/residual must be equal 2-D shapes")
+    M, N = xm["shape"]
+    if int(N) != manifest["hidden"]:
+        _fail(f"{rid}: hidden {N} != {manifest['hidden']}")
+    if wm.get("shape") != [int(N)] or wm.get("stride") != [1]:
+        _fail(f"{rid}: fallback weight must be a 1-D unit-stride tensor of N")
+    for name, meta in (("x", xm), ("residual", rm)):
+        stride = [int(v) for v in meta.get("stride", [])]
+        if meta.get("is_contiguous"):
+            if stride != [int(N), 1]:
+                _fail(f"{rid}: contiguous {name} stride must be [{N}, 1]")
+        else:
+            if len(stride) != 2 or stride[1] < 1 or stride[0] < (int(N) - 1) * stride[1] + 1:
+                _fail(f"{rid}: invalid strided {name} layout {stride}")
+
+
 def validate(rows: list[dict], manifest: dict) -> None:
     if not isinstance(rows, list):
         _fail("workloads must be a JSON list")
@@ -51,11 +79,23 @@ def validate(rows: list[dict], manifest: dict) -> None:
         _fail("every workload needs a non-empty string id")
 
     production = [r for r in rows if r.get("production") is True]
-    warmup = [r for r in rows if r.get("production") is False]
+    fallback = [r for r in rows if r.get("fallback_probe") is True]
+    warmup = [r for r in rows
+              if r.get("production") is False and not r.get("fallback_probe")]
     if len(production) != manifest["production_rows"]:
         _fail(f"production rows {len(production)} != {manifest['production_rows']}")
     if len(warmup) != manifest["warmup_only_rows"]:
         _fail(f"warmup-only rows {len(warmup)} != {manifest['warmup_only_rows']}")
+    if len(fallback) != manifest.get("fallback_probe_rows", 0):
+        _fail(f"fallback probe rows {len(fallback)} != "
+              f"{manifest.get('fallback_probe_rows', 0)}")
+    if {r["id"] for r in fallback} != set(manifest.get("fallback_probe_ids", [])):
+        _fail("fallback probe id set differs from the frozen manifest")
+    for r in fallback:
+        if r.get("production") is not False:
+            _fail(f"{r['id']}: a fallback probe row must not be production")
+        if (r.get("observed_calls") != 0) or (r.get("warmup_calls") != 0):
+            _fail(f"{r['id']}: synthetic fallback rows carry no captured calls")
     if {r["id"] for r in production} != set(manifest["production_ids"]):
         _fail("production id set differs from the frozen manifest")
     if {r["id"] for r in warmup} != set(manifest["warmup_ids"]):
@@ -67,6 +107,16 @@ def validate(rows: list[dict], manifest: dict) -> None:
                       for r in rows)
     if total_calls != manifest["total_captured_calls"]:
         _fail(f"total captured calls {total_calls} != {manifest['total_captured_calls']}")
+
+    kinds = set()
+    for r in fallback:
+        t = r["tensors"]["arg.0"]
+        if not t.get("is_contiguous"):
+            kinds.add("strided")
+        if t.get("dtype") == "torch.float16":
+            kinds.add("fp16")
+    if fallback and not {"strided", "fp16"} <= kinds:
+        _fail("fallback probes must cover both a strided and an fp16 row")
 
     for r in rows:
         rid = r["id"]
@@ -101,13 +151,16 @@ def validate(rows: list[dict], manifest: dict) -> None:
             xm, rm, wm = tensors["arg.0"], tensors["arg.1"], tensors["arg.2"]
         except KeyError:
             _fail(f"{rid}: tensors must contain arg.0/arg.1/arg.2")
-        for name, meta in (("x", xm), ("residual", rm), ("weight", wm)):
-            if meta.get("kind") != "tensor":
-                _fail(f"{rid}: {name} is not a tensor record")
-            if meta.get("dtype") != manifest["dtype"]:
-                _fail(f"{rid}: {name} dtype {meta.get('dtype')} != {manifest['dtype']}")
-            if not meta.get("is_contiguous"):
-                _fail(f"{rid}: {name} must be contiguous")
+        if r.get("fallback_probe"):
+            _validate_fallback_tensors(rid, xm, rm, wm, manifest)
+        else:
+            for name, meta in (("x", xm), ("residual", rm), ("weight", wm)):
+                if meta.get("kind") != "tensor":
+                    _fail(f"{rid}: {name} is not a tensor record")
+                if meta.get("dtype") != manifest["dtype"]:
+                    _fail(f"{rid}: {name} dtype {meta.get('dtype')} != {manifest['dtype']}")
+                if not meta.get("is_contiguous"):
+                    _fail(f"{rid}: {name} must be contiguous")
         if xm.get("shape") != rm.get("shape"):
             _fail(f"{rid}: x/residual shapes differ")
         if len(xm.get("shape", [])) != 2 or len(wm.get("shape", [])) != 1:
@@ -121,13 +174,18 @@ def validate(rows: list[dict], manifest: dict) -> None:
             _fail(f"{rid}: weight length != hidden size")
         if _shape_numel(wm["shape"]) != int(N):
             _fail(f"{rid}: weight numel != hidden size")
-        if xm.get("stride") != [int(N), 1] or rm.get("stride") != [int(N), 1]:
-            _fail(f"{rid}: x/residual stride must be [{N}, 1]")
+        if not r.get("fallback_probe"):
+            if xm.get("stride") != [int(N), 1] or rm.get("stride") != [int(N), 1]:
+                _fail(f"{rid}: x/residual stride must be [{N}, 1]")
         if wm.get("stride") != [1]:
             _fail(f"{rid}: weight stride must be [1]")
-        regime = "decode" if int(M) <= 8 else "prefill"
-        if r.get("regime") != regime:
-            _fail(f"{rid}: regime {r.get('regime')!r} != {regime!r}")
+        if r.get("fallback_probe"):
+            if r.get("regime") != "fallback":
+                _fail(f"{rid}: fallback regime must be 'fallback'")
+        else:
+            regime = "decode" if int(M) <= 8 else "prefill"
+            if r.get("regime") != regime:
+                _fail(f"{rid}: regime {r.get('regime')!r} != {regime!r}")
 
 
 def validate_file(path: Path = DEFAULT_WORKLOADS,
@@ -179,6 +237,12 @@ def self_test() -> int:
         data[0]["warmup_calls"] = 0
         data[1]["warmup_calls"] += moved
 
+    def fallback_as_production(data):
+        next(r for r in data if r.get("fallback_probe"))["production"] = True
+
+    def drop_fallback(data):
+        data.remove(next(r for r in data if r.get("fallback_probe")))
+
     cases = [
         ("dropped M=1 row", drop_m1),
         ("changed tolerance", change_tolerance),
@@ -188,6 +252,8 @@ def self_test() -> int:
         ("changed dtype", change_dtype),
         ("non-null result", set_result),
         ("redistributed warmup", redistribute_warmup),
+        ("fallback as production", fallback_as_production),
+        ("dropped fallback row", drop_fallback),
     ]
     ok = True
     for name, mutate in cases:

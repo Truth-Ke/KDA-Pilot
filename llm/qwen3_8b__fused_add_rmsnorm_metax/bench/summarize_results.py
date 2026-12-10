@@ -18,7 +18,7 @@ For each regime:
 The floor is a TASK-level judgement derived from this chip's measured A/A
 spread, never copied from another chip.
 
-    python bench/summarize_results.py [--floor 0.96] [--self-test]
+    python bench/summarize_results.py [--floor 0.99] [--self-test]
 """
 
 from __future__ import annotations
@@ -26,12 +26,18 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import statistics
 from pathlib import Path
 
 BENCH_DIR = Path(__file__).resolve().parent
 DECODE_MAX_M = 8
 TARGET = 1.2
+# The floor is the A/A-derived 0.99; the default must be the safe value so a
+# direct invocation cannot silently weaken the gate (round-1 review S1).
+DEFAULT_FLOOR = 0.99
+BOOTSTRAP_RESAMPLES = 10000
+BOOTSTRAP_SEED = 20261211
 
 
 def _captured_m(row: dict) -> int:
@@ -60,6 +66,56 @@ def _geomean(values: list[float]) -> float | None:
     return math.exp(sum(math.log(v) for v in values) / len(values)) if values else None
 
 
+def _median(values: list[float]) -> float:
+    s = sorted(values)
+    n = len(s)
+    return s[n // 2] if n % 2 else 0.5 * (s[n // 2 - 1] + s[n // 2])
+
+
+def bootstrap(rows: list[dict]) -> dict:
+    """Fixed-seed bootstrap of the regime wall statistic and each row ratio.
+
+    For every resample, the per-row wall samples are drawn with replacement on
+    each side and reduced with the same statistic the verdict uses (median of
+    the wall samples, then baseline/candidate). The regime value is the
+    equal-weight geomean of the resampled row ratios. With only a handful of
+    rows this is a descriptive interval for the regime statistic under trial
+    noise, not a population CI; it is reported as such.
+    """
+    rows = [r for r in rows
+            if r.get("baseline_wall_samples") and r.get("candidate_wall_samples")]
+    if not rows:
+        return {"per_row": {}, "geomean": (None, None),
+                "min": (None, None), "n_resamples": 0}
+    rng = random.Random(BOOTSTRAP_SEED)
+    per_row = {r["id"]: [] for r in rows}
+    geo = []
+    mins = []
+    samples = [(r["id"], r["baseline_wall_samples"], r["candidate_wall_samples"])
+               for r in rows]
+    for _ in range(BOOTSTRAP_RESAMPLES):
+        ratios = []
+        for rid, b, c in samples:
+            mb = _median([b[rng.randrange(len(b))] for _ in range(len(b))])
+            mc = _median([c[rng.randrange(len(c))] for _ in range(len(c))])
+            ratio = mb / mc if mc > 0 else float("inf")
+            per_row[rid].append(ratio)
+            ratios.append(ratio)
+        geo.append(_geomean(ratios))
+        mins.append(min(ratios))
+
+    def ci(values):
+        s = sorted(values)
+        return s[int(0.025 * (len(s) - 1))], s[int(0.975 * (len(s) - 1))]
+
+    return {
+        "per_row": {rid: ci(v) for rid, v in per_row.items()},
+        "geomean": ci(geo),
+        "min": ci(mins),
+        "n_resamples": BOOTSTRAP_RESAMPLES,
+    }
+
+
 def _call_weighted(values: list[float], weights: list[int]) -> float | None:
     total = sum(weights)
     if not values or total <= 0:
@@ -73,6 +129,11 @@ def _score_rows(rows: list[dict], floor: float) -> dict:
     events = [r["event_speedup"] for r in rows]
     calls = [r["observed_calls"] for r in rows]
     geomean = _geomean(walls)
+    boot = bootstrap(rows)
+    for r in rows:
+        lo, hi = boot["per_row"].get(r["id"], (None, None))
+        r["ci95_low"] = lo
+        r["ci95_high"] = hi
     below_floor = [r for r in rows if r["wall_speedup"] < floor]
     below_target = [r for r in rows if r["wall_speedup"] < TARGET]
     gates = {
@@ -98,6 +159,11 @@ def _score_rows(rows: list[dict], floor: float) -> dict:
         "wall_call_weighted_geomean": _call_weighted(walls, calls),
         "wall_min": min(walls, default=None),
         "wall_max": max(walls, default=None),
+        "ci95_low": boot["geomean"][0],
+        "ci95_high": boot["geomean"][1],
+        "n_resamples": boot["n_resamples"],
+        "ci95_low_clears_target": bool(boot["geomean"][0] is not None
+                                       and boot["geomean"][0] >= TARGET),
         "below_floor_rows": [r["id"] for r in below_floor],
         "below_target_rows": [r["id"] for r in below_target],
         "gates": gates,
@@ -155,6 +221,8 @@ def summarize(rows: list[dict], floor: float,
             "candidate_wall_us": c_wl,
             "event_speedup": b_ev / c_ev if c_ev > 0 else float("inf"),
             "wall_speedup": b_wl / c_wl if c_wl > 0 else float("inf"),
+            "baseline_wall_samples": list(r["baseline_wall_us"]),
+            "candidate_wall_samples": list(r["candidate_wall_us"]),
         })
 
     production = [r for r in per_row if r["production"]]
@@ -197,7 +265,10 @@ def summarize(rows: list[dict], floor: float,
 def self_test() -> int:
     """Prove the judge works: each regime is gated independently, and no
     aggregate headline is emitted."""
-    def row(rid, m, b, c, calls=10, production=True, status="PASSED"):
+    def row(rid, m, b, c, calls=10, production=True, status="PASSED",
+            b_spread=0.0, c_spread=0.0):
+        b_samples = [b * (1.0 - b_spread), b, b * (1.0 + b_spread)]
+        c_samples = [c * (1.0 - c_spread), c, c * (1.0 + c_spread)]
         workload = {
             "id": rid,
             "production": production,
@@ -212,7 +283,7 @@ def self_test() -> int:
         return {"event": "result", "id": rid, "status": status,
                 "production": production, "workload": workload,
                 "baseline": {"median_us": b}, "candidate": {"median_us": c},
-                "baseline_wall_us": [b], "candidate_wall_us": [c]}
+                "baseline_wall_us": b_samples, "candidate_wall_us": c_samples}
 
     decode_ok = [row("d1", 1, 10, 8), row("d2", 8, 10, 8)]
     prefill_ok = [row("p1", 721, 10, 6), row("p2", 8192, 10, 6)]
@@ -224,16 +295,35 @@ def self_test() -> int:
         ("failed row", decode_ok + prefill_ok + [row("bad", 1, 10, 5, status="INCORRECT")], False),
         ("warmup-only ignored", decode_ok + prefill_ok
          + [row("w", 1, 10, 100, production=False)], True),
+        ("row below default floor", decode_ok + [row("d3", 1, 10, 10 / 0.985)]
+         + prefill_ok, False),
+        ("noisy CI disclosed", [row("d1", 1, 10, 8, c_spread=0.6),
+                                row("d2", 8, 10, 8, c_spread=0.6)] + prefill_ok,
+         True),
     ]
     ok = True
+    ok = (DEFAULT_FLOOR == 0.99)
+    print(f"  self-test default-floor-0.99     got={DEFAULT_FLOOR} "
+          f"{'OK' if ok else 'FAIL'}")
     for name, rows, expected in cases:
-        report = summarize(rows, 0.96)
+        report = summarize(rows, DEFAULT_FLOOR)
         got = report["promote"]
         no_headline = "headline" not in report and "wall_geomean" not in report
         good = got == expected and no_headline
+        if name == "noisy CI disclosed":
+            dec = report["regimes"]["decode"]
+            has_ci = (dec.get("ci95_low") is not None
+                      and dec.get("ci95_high") is not None
+                      and dec.get("n_resamples", 0) >= 10000)
+            below = dec["ci95_low"] < TARGET
+            good = good and has_ci and below and not dec["ci95_low_clears_target"]
+            print(f"  self-test {name:22s} ci=[{dec['ci95_low']:.4f}, "
+                  f"{dec['ci95_high']:.4f}] low_below_target={below} "
+                  f"{'OK' if good else 'FAIL'}")
+        else:
+            print(f"  self-test {name:22s} expected={expected} got={got} "
+                  f"no_aggregate_headline={no_headline} {'OK' if good else 'FAIL'}")
         ok = ok and good
-        print(f"  self-test {name:22s} expected={expected} got={got} "
-              f"no_aggregate_headline={no_headline} {'OK' if good else 'FAIL'}")
     ok = ok and manifest_self_test()
     return 0 if ok else 1
 
@@ -287,6 +377,9 @@ def _print_regime(name: str, block: dict) -> None:
         print(f"wall geomean (call-weighted): {cw:.4f}" if cw is not None
               else "wall geomean (call-weighted): n/a")
         print(f"event geomean (equal-weight): {block['event_geomean']:.4f}")
+        print(f"bootstrap 95% CI (geomean): [{block['ci95_low']:.4f}, "
+              f"{block['ci95_high']:.4f}]  n={block['n_resamples']}  "
+              f"low_clears_{TARGET}x={block['ci95_low_clears_target']}")
     for gate, passed in block["gates"].items():
         print(f"  gate {gate:32s} {'PASS' if passed else 'FAIL'}")
     print(f"VERDICT [{name}]: {block['verdict']}")
@@ -297,7 +390,7 @@ def _print_regime(name: str, block: dict) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", type=Path, default=BENCH_DIR / "results.jsonl")
-    parser.add_argument("--floor", type=float, default=0.96)
+    parser.add_argument("--floor", type=float, default=DEFAULT_FLOOR)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()

@@ -382,6 +382,9 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     versions_fn = getattr(adapter, "assert_versions", None)
     if versions_fn is not None:
         versions_fn()
+    callable_fn = getattr(adapter, "assert_baseline_callable", None)
+    if callable(callable_fn) is not None:
+        callable_fn()
     assert_binary_fn = getattr(adapter, "assert_loaded_binary", None)
 
     # In-place delta: optional per-side fresh-state preparation hooks.

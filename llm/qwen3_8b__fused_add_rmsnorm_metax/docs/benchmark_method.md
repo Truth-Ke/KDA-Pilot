@@ -86,7 +86,7 @@ cursor, public entry) is recorded in `docs/run_log.md`.
 ## Adapter state pools (bench/adapter.py)
 
 - `make_case` allocates per-side pools `[cap, M, N]` for x and residual.
-  `cap = min(4096, max(32, 2 GiB // slot_bytes))`. Large-M rows are
+  `cap = min(4096, max(1, 2 GiB // slot_bytes))`. Large-M rows are
   memory-bound and calibrate to small inner counts; small-M rows have tiny
   slots — capacity always exceeds the calibrated inner count (verified
   per-row in the run log). A `prepare(n > cap)` raises, never silently reuses.

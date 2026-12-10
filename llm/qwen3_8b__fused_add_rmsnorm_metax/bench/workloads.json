@@ -2264,5 +2264,213 @@
       "rtol": 0.02
     },
     "seed": 0
+  },
+  {
+    "id": "fused_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16",
+    "production": false,
+    "source": "synthetic_fallback_probe",
+    "scenario": "fallback_probe",
+    "function": "sglang.srt.layers.layernorm.fused_add_rmsnorm",
+    "fallback_probe": true,
+    "tensors": {
+      "arg.0": {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": false,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          8192,
+          1
+        ]
+      },
+      "arg.1": {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": false,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          8192,
+          1
+        ]
+      },
+      "arg.2": {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          1
+        ]
+      }
+    },
+    "args": [
+      {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": false,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          8192,
+          1
+        ]
+      },
+      {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": false,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          8192,
+          1
+        ]
+      },
+      {
+        "dtype": "torch.bfloat16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          1
+        ]
+      },
+      1e-06
+    ],
+    "kwargs": {},
+    "result": null,
+    "observed_calls": 0,
+    "warmup_calls": 0,
+    "regime": "fallback",
+    "headline": false,
+    "tolerance": {
+      "atol": 0.07,
+      "rtol": 0.02
+    },
+    "seed": 23
+  },
+  {
+    "id": "fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16",
+    "production": false,
+    "source": "synthetic_fallback_probe",
+    "scenario": "fallback_probe",
+    "function": "sglang.srt.layers.layernorm.fused_add_rmsnorm",
+    "fallback_probe": true,
+    "tensors": {
+      "arg.0": {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          4096,
+          1
+        ]
+      },
+      "arg.1": {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          4096,
+          1
+        ]
+      },
+      "arg.2": {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          1
+        ]
+      }
+    },
+    "args": [
+      {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          4096,
+          1
+        ]
+      },
+      {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4,
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          4096,
+          1
+        ]
+      },
+      {
+        "dtype": "torch.float16",
+        "is_contiguous": true,
+        "kind": "tensor",
+        "shape": [
+          4096
+        ],
+        "storage_offset": 0,
+        "stride": [
+          1
+        ]
+      },
+      1e-06
+    ],
+    "kwargs": {},
+    "result": null,
+    "observed_calls": 0,
+    "warmup_calls": 0,
+    "regime": "fallback",
+    "headline": false,
+    "tolerance": {
+      "atol": 0.07,
+      "rtol": 0.02
+    },
+    "seed": 24
   }
 ]

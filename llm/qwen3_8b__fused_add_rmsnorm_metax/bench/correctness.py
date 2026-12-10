@@ -55,9 +55,10 @@ import solution.fused_add_rmsnorm_mctriton as solution_mod  # noqa: E402
 import adapter as bench_adapter  # noqa: E402
 import validate_workloads  # noqa: E402
 from baseline.deployed_fused_add_rmsnorm import (  # noqa: E402
-    assert_loaded_binary, assert_versions, fused_add_rmsnorm_baseline,
-    loaded_binary_path,
+    assert_baseline_callable, assert_loaded_binary, assert_versions,
+    fused_add_rmsnorm_baseline, loaded_binary_path,
 )
+import metax_gate  # noqa: E402
 from solution.fused_add_rmsnorm_mctriton import (  # noqa: E402
     candidate_metadata, fused_add_rmsnorm_candidate,
     fused_add_rmsnorm_candidate_lean, supported,
@@ -434,6 +435,65 @@ def baseline_identity_probe(device, seed):
 
 
 @triton.jit
+def _mutates_weight_kernel(X, R, W, stride_x, stride_r, N, eps,
+                           BLOCK: tl.constexpr, EVEN: tl.constexpr):
+    row = tl.program_id(0)
+    cols = tl.arange(0, BLOCK)
+    if EVEN:
+        xv = tl.load(X + row * stride_x + cols).to(tl.float32)
+        rv = tl.load(R + row * stride_r + cols).to(tl.float32)
+        wv = tl.load(W + cols).to(tl.float32)
+    else:
+        m = cols < N
+        xv = tl.load(X + row * stride_x + cols, mask=m, other=0.0).to(tl.float32)
+        rv = tl.load(R + row * stride_r + cols, mask=m, other=0.0).to(tl.float32)
+        wv = tl.load(W + cols, mask=cols < N, other=0.0).to(tl.float32)
+    s = xv + rv
+    if EVEN:
+        tl.store(R + row * stride_r + cols, s.to(R.dtype.element_ty))
+    else:
+        tl.store(R + row * stride_r + cols, s.to(R.dtype.element_ty), mask=cols < N)
+    var = tl.sum(s * s, axis=0) / N
+    y = s * (1.0 / tl.sqrt(var + eps)) * wv
+    if EVEN:
+        tl.store(X + row * stride_x + cols, y.to(X.dtype.element_ty))
+        # mutate weight on purpose: the negative under test
+        tl.store(W + cols, (wv * 2.0).to(W.dtype.element_ty))
+    else:
+        tl.store(X + row * stride_x + cols, y.to(X.dtype.element_ty), mask=cols < N)
+        tl.store(W + cols, (wv * 2.0).to(W.dtype.element_ty), mask=cols < N)
+
+
+def negative_mutates_weight_probe(device, seed):
+    """A variant that writes into weight must fail the weight-unchanged check;
+    recorded as an expected-fail row."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w0 = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    w = w0.clone()
+    xc, rc = x0.clone(), r0.clone()
+    block = triton.next_power_of_2(N)
+    _mutates_weight_kernel[(M,)](xc, rc, w, N, N, N, 1e-6,
+                                 BLOCK=block, EVEN=(block == N))
+    torch.cuda.synchronize()
+    checks = {
+        "weight_unmutated": bool(torch.equal(w, w0)),
+        "residual_mutated": not torch.equal(rc, r0),
+        "x_mutated": not torch.equal(xc, x0),
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__negative_mutates_weight",
+        "route": "negative-variant",
+        "expected_fail": True,
+        "checks": checks,
+        "ok": ok,
+    }, ok
+
+
+@triton.jit
 def _no_residual_store_kernel(X, R, W, stride_x, stride_r, N, eps,
                               BLOCK: tl.constexpr, EVEN: tl.constexpr):
     row = tl.program_id(0)
@@ -717,6 +777,39 @@ def eps_scalar_type_probe(device, seed):
     }, ok
 
 
+def monkeypatch_rejected_probe(device, seed):
+    """Monkey-patching the shared sgl_kernel baseline symbol must be rejected
+    by the baseline identity gate; the probe reverts the patch in a finally."""
+    import sgl_kernel
+
+    checks = {}
+    assert_baseline_callable()
+    checks["clean_callable_ok"] = True
+    original = sgl_kernel.fused_add_rmsnorm
+
+    def _wrong(*_args, **_kwargs):
+        raise AssertionError("patched baseline must never run")
+
+    try:
+        sgl_kernel.fused_add_rmsnorm = _wrong
+        try:
+            assert_baseline_callable()
+            checks["monkeypatch_rejected"] = False
+        except RuntimeError:
+            checks["monkeypatch_rejected"] = True
+    finally:
+        sgl_kernel.fused_add_rmsnorm = original
+    assert_baseline_callable()
+    checks["reverted_ok"] = True
+    ok = all(checks.values())
+    return {
+        "id": "probe__monkeypatch_rejected",
+        "route": "identity-gate",
+        "checks": checks,
+        "ok": ok,
+    }, ok
+
+
 def version_arity_guard_probe(device, seed):
     """The private cached-run ABI must be rejected for the wrong Triton release
     or a kernel missing the bound attributes; the public entry must still be
@@ -790,37 +883,53 @@ def device_key_probe(device, seed):
 
 
 def weight_numel_guard_necessity_probe(device, seed):
-    """Bypass the guard and launch the lean kernel with a short weight. The
-    guard must reject it; the direct launch is recorded to show why the guard
-    is load-bearing (numeric detection is best-effort because both
-    implementations share the same out-of-bounds read)."""
+    """Demonstrate that the weight-numel check is load-bearing.
+
+    Bypassing `supported()` and launching with a short weight makes the kernel
+    read past the tensor's logical end and apply the wrong weight. The short
+    weight is a view of a buffer whose element at index N-1 is a 1000.0
+    sentinel, so the bypass output's last column is scaled by the sentinel and
+    differs from the full-weight oracle by far more than the frozen tolerance.
+    (A standalone short allocation would read allocator padding and a real GPU
+    fault cannot be captured safely in-process; the sentinel makes the failure
+    deterministic and memory-safe for the test while still being an
+    out-of-bounds read relative to the tensor.)"""
     M, N = 4, 4096
     g = torch.Generator(device=device).manual_seed(seed)
     x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
     r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
-    w_full = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
-    w_short = w_full[: N - 1]
+    w_ref = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    w_buf = torch.empty(N, device=device, dtype=torch.bfloat16)
+    w_buf[: N - 1] = w_ref[: N - 1]
+    w_buf[N - 1] = 1000.0
+    w_short = w_buf[: N - 1]
+
     guard_rejected = not supported(x0, r0, w_short, 1e-6)
-    raised = False
+    ox, orr = oracle(x0, r0, w_ref, 1e-6)
     numeric_detected = False
+    crash_detected = False
     try:
         xc, rc = x0.clone(), r0.clone()
         solution_mod.fused_add_rmsnorm_candidate_lean(xc, rc, w_short, 1e-6)
         torch.cuda.synchronize()
-        xb, rb = x0.clone(), r0.clone()
-        fused_add_rmsnorm_baseline(xb, rb, w_full, 1e-6)
-        numeric_detected = not (torch.equal(xc, xb) and torch.equal(rc, rb))
+        numeric_detected = not (within(xc, ox, ATOL, RTOL)
+                                and within(rc, orr, ATOL, RTOL))
     except Exception:  # noqa: BLE001
-        raised = True
-    checks = {"guard_rejected": guard_rejected}
-    ok = guard_rejected
+        crash_detected = True
+    checks = {
+        "guard_rejected": guard_rejected,
+        "bypass_fails": bool(numeric_detected or crash_detected),
+    }
+    ok = all(checks.values())
     return {
         "id": "probe__weight_numel_guard_necessity",
         "route": "dispatch-only",
         "checks": checks,
-        "direct_launch_raised": raised,
-        "numeric_detected": numeric_detected,
-        "note": "numeric detection is best-effort; the guard is the protection",
+        "failure_kind": ("numeric_mismatch" if numeric_detected
+                         else ("launch_error" if crash_detected else "none")),
+        "oob_read_relative_to_tensor": True,
+        "note": "the short weight's last element is a sentinel; the bypass "
+                "launch reads it and produces a large deterministic mismatch",
         "ok": ok,
     }, ok
 
@@ -932,6 +1041,8 @@ def main() -> int:
 
     validate_workloads.validate_file(BENCH_DIR / "workloads.json")
     assert_versions()
+    assert_baseline_callable()
+    metax_gate.assert_no_banned_imports()
     skip_self_test(device)
     # Load the baseline AOT module, then pin its path and sha256.
     warm_x = torch.zeros(2, 4096, device=device, dtype=torch.bfloat16)
@@ -963,7 +1074,7 @@ def main() -> int:
     normal_probes = (strided_probe, guard_probe, stream_probe,
                      public_entry_fallback_probe, baseline_identity_probe,
                      state_pool_probe, alignment_cache_key_probe,
-                     eps_scalar_type_probe,
+                     eps_scalar_type_probe, monkeypatch_rejected_probe,
                      version_arity_guard_probe, device_key_probe,
                      weight_numel_guard_necessity_probe)
     for probe in normal_probes:
@@ -974,7 +1085,8 @@ def main() -> int:
 
     expected_fail_probes = (negative_no_residual_store_probe,
                             negative_rounded_residual_variance_probe,
-                            negative_allocates_new_buffers_probe)
+                            negative_allocates_new_buffers_probe,
+                            negative_mutates_weight_probe)
     expected_fail_ok = True
     for probe in expected_fail_probes:
         row, ok = probe(device, args.seed + 7777)

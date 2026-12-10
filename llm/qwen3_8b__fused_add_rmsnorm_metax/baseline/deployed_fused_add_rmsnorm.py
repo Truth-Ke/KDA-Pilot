@@ -135,6 +135,23 @@ def _package_version(name: str) -> str | None:
         return None
 
 
+def assert_baseline_callable() -> None:
+    """The bound baseline symbol must still be `sgl_kernel.fused_add_rmsnorm`.
+
+    Monkey-patching the module attribute (or installing a different callable
+    into shared framework runtime state) would make every measured baseline
+    call a different function; refuse it instead of measuring a patched path.
+    """
+    import sgl_kernel
+
+    current = getattr(sgl_kernel, "fused_add_rmsnorm", None)
+    if current is not _deployed_fused_add_rmsnorm:
+        raise RuntimeError(
+            "baseline callable drift: sgl_kernel.fused_add_rmsnorm is no longer "
+            "the symbol this adapter bound (monkey-patched runtime state)"
+        )
+
+
 def assert_versions(expected: dict[str, str] | None = None) -> None:
     """Pin the baseline package versions; drift raises."""
     wanted = expected or EXPECTED_VERSIONS
