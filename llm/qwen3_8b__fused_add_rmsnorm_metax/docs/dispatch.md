@@ -28,13 +28,15 @@ cross-regime headline.
 | non-contiguous x/residual | deployed baseline | — | — | — | explicit fallback; verified by the strided probe |
 | dtype != bf16, CPU tensor, mixed devices, short/wrong weight, tensor eps, M<=0, numel >= 2^31, partial storage overlap | deployed baseline | — | — | — | guard negative cases |
 
-The launcher cache key is `(M, N, device, alignment)` where `alignment` is the
-triple of the three pointers' low 4 bits. Triton specializes 16-byte
-divisibility per pointer, so the classes are kept separate — an OR of the
-three could collide two divisibility sets and reuse an over-aligned binary.
-Contiguity is enforced by the guard, so row strides are exactly N.
-`num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and
-are therefore covered indirectly by the key. The cached direct launch is used
+The launcher cache key is `(M, N, device, alignment)` where `alignment` packs
+the three pointers' low 4 bits (4 bits apart). The eps scalar is normalized to
+a Python float before every launch, so the compiled scalar argument is always
+fp32 and int/float eps inputs share one specialization (there is deliberately
+no eps axis in the key). Triton specializes 16-byte divisibility per pointer,
+so the per-pointer classes are kept separate — an OR of the three could
+collide two divisibility sets and reuse an over-aligned binary. Contiguity is enforced by the
+guard, so row strides are exactly N. `num_warps` and `BLOCK`/`EVEN` are pure
+functions of M and N and are therefore covered indirectly by the key. The cached direct launch is used
 only on mcTriton 3.6.0 and when the CompiledKernel exposes
 `run`/`function`/`packed_metadata`; otherwise the normal `kernel[grid]` path is
 used. Multi-device execution is not exercised on this single-GPU task; the key

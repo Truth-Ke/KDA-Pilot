@@ -125,13 +125,14 @@ def _cache_key(x: torch.Tensor, residual: torch.Tensor,
 
     Contiguity is enforced by the guard, so row strides are exactly N. Triton
     specializes 16-byte divisibility PER POINTER, so the key carries each
-    pointer's low 4 bits separately: an OR of the three could collide two
-    combinations with different divisibility sets and reuse a binary compiled
-    for a misaligned pointer (vectorized access assumes its own argument's
-    alignment). num_warps and BLOCK/EVEN are pure functions of M and N and are
-    therefore covered by the key."""
+    pointer's low 4 bits (packed 4 bits apart; an OR of the three could
+    collide two divisibility sets and reuse a binary compiled for a misaligned
+    pointer). eps is normalized to a Python float before every launch, so the
+    compiled scalar argument is always fp32 and int/float inputs share one
+    specialization (it is therefore not part of the key). num_warps and
+    BLOCK/EVEN are pure functions of M and N and are therefore covered."""
     M, N = x.shape
-    align = (x.data_ptr() & 15, residual.data_ptr() & 15, weight.data_ptr() & 15)
+    align = ((x.data_ptr() & 15) << 8) | ((residual.data_ptr() & 15) << 4) | (weight.data_ptr() & 15)
     return (M, N, x.device.index, align)
 
 
@@ -158,6 +159,7 @@ def fused_add_rmsnorm_candidate_lean(
     `cache_key` lets the guarded entry reuse the launcher key it already built."""
     M, N = x.shape
     device = x.device.index
+    eps = float(eps)  # one fp32 scalar specialization for int and float eps
     key = cache_key if cache_key is not None else _cache_key(x, residual, weight)
 
     entry = _launchers.get(key)
@@ -203,11 +205,11 @@ def fused_add_rmsnorm_candidate_lean(
                         _M=M, _N=N, _b=block, _e=even):
                 _run(_M, 1, 1, _stream(_dev), _fn, _packed,
                      None, None, None,
-                     x_, r_, w_, _N, _N, _N, eps_, _b, _e)
+                     x_, r_, w_, _N, _N, _N, float(eps_), _b, _e)
         else:
             def _launch(x_, r_, w_, eps_, _kernel=kernel, _M=M,
                         _N=N, _b=block, _e=even, _nw=num_warps):
-                _kernel[(_M,)](x_, r_, w_, _N, _N, _N, eps_,
+                _kernel[(_M,)](x_, r_, w_, _N, _N, _N, float(eps_),
                                BLOCK=_b, EVEN=_e, num_warps=_nw)
         entry["launch"] = _launch
         _launchers[key] = entry
@@ -347,15 +349,17 @@ def _fast_route_key(x: torch.Tensor, residual: torch.Tensor,
         d = -d
     if d < wide:
         return None
+    # Only exact builtin int/float eps are accepted here; both are normalized
+    # to float before launch, so the compiled scalar is always fp32. bool,
+    # tensors, numpy scalars and subclasses bypass to the full guard.
+    te = type(eps)
+    if te is not float and te is not int:
+        return None
     return (
         M, N, dev,
-        (dx & 15, dr & 15, dw & 15),  # per-pointer launcher alignment classes
+        ((dx & 15) << 8) | ((dr & 15) << 4) | (dw & 15),  # packed per-pointer alignment
         x.is_contiguous(), residual.is_contiguous(),
         wn, weight.dim(), weight.stride(0),
-        # exact builtin type: rejects bool, tensors and numpy scalars, which
-        # `supported()` also rejects (a float subclass simply bypasses the
-        # cache and re-runs the full guard).
-        type(eps) is float or type(eps) is int,
     )
 
 

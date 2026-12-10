@@ -677,8 +677,42 @@ def alignment_cache_key_probe(device, seed):
         "id": "probe__alignment_cache_key",
         "route": "dispatch-only",
         "checks": checks,
-        "key_aligned": key_a,
-        "key_misaligned": key_b,
+        "key_aligned": repr(key_a),
+        "key_misaligned": repr(key_b),
+        "ok": ok,
+    }, ok
+
+
+def eps_scalar_type_probe(device, seed):
+    """Triton types the eps scalar from its Python type (int -> int32,
+    float -> fp32) and specializes an int equal to 1 as a constant. Distinct
+    (type, value) pairs must not share a compiled launcher, and every call
+    must still match the fp32 oracle."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    xp = torch.randn(4, M, N, device=device, dtype=torch.bfloat16, generator=g)
+    rp = torch.randn(4, M, N, device=device, dtype=torch.bfloat16, generator=g)
+    calls = {}
+    for eps, slot in ((1, 0), (2, 1), (1e-6, 2), (1.0, 3)):
+        x, r = xp[slot], rp[slot]
+        x0, r0 = x.clone(), r.clone()
+        ret = fused_add_rmsnorm_candidate(x, r, w, eps)
+        torch.cuda.synchronize()
+        ox, orr = oracle(x0, r0, w, eps)
+        calls[f"eps_{eps!r}_correct"] = (
+            ret is None and within(x, ox, ATOL, RTOL)
+            and within(r, orr, ATOL, RTOL))
+    checks = dict(calls)
+    # eps is normalized to float before every launch, so the launcher key must
+    # not depend on the eps object (one fp32 scalar specialization).
+    launcher_keys = {solution_mod._cache_key(xp[s], rp[s], w) for s in range(4)}
+    checks["launcher_key_epsilon_independent"] = len(launcher_keys) == 1
+    ok = all(checks.values())
+    return {
+        "id": "probe__eps_scalar_specialization",
+        "route": "dispatch-only",
+        "checks": checks,
         "ok": ok,
     }, ok
 
@@ -929,6 +963,7 @@ def main() -> int:
     normal_probes = (strided_probe, guard_probe, stream_probe,
                      public_entry_fallback_probe, baseline_identity_probe,
                      state_pool_probe, alignment_cache_key_probe,
+                     eps_scalar_type_probe,
                      version_arity_guard_probe, device_key_probe,
                      weight_numel_guard_necessity_probe)
     for probe in normal_probes:
@@ -972,7 +1007,7 @@ def main() -> int:
         "rows": rows,
     }
     if args.json:
-        args.json.write_text(json.dumps(report, indent=2) + "\n")
+        args.json.write_text(json.dumps(report, indent=2, default=str) + "\n")
     print(f"\nall_ok={all_ok}  rows={len(rows)}  expected_fail_ok={expected_fail_ok}")
     return 0 if all_ok else 1
 
