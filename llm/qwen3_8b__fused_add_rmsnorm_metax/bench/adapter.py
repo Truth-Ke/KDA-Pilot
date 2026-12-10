@@ -21,10 +21,11 @@ in the same order, so slot i holds IDENTICAL initial state on both sides.
 The benchmark's outputs lists are views of slot 0 -- the buffers the first
 (untimed) correctness call actually mutates.
 
-Pool capacity is bounded by a 2 GiB-per-side budget: large-M rows calibrate to
-small inner counts (they are memory-bound), small-M rows have tiny slots, so
-capacity always exceeds the calibrated inner-iteration count. prepare() raises
-if asked for more slots than capacity -- a harness bug, never silent reuse.
+Pool capacity is bounded by a 2 GiB-per-side budget (no artificial slot floor
+that could exceed it). Large-M rows calibrate to small inner counts, small-M
+rows have tiny slots; the correctness probe asserts capacity covers the
+recorded calibrated inner count on every production row. prepare() raises if
+asked for more slots than capacity -- a harness bug, never silent reuse.
 
 Set KDA_AA=1 to run the baseline on both sides. The resulting geomean must be
 ~1.0; that is the A/A check that the timing slots are not biased.
@@ -43,10 +44,14 @@ if str(TASK_ROOT) not in sys.path:
     sys.path.insert(0, str(TASK_ROOT))
 
 from baseline.deployed_fused_add_rmsnorm import (  # noqa: E402
+    assert_loaded_binary, assert_versions,
     fused_add_rmsnorm_baseline as _BASELINE, loaded_binary_path,
 )
 from solution.fused_add_rmsnorm_mctriton import (  # noqa: E402
-    candidate_metadata, fused_add_rmsnorm_candidate as _CANDIDATE, supported as _SUPPORTED,
+    candidate_metadata,
+    fused_add_rmsnorm_candidate as _CANDIDATE,
+    fused_add_rmsnorm_candidate_lean as _CANDIDATE_LEAN,
+    supported as _SUPPORTED,
 )
 
 _AA = os.environ.get("KDA_AA") == "1"
@@ -77,7 +82,10 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     w = torch.randn(wm["shape"], device=device, dtype=_dtype(wm["dtype"]), generator=gen)
 
     slot_bytes = 2 * M * N * 2  # x + residual, bf16
-    cap = min(_POOL_MAX_SLOTS, max(32, _POOL_BUDGET_BYTES // slot_bytes))
+    # Stay inside the per-side budget: no artificial minimum that could exceed
+    # it for large-M rows. Calibration starts at 1 and doubles, so a capacity of
+    # at least the calibrated inner count is checked by the harness/probe.
+    cap = min(_POOL_MAX_SLOTS, max(1, _POOL_BUDGET_BYTES // slot_bytes))
     pools = {}
     for side in ("baseline", "candidate"):
         px = torch.empty(cap, M, N, device=device, dtype=_dtype(xm["dtype"]))
@@ -121,9 +129,13 @@ def _prepare(inputs: dict, side: str, n: int) -> None:
         if _AA:
             p["route"], p["call"] = "baseline-aa", _BASELINE
         elif _SUPPORTED(p["vx"][0], p["vr"][0], inputs["w"], inputs["eps"]):
-            p["route"], p["call"] = "mctriton", _CANDIDATE
+            # Supported rows use the lean launch so the timed call stays
+            # matched with the baseline side.
+            p["route"], p["call"] = "mctriton", _CANDIDATE_LEAN
         else:
-            p["route"], p["call"] = "baseline-fallback", _BASELINE
+            # Unsupported rows go through the PUBLIC entry, which must perform
+            # the guard and call the deployed baseline itself.
+            p["route"], p["call"] = "baseline-fallback", _CANDIDATE
 
 
 def prepare_baseline(workload: dict, inputs: dict, n: int) -> None:

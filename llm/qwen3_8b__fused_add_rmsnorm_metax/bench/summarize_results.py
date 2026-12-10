@@ -106,7 +106,32 @@ def _score_rows(rows: list[dict], floor: float) -> dict:
     }
 
 
-def summarize(rows: list[dict], floor: float) -> dict:
+def _row_set_check(per_row: list[dict], manifest: dict) -> dict:
+    production = [r for r in per_row if r["production"]]
+    ids = [r["id"] for r in production]
+    expected = list(manifest["production_ids"])
+    missing = [i for i in expected if i not in set(ids)]
+    unexpected = [i for i in ids if i not in set(expected)]
+    calls = {r["id"]: r["observed_calls"] for r in production}
+    call_mismatch = [i for i in ids
+                     if manifest["calls_by_id"].get(i) != calls.get(i)]
+    total = sum(calls.values())
+    match = (not missing and not unexpected and not call_mismatch
+             and total == manifest["production_calls"])
+    return {
+        "checked": True,
+        "match": bool(match),
+        "missing": missing,
+        "unexpected": unexpected,
+        "call_mismatch": call_mismatch,
+        "production_calls": total,
+        "expected_production_calls": manifest["production_calls"],
+    }
+
+
+def summarize(rows: list[dict], floor: float,
+              manifest: dict | None = None,
+              enforce_manifest: bool = True) -> dict:
     results = [r for r in rows if r.get("event") == "result"]
     failed = [r for r in results if r.get("status") != "PASSED"]
     per_row = []
@@ -133,6 +158,8 @@ def summarize(rows: list[dict], floor: float) -> dict:
         })
 
     production = [r for r in per_row if r["production"]]
+    row_set = (_row_set_check(per_row, manifest) if manifest
+               else {"checked": False, "match": True})
     regimes = {}
     for name, bound in (("decode", "M <= 8"), ("prefill", "M > 8")):
         regime_rows = [r for r in production if r["regime"] == name]
@@ -142,10 +169,16 @@ def summarize(rows: list[dict], floor: float) -> dict:
             scored["gates"]["no_failed_rows"] = False
             scored["verdict"] = "NO-GO"
             scored["verdict_reason"] = "the run contains failed rows"
+        if enforce_manifest and manifest and not row_set["match"]:
+            scored["gates"]["row_set_matches"] = False
+            scored["verdict"] = "NO-GO"
+            scored["verdict_reason"] = "workload row set mismatch (dropped/changed rows)"
         regimes[name] = scored
 
+    row_set_ok = (not (enforce_manifest and manifest)) or row_set["match"]
     promote = bool(
         not failed
+        and row_set_ok
         and all(regimes[name]["verdict"] == "GO" for name in ("decode", "prefill"))
     )
     # Deliberately no cross-regime headline geomean: the verdict is per regime.
@@ -154,6 +187,7 @@ def summarize(rows: list[dict], floor: float) -> dict:
         "target": TARGET,
         "decode_max_m": DECODE_MAX_M,
         "regimes": regimes,
+        "row_set": row_set,
         "promote": promote,
         "failed_rows": [r["id"] for r in failed],
         "rows": per_row,
@@ -200,7 +234,38 @@ def self_test() -> int:
         ok = ok and good
         print(f"  self-test {name:22s} expected={expected} got={got} "
               f"no_aggregate_headline={no_headline} {'OK' if good else 'FAIL'}")
+    ok = ok and manifest_self_test()
     return 0 if ok else 1
+
+
+def manifest_self_test() -> bool:
+    """Replay the dropped-row scenario: a pruned run must be NO-GO."""
+    results_path = BENCH_DIR / "results.jsonl"
+    manifest_path = BENCH_DIR / "workload_manifest.json"
+    if not results_path.exists() or not manifest_path.exists():
+        print("  self-test dropped-row           SKIP (no committed results/manifest)")
+        return True
+    rows = [json.loads(line) for line in results_path.read_text().splitlines() if line.strip()]
+    manifest = json.loads(manifest_path.read_text())
+    report = summarize(rows, 0.99, manifest=manifest)
+    ok = report["promote"] and report["row_set"]["match"]
+
+    def is_m1(row):
+        if row.get("event") != "result":
+            return False
+        try:
+            return int(row["workload"]["tensors"]["arg.0"]["shape"][0]) == 1
+        except (KeyError, TypeError, IndexError, ValueError):
+            return False
+
+    dropped = [r for r in rows if not is_m1(r)]
+    bad = summarize(dropped, 0.99, manifest=manifest)
+    ok = (ok and not bad["promote"] and not bad["row_set"]["match"]
+          and bool(bad["row_set"]["missing"]))
+    print(f"  self-test dropped-row           full_run_promote={report['promote']} "
+          f"dropped_promote={bad['promote']} missing={bad['row_set']['missing']} "
+          f"{'OK' if ok else 'FAIL'}")
+    return ok
 
 
 def _print_regime(name: str, block: dict) -> None:
@@ -240,10 +305,19 @@ def main() -> int:
     if args.self_test:
         return self_test()
 
+    import validate_workloads
+
+    manifest = validate_workloads.validate_file(BENCH_DIR / "workloads.json")
     rows = [json.loads(line) for line in args.results.read_text().splitlines() if line.strip()]
-    report = summarize(rows, args.floor)
+    report = summarize(rows, args.floor, manifest=manifest)
     _print_regime("decode", report["regimes"]["decode"])
     _print_regime("prefill", report["regimes"]["prefill"])
+    rs = report["row_set"]
+    print(f"\nrow set: match={rs['match']} production_calls={rs['production_calls']}"
+          f"/{rs['expected_production_calls']}")
+    if rs["missing"] or rs["unexpected"] or rs["call_mismatch"]:
+        print(f"  missing={rs['missing']} unexpected={rs['unexpected']} "
+              f"call_mismatch={rs['call_mismatch']}")
     print(f"\nVERDICT: {'PROMOTE (both regimes GO)' if report['promote'] else 'NO-GO'}")
     if args.json:
         args.json.write_text(json.dumps(report, indent=2) + "\n")

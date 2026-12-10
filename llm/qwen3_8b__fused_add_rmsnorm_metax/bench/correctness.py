@@ -18,15 +18,17 @@ re-verified against the deployed binary by tests/probe_deployed.py):
 
 Grid = every frozen captured row (bench/workloads.json) + edge rows required
 by the Norm contract (rows 2 and 38 at hidden 4096, an alternate eps) +
-aliasing and strided probes. Baseline and candidate run on SEPARATE copies of
-the same initial state, as the in-place contract requires.
+aliasing, strided, guard, stream, public-entry-fallback, baseline-identity,
+state-pool and adversarial dispatch probes.
 
-Poisoning note: for an in-place operator the output buffers ARE the input
-buffers, so NaN-poisoning them would destroy the fresh initial state. The
-skipped-launch gate is instead: (a) a comparator self-test proving raw
-unmutated input state is REJECTED against mutated buffers, and (b) explicit
-mutation checks (x and residual must both change; residual must equal
-bf16(x0+r0) bit-exactly).
+The candidate side always calls the PUBLIC guarded entry
+(solution.fused_add_rmsnorm_mctriton.fused_add_rmsnorm_candidate), so the
+fallback path an integrator would use is exercised end to end. The recorded
+`route` is metadata from supported().
+
+Negative probes are recorded with expected_fail=True and must FAIL the
+semantic checks for the report to pass: a no-residual-store kernel, a
+rounded-residual-variance variant, and an allocating-new-buffers variant.
 
     python bench/correctness.py [--device cuda:0] [--json out.json]
 """
@@ -39,6 +41,8 @@ import sys
 from pathlib import Path
 
 import torch
+import triton
+import triton.language as tl
 
 TASK_ROOT = Path(__file__).resolve().parents[1]
 BENCH_DIR = Path(__file__).resolve().parent
@@ -46,11 +50,17 @@ for p in (str(TASK_ROOT), str(BENCH_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+import baseline.deployed_fused_add_rmsnorm as baseline_mod  # noqa: E402
+import solution.fused_add_rmsnorm_mctriton as solution_mod  # noqa: E402
+import adapter as bench_adapter  # noqa: E402
+import validate_workloads  # noqa: E402
 from baseline.deployed_fused_add_rmsnorm import (  # noqa: E402
-    fused_add_rmsnorm_baseline, loaded_binary_path,
+    assert_loaded_binary, assert_versions, fused_add_rmsnorm_baseline,
+    loaded_binary_path,
 )
 from solution.fused_add_rmsnorm_mctriton import (  # noqa: E402
-    candidate_metadata, fused_add_rmsnorm_candidate, supported,
+    candidate_metadata, fused_add_rmsnorm_candidate,
+    fused_add_rmsnorm_candidate_lean, supported,
 )
 
 ATOL = 7e-2
@@ -80,6 +90,10 @@ def errors(a, b):
 def within(a, b, atol, rtol):
     af, bf = a.float(), b.float()
     return bool(((af - bf).abs() <= atol + rtol * bf.abs()).all())
+
+
+def _finite(*tensors) -> bool:
+    return all(bool(torch.isfinite(t).all()) for t in tensors)
 
 
 def skip_self_test(device):
@@ -133,13 +147,12 @@ def check_row(workload, device, seed):
     # Separate copies per side: in-place kernels must not share initial state.
     xb, rb = x0.clone(), r0.clone()
     xc, rc = x0.clone(), r0.clone()
+    ptrs = {"xb": xb.data_ptr(), "rb": rb.data_ptr(), "xc": xc.data_ptr(),
+            "rc": rc.data_ptr(), "w": w.data_ptr()}
 
-    fused_add_rmsnorm_baseline(xb, rb, w, eps)
+    ret_b = fused_add_rmsnorm_baseline(xb, rb, w, eps)
     route = "mctriton" if supported(xc, rc, w, eps) else "baseline-fallback"
-    if route == "mctriton":
-        fused_add_rmsnorm_candidate(xc, rc, w, eps)
-    else:
-        fused_add_rmsnorm_baseline(xc, rc, w, eps)
+    ret_c = fused_add_rmsnorm_candidate(xc, rc, w, eps)
     torch.cuda.synchronize()
 
     ox, orr = oracle(x0, r0, w, eps)
@@ -149,6 +162,11 @@ def check_row(workload, device, seed):
 
     res_exact = (x0.float() + r0.float()).to(torch.bfloat16)
     checks = {
+        "return_none_baseline": ret_b is None,
+        "return_none_candidate": ret_c is None,
+        "x_ptr_unchanged": xb.data_ptr() == ptrs["xb"] and xc.data_ptr() == ptrs["xc"],
+        "residual_ptr_unchanged": rb.data_ptr() == ptrs["rb"] and rc.data_ptr() == ptrs["rc"],
+        "weight_ptr_unchanged": w.data_ptr() == ptrs["w"],
         "x_vs_baseline_tol": within(xc, xb, ATOL, RTOL),
         "x_vs_oracle_tol": within(xc, ox, ATOL, RTOL),
         "residual_vs_baseline_tol": within(rc, rb, ATOL, RTOL),
@@ -164,7 +182,7 @@ def check_row(workload, device, seed):
         "residual_stride": rc.stride() == rb.stride(),
         "contiguous": xc.is_contiguous() == xb.is_contiguous()
                       and rc.is_contiguous() == rb.is_contiguous(),
-        "no_nan_inf": not (e_co_x["nan"] or e_co_x["inf"] or e_co_r["nan"] or e_co_r["inf"]),
+        "no_nan_inf": _finite(xb, rb, xc, rc),
         "x_mutated": not torch.equal(xc, x0),
         "residual_mutated": not torch.equal(rc, r0),
         # Both sides share this object and the check runs after both calls.
@@ -193,18 +211,26 @@ def _aliasing_one(device, seed, M):
     x0 = torch.randn(M, 4096, device=device, dtype=torch.bfloat16, generator=gen)
     w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
     xb, xc = x0.clone(), x0.clone()
-    fused_add_rmsnorm_baseline(xb, xb, w, 1e-6)
+    ptr_b, ptr_c = xb.data_ptr(), xc.data_ptr()
+    ret_b = fused_add_rmsnorm_baseline(xb, xb, w, 1e-6)
     route = "mctriton" if supported(xc, xc, w, 1e-6) else "baseline-fallback"
-    if route == "mctriton":
-        fused_add_rmsnorm_candidate(xc, xc, w, 1e-6)
-    else:
-        fused_add_rmsnorm_baseline(xc, xc, w, 1e-6)
+    ret_c = fused_add_rmsnorm_candidate(xc, xc, w, 1e-6)
     torch.cuda.synchronize()
     s = x0.float() * 2.0
     ox = (s * torch.rsqrt(s.pow(2).mean(-1, keepdim=True) + 1e-6) * w.float()).to(torch.bfloat16)
-    ok = within(xc, xb, ATOL, RTOL) and within(xc, ox, ATOL, RTOL)
+    checks = {
+        "return_none_baseline": ret_b is None,
+        "return_none_candidate": ret_c is None,
+        "buffer_ptr_unchanged": xb.data_ptr() == ptr_b and xc.data_ptr() == ptr_c,
+        "buffer_mutated": not torch.equal(xc, x0),
+        "no_nan_inf": _finite(xb, xc),
+        "candidate_vs_baseline_tol": within(xc, xb, ATOL, RTOL),
+        "candidate_vs_oracle_tol": within(xc, ox, ATOL, RTOL),
+    }
+    ok = all(checks.values())
     return {
         "id": f"probe__alias_x_is_residual__{M}x4096", "route": route,
+        "checks": checks,
         "candidate_vs_baseline": errors(xc, xb),
         "candidate_vs_oracle_norm2x": errors(xc, ox),
         "ok": ok,
@@ -264,11 +290,434 @@ def guard_probe(device, seed):
     }, ok
 
 
-def _launch_route(route, x, r, w, eps):
-    if route == "mctriton":
-        fused_add_rmsnorm_candidate(x, r, w, eps)
+def public_entry_fallback_probe(device, seed):
+    """The PUBLIC entry must route unsupported inputs to the deployed baseline
+    and match it exactly: a strided view and an fp16 tensor."""
+    gen = torch.Generator(device=device).manual_seed(seed)
+    w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
+
+    big_b = torch.randn(8, 8192, device=device, dtype=torch.bfloat16, generator=gen)
+    big_c = big_b.clone()
+    xb, rb = big_b[:, :4096], big_b[:, 4096:]
+    xc, rc = big_c[:, :4096], big_c[:, 4096:]
+    ptrs = {"xb": xb.data_ptr(), "rb": rb.data_ptr(), "xc": xc.data_ptr(), "rc": rc.data_ptr()}
+    ret_b = fused_add_rmsnorm_baseline(xb, rb, w, 1e-6)
+    route_str = "mctriton" if supported(xc, rc, w, 1e-6) else "baseline-fallback"
+    ret_c = fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
+    torch.cuda.synchronize()
+    strided_checks = {
+        "route_is_fallback": route_str == "baseline-fallback",
+        "return_none_baseline": ret_b is None,
+        "return_none_candidate": ret_c is None,
+        "pointers_unchanged": all(
+            t.data_ptr() == ptrs[k] for k, t in
+            (("xb", xb), ("rb", rb), ("xc", xc), ("rc", rc))),
+        "matches_baseline_exactly": bool(torch.equal(xc, xb) and torch.equal(rc, rb)),
+        "stride_preserved": xc.stride() == xb.stride() and rc.stride() == rb.stride(),
+    }
+
+    w16 = w.half()
+    x16_b = torch.randn(4, 4096, device=device, dtype=torch.float16, generator=gen)
+    r16_b = torch.randn(4, 4096, device=device, dtype=torch.float16, generator=gen)
+    x16_c, r16_c = x16_b.clone(), r16_b.clone()
+    ptrs16 = {"xb": x16_b.data_ptr(), "rb": r16_b.data_ptr(),
+              "xc": x16_c.data_ptr(), "rc": r16_c.data_ptr()}
+    ret_b16 = fused_add_rmsnorm_baseline(x16_b, r16_b, w16, 1e-6)
+    route_fp16 = "mctriton" if supported(x16_c, r16_c, w16, 1e-6) else "baseline-fallback"
+    ret_c16 = fused_add_rmsnorm_candidate(x16_c, r16_c, w16, 1e-6)
+    torch.cuda.synchronize()
+    fp16_checks = {
+        "route_is_fallback": route_fp16 == "baseline-fallback",
+        "return_none_baseline": ret_b16 is None,
+        "return_none_candidate": ret_c16 is None,
+        "pointers_unchanged": all(
+            t.data_ptr() == ptrs16[k] for k, t in
+            (("xb", x16_b), ("rb", r16_b), ("xc", x16_c), ("rc", r16_c))),
+        "matches_baseline_exactly": bool(
+            torch.equal(x16_c, x16_b) and torch.equal(r16_c, r16_b)),
+    }
+    ok = all(strided_checks.values()) and all(fp16_checks.values())
+    return {
+        "id": "probe__public_entry_fallback__strided_and_fp16",
+        "route": "baseline-fallback",
+        "strided_checks": strided_checks,
+        "fp16_checks": fp16_checks,
+        "ok": ok,
+    }, ok
+
+
+def baseline_identity_probe(device, seed):
+    """Positive assertions plus negative drift tests for the pinned baseline."""
+    g = torch.Generator(device=device).manual_seed(seed)
+    x = torch.randn(2, 4096, device=device, dtype=torch.bfloat16, generator=g)
+    r = torch.randn(2, 4096, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=g)
+    fused_add_rmsnorm_baseline(x, r, w, 1e-6)
+    torch.cuda.synchronize()
+
+    checks = {"assert_versions_passes": True, "assert_binary_passes": True,
+              "wrong_sha_raises": False, "wrong_suffix_raises": False,
+              "wrong_version_raises": False}
+    try:
+        assert_versions()
+        assert_loaded_binary(force=True)
+    except Exception as exc:  # noqa: BLE001
+        checks["assert_versions_passes"] = False
+        checks["assert_binary_passes"] = False
+        checks["error"] = repr(exc)
+    try:
+        assert_loaded_binary(expected_sha256="0" * 64, force=True)
+    except RuntimeError:
+        checks["wrong_sha_raises"] = True
+    try:
+        baseline_mod.loaded_binary_path(expected_suffix="no/such/baseline.so")
+    except RuntimeError:
+        checks["wrong_suffix_raises"] = True
+    try:
+        assert_versions(expected={"sgl_kernel": "0.0.0"})
+    except RuntimeError:
+        checks["wrong_version_raises"] = True
+    ok = all(checks.get(k, False) for k in (
+        "assert_versions_passes", "assert_binary_passes", "wrong_sha_raises",
+        "wrong_suffix_raises", "wrong_version_raises"))
+    return {
+        "id": "probe__baseline_identity_assertions",
+        "route": "baseline-identity",
+        "checks": checks,
+        "binary": loaded_binary_path(),
+        "ok": ok,
+    }, ok
+
+
+@triton.jit
+def _no_residual_store_kernel(X, R, W, stride_x, stride_r, N, eps,
+                              BLOCK: tl.constexpr, EVEN: tl.constexpr):
+    row = tl.program_id(0)
+    cols = tl.arange(0, BLOCK)
+    if EVEN:
+        xv = tl.load(X + row * stride_x + cols).to(tl.float32)
+        rv = tl.load(R + row * stride_r + cols).to(tl.float32)
+        wv = tl.load(W + cols).to(tl.float32)
     else:
-        fused_add_rmsnorm_baseline(x, r, w, eps)
+        m = cols < N
+        xv = tl.load(X + row * stride_x + cols, mask=m, other=0.0).to(tl.float32)
+        rv = tl.load(R + row * stride_r + cols, mask=m, other=0.0).to(tl.float32)
+        wv = tl.load(W + cols, mask=cols < N, other=0.0).to(tl.float32)
+    s = xv + rv
+    # residual store deliberately omitted
+    var = tl.sum(s * s, axis=0) / N
+    y = s * (1.0 / tl.sqrt(var + eps)) * wv
+    if EVEN:
+        tl.store(X + row * stride_x + cols, y.to(X.dtype.element_ty))
+    else:
+        tl.store(X + row * stride_x + cols, y.to(X.dtype.element_ty), mask=cols < N)
+
+
+def negative_no_residual_store_probe(device, seed):
+    """A kernel without the residual store must fail the residual semantic
+    checks; recorded as an expected-fail row."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    xb, rb = x0.clone(), r0.clone()
+    xc, rc = x0.clone(), r0.clone()
+    fused_add_rmsnorm_baseline(xb, rb, w, 1e-6)
+    block = triton.next_power_of_2(N)
+    _no_residual_store_kernel[(M,)](xc, rc, w, N, N, N, 1e-6,
+                                    BLOCK=block, EVEN=(block == N))
+    torch.cuda.synchronize()
+    res_exact = (x0.float() + r0.float()).to(torch.bfloat16)
+    checks = {
+        "residual_bitexact": bool(torch.equal(rc, res_exact)),
+        "residual_vs_baseline_tol": within(rc, rb, ATOL, RTOL),
+        "residual_mutated": not torch.equal(rc, r0),
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__negative_no_residual_store",
+        "route": "negative-variant",
+        "expected_fail": True,
+        "checks": checks,
+        "ok": ok,
+    }, ok
+
+
+def negative_rounded_residual_variance_probe(device, seed):
+    """Computing the variance from the bf16-rounded residual is the wrong cast
+    order. The frozen output tolerance is scale-invariant enough that it may
+    not catch the final-x drift, so the semantic gate is the rstd/cast-order
+    comparison; the measured x drift is reported too. Expected-fail row."""
+    M, N = 38, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    s_fp32 = x0.float() + r0.float()
+    s_bf16 = s_fp32.to(torch.bfloat16)
+    rstd_correct = torch.rsqrt(s_fp32.pow(2).mean(-1, keepdim=True) + 1e-6)
+    rstd_wrong = torch.rsqrt(s_bf16.float().pow(2).mean(-1, keepdim=True) + 1e-6)
+    y_correct = (s_fp32 * rstd_correct * w.float()).to(torch.bfloat16)
+    y_wrong = (s_bf16.float() * rstd_wrong * w.float()).to(torch.bfloat16)
+    max_abs = float((y_wrong.float() - y_correct.float()).abs().max())
+    max_rstd_abs = float((rstd_wrong - rstd_correct).abs().max())
+    checks = {
+        "cast_order_rstd_match": bool(torch.equal(rstd_wrong, rstd_correct)),
+        "output_within_tolerance": within(y_wrong, y_correct, ATOL, RTOL),
+        "residual_bitexact": bool(torch.equal(s_bf16, (x0.float() + r0.float()).to(torch.bfloat16))),
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__negative_rounded_residual_variance",
+        "route": "negative-variant",
+        "expected_fail": True,
+        "checks": checks,
+        "max_abs_output_drift": max_abs,
+        "max_abs_rstd_drift": max_rstd_abs,
+        "note": "output_within_tolerance may be true; the frozen bf16 rtol is "
+                "larger than the rounding-induced drift, so cast-order is "
+                "gated semantically by the rstd comparison",
+        "ok": ok,
+    }, ok
+
+
+def negative_allocates_new_buffers_probe(device, seed):
+    """A Python variant that returns fresh tensors and leaves the inputs
+    untouched must fail the in-place contract checks. Expected-fail row."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    ptrs = (x0.data_ptr(), r0.data_ptr())
+    x_out, r_out = oracle(x0, r0, w, 1e-6)  # fresh tensors, inputs untouched
+    checks = {
+        "x_ptr_unchanged": x0.data_ptr() == ptrs[0],
+        "residual_ptr_unchanged": r0.data_ptr() == ptrs[1],
+        "x_mutated": not torch.equal(x0, x0),
+        "residual_mutated": not torch.equal(r0, r0),
+        "fresh_outputs_are_not_inputs": x_out.data_ptr() != x0.data_ptr()
+                                        and r_out.data_ptr() != r0.data_ptr(),
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__negative_allocates_new_buffers",
+        "route": "negative-variant",
+        "expected_fail": True,
+        "checks": checks,
+        "ok": ok,
+    }, ok
+
+
+def state_pool_probe(device, seed):
+    """Fresh-state invariants: identical slot state on both sides, overflow
+    raises, and pool capacity covers the recorded calibrated inner count."""
+    workloads = json.loads((BENCH_DIR / "workloads.json").read_text())
+    production = [w for w in workloads if w.get("production")]
+    results = {}
+    results_path = BENCH_DIR / "results.jsonl"
+    if results_path.exists():
+        for line in results_path.read_text().splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("event") == "result" and rec.get("status") == "PASSED":
+                results[rec["id"]] = rec
+    details = {}
+    ok = True
+    for workload in production:
+        case = bench_adapter.make_case(workload, device=device, seed=seed)
+        inputs = case["inputs"]
+        bp = inputs["pools"]["baseline"]
+        cp = inputs["pools"]["candidate"]
+        n = min(bp["cap"], cp["cap"], 8)
+        bench_adapter.prepare_baseline(workload, inputs, n)
+        bench_adapter.prepare_candidate(workload, inputs, n)
+        identical = all(
+            torch.equal(bp["vx"][i], cp["vx"][i])
+            and torch.equal(bp["vr"][i], cp["vr"][i])
+            for i in range(n)
+        )
+        overflow_b = overflow_c = False
+        try:
+            bench_adapter.prepare_baseline(workload, inputs, bp["cap"] + 1)
+        except RuntimeError:
+            overflow_b = True
+        try:
+            bench_adapter.prepare_candidate(workload, inputs, cp["cap"] + 1)
+        except RuntimeError:
+            overflow_c = True
+        rec = results.get(workload["id"])
+        inner = None
+        if rec:
+            inner = max(rec["baseline"]["inner_iterations"],
+                        rec["candidate"]["inner_iterations"])
+        capacity_ok = inner is None or bp["cap"] >= inner
+        row_ok = identical and overflow_b and overflow_c and capacity_ok
+        ok = ok and row_ok
+        details[workload["id"]] = {"identical_slots": identical,
+                                   "overflow_raises": overflow_b and overflow_c,
+                                   "capacity": bp["cap"], "inner": inner,
+                                   "capacity_ok": capacity_ok}
+        del case
+        torch.cuda.empty_cache()
+    return {
+        "id": "probe__adapter_state_pools",
+        "route": "adapter-only",
+        "rows": details,
+        "ok": ok,
+    }, ok
+
+
+def alignment_cache_key_probe(device, seed):
+    """Aligned vs misaligned contiguous inputs must produce different cache
+    keys and both must be numerically correct."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    base_a = torch.randn(M * N + 8, device=device, dtype=torch.bfloat16, generator=g)
+    base_b = torch.randn(M * N + 8, device=device, dtype=torch.bfloat16, generator=g)
+    x_a = base_a[: M * N].view(M, N)
+    x_b = base_b[1 : 1 + M * N].view(M, N)
+    r_a = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r_b = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    key_a = solution_mod._cache_key(x_a, r_a, w)
+    key_b = solution_mod._cache_key(x_b, r_b, w)
+    key_no_align_a = (key_a[0], key_a[1], key_a[2])
+    key_no_align_b = (key_b[0], key_b[1], key_b[2])
+
+    x_a0, r_a0 = x_a.clone(), r_a.clone()
+    x_b0, r_b0 = x_b.clone(), r_b.clone()
+    solution_mod.fused_add_rmsnorm_candidate_lean(x_a, r_a, w, 1e-6)
+    solution_mod.fused_add_rmsnorm_candidate_lean(x_b, r_b, w, 1e-6)
+    torch.cuda.synchronize()
+    oxa, ora = oracle(x_a0, r_a0, w, 1e-6)
+    oxb, orb = oracle(x_b0, r_b0, w, 1e-6)
+    checks = {
+        "keys_differ": key_a != key_b,
+        "alignment_components_differ": key_a[3] != key_b[3],
+        "unkeyed_tuple_equal": key_no_align_a == key_no_align_b,
+        "aligned_correct": within(x_a, oxa, ATOL, RTOL) and within(r_a, ora, ATOL, RTOL),
+        "misaligned_correct": within(x_b, oxb, ATOL, RTOL) and within(r_b, orb, ATOL, RTOL),
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__alignment_cache_key",
+        "route": "dispatch-only",
+        "checks": checks,
+        "key_aligned": key_a,
+        "key_misaligned": key_b,
+        "ok": ok,
+    }, ok
+
+
+def version_arity_guard_probe(device, seed):
+    """The private cached-run ABI must be rejected for the wrong Triton release
+    or a kernel missing the bound attributes; the public entry must still be
+    correct through kernel[grid]."""
+    checks = {}
+    original_version = triton.__version__
+    original_ok = solution_mod._RAW_RUN_OK
+    try:
+        triton.__version__ = "3.5.0"
+        checks["wrong_version_rejected"] = solution_mod._raw_run_supported() is False
+        triton.__version__ = original_version
+        checks["object_rejected"] = solution_mod._select_use_raw(object()) is False
+
+        class _Stub:
+            run = object()
+            function = object()
+
+        checks["missing_metadata_rejected"] = solution_mod._select_use_raw(_Stub()) is False
+
+        M, N = 3, 4096
+        g = torch.Generator(device=device).manual_seed(seed)
+        x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+        r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+        w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+        key = solution_mod._cache_key(x0, r0, w)
+        solution_mod._launchers.pop(key, None)
+        solution_mod._RAW_RUN_OK = False
+        xc, rc = x0.clone(), r0.clone()
+        fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
+        torch.cuda.synchronize()
+        ox, orr = oracle(x0, r0, w, 1e-6)
+        checks["kernel_grid_path_correct"] = (
+            within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+        checks["metadata_reports_kernel_grid"] = (
+            candidate_metadata().get("launch_path") == "kernel-grid")
+        solution_mod._launchers.pop(key, None)
+    finally:
+        triton.__version__ = original_version
+        solution_mod._RAW_RUN_OK = original_ok
+    ok = all(checks.values())
+    return {
+        "id": "probe__version_arity_guard",
+        "route": "dispatch-only",
+        "checks": checks,
+        "ok": ok,
+    }, ok
+
+
+def device_key_probe(device, seed):
+    """The cache key embeds the device index. Multi-device execution is not
+    exercised on this single-GPU task; this proves the key component."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    key = solution_mod._cache_key(x, r, w)
+    other_device_key = key[:2] + (key[2] + 1,) + key[3:]
+    checks = {
+        "device_component_present": key[2] == x.device.index,
+        "different_device_key_differs": other_device_key != key,
+    }
+    ok = all(checks.values())
+    return {
+        "id": "probe__device_cache_key",
+        "route": "dispatch-only",
+        "checks": checks,
+        "note": "single-GPU task: multi-device execution is not exercised",
+        "ok": ok,
+    }, ok
+
+
+def weight_numel_guard_necessity_probe(device, seed):
+    """Bypass the guard and launch the lean kernel with a short weight. The
+    guard must reject it; the direct launch is recorded to show why the guard
+    is load-bearing (numeric detection is best-effort because both
+    implementations share the same out-of-bounds read)."""
+    M, N = 4, 4096
+    g = torch.Generator(device=device).manual_seed(seed)
+    x0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r0 = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w_full = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    w_short = w_full[: N - 1]
+    guard_rejected = not supported(x0, r0, w_short, 1e-6)
+    raised = False
+    numeric_detected = False
+    try:
+        xc, rc = x0.clone(), r0.clone()
+        solution_mod.fused_add_rmsnorm_candidate_lean(xc, rc, w_short, 1e-6)
+        torch.cuda.synchronize()
+        xb, rb = x0.clone(), r0.clone()
+        fused_add_rmsnorm_baseline(xb, rb, w_full, 1e-6)
+        numeric_detected = not (torch.equal(xc, xb) and torch.equal(rc, rb))
+    except Exception:  # noqa: BLE001
+        raised = True
+    checks = {"guard_rejected": guard_rejected}
+    ok = guard_rejected
+    return {
+        "id": "probe__weight_numel_guard_necessity",
+        "route": "dispatch-only",
+        "checks": checks,
+        "direct_launch_raised": raised,
+        "numeric_detected": numeric_detected,
+        "note": "numeric detection is best-effort; the guard is the protection",
+        "ok": ok,
+    }, ok
 
 
 def stream_probe(device, seed):
@@ -276,14 +725,11 @@ def stream_probe(device, seed):
 
     Detection power: before each side-stream call, a large matmul is queued on
     the DEFAULT stream and deliberately left running. The side stream is
-    independent of it. The candidate output buffers are zeroed first. If the
-    kernel honors the caller's stream, it runs on the side stream and overwrites
-    the sentinels before the side-stream event completes; if it launched on the
-    default stream instead, it sits behind the dummy matmul and the buffers are
-    still sentinels when the side event fires. This catches a cached stream
-    handle or a default-stream launch, not just whether the result is correct
-    after a global sync. A final default-stream call catches a stale handle
-    leaking in the other direction."""
+    independent of it. If the kernel honors the caller's stream, it runs on the
+    side stream and the side-stream copy sees mutated outputs; if it launched
+    on the default stream instead, it sits behind the dummy matmul and the copy
+    reads the unmodified inputs. A final default-stream call catches a stale
+    handle leaking in the other direction."""
     gen = torch.Generator(device=device).manual_seed(seed)
     x0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
     r0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
@@ -295,7 +741,7 @@ def stream_probe(device, seed):
     route = "mctriton" if supported(x0, r0, w, eps) else "baseline-fallback"
     # Warm the specialization on the default stream so a first-call compile
     # cannot hide a stream-adherence bug.
-    _launch_route(route, x0.clone(), r0.clone(), w, eps)
+    fused_add_rmsnorm_candidate(x0.clone(), r0.clone(), w, eps)
     torch.cuda.synchronize()
 
     init_x = x0[:1].to("cpu")
@@ -306,16 +752,11 @@ def stream_probe(device, seed):
     for stream in streams:
         xc, rc = x0.clone(), r0.clone()
         torch.cuda.synchronize()
-        # Deliberately leave the default stream busy: if the kernel launches
-        # there instead of on `stream`, the side-stream copy below reads the
-        # still-unmodified inputs and the mutation check fails.
         a = torch.randn(8192, 8192, device=device, dtype=torch.bfloat16, generator=gen)
         b = torch.randn(8192, 8192, device=device, dtype=torch.bfloat16, generator=gen)
         dummy = a @ b
         with torch.cuda.stream(stream):
-            _launch_route(route, xc, rc, w, eps)
-            # Read the post-call state through the SIDE stream only; this copy
-            # must not wait on the default-stream dummy matmul.
+            fused_add_rmsnorm_candidate(xc, rc, w, eps)
             cpu_x = xc[:1].to("cpu")
             cpu_r = rc[:1].to("cpu")
             done = torch.cuda.Event()
@@ -327,9 +768,8 @@ def stream_probe(device, seed):
         correctness_checks.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
         del a, b, dummy
 
-    # Switch back to the default stream: a cached stream handle must not leak.
     xc, rc = x0.clone(), r0.clone()
-    _launch_route(route, xc, rc, w, eps)
+    fused_add_rmsnorm_candidate(xc, rc, w, eps)
     torch.cuda.synchronize()
     correctness_checks.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
     ok = all(correctness_checks) and all(side_stream_checks)
@@ -343,8 +783,8 @@ def stream_probe(device, seed):
 
 
 def strided_probe(device, seed):
-    """Non-contiguous rows (stride (8192,1) views). The deployed baseline
-    accepts them; the candidate guard must fall back and match exactly."""
+    """Non-contiguous rows (stride (8192,1) views). The PUBLIC entry must fall
+    back and match the deployed baseline exactly."""
     gen = torch.Generator(device=device).manual_seed(seed)
     big_b = torch.randn(8, 8192, device=device, dtype=torch.bfloat16, generator=gen)
     big_c = big_b.clone()
@@ -354,17 +794,20 @@ def strided_probe(device, seed):
     x0, r0 = xb.clone(), rb.clone()
     fused_add_rmsnorm_baseline(xb, rb, w, 1e-6)
     route = "mctriton" if supported(xc, rc, w, 1e-6) else "baseline-fallback"
-    if route == "mctriton":
-        fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
-    else:
-        fused_add_rmsnorm_baseline(xc, rc, w, 1e-6)
+    ret_c = fused_add_rmsnorm_candidate(xc, rc, w, 1e-6)
     torch.cuda.synchronize()
     ox, orr = oracle(x0, r0, w, 1e-6)
-    ok = (within(xc, xb, ATOL, RTOL) and within(rc, rb, ATOL, RTOL)
-          and within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL)
-          and xc.stride() == xb.stride() and route == "baseline-fallback")
+    checks = {
+        "route_is_fallback": route == "baseline-fallback",
+        "return_none": ret_c is None,
+        "matches_baseline_exactly": bool(torch.equal(xc, xb) and torch.equal(rc, rb)),
+        "candidate_vs_oracle_tol": within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL),
+        "stride_preserved": xc.stride() == xb.stride() and rc.stride() == rb.stride(),
+    }
+    ok = all(checks.values())
     return {
         "id": "probe__strided_rows__8x4096_stride8192", "route": route,
+        "checks": checks,
         "candidate_vs_baseline": {"x": errors(xc, xb), "residual": errors(rc, rb)},
         "candidate_vs_oracle": {"x": errors(xc, ox), "residual": errors(rc, orr)},
         "ok": ok,
@@ -381,16 +824,26 @@ def main() -> int:
     device = torch.device(args.device)
     torch.cuda.set_device(device)
     torch.set_grad_enabled(False)
+
+    validate_workloads.validate_file(BENCH_DIR / "workloads.json")
+    assert_versions()
     skip_self_test(device)
+    # Load the baseline AOT module, then pin its path and sha256.
+    warm_x = torch.zeros(2, 4096, device=device, dtype=torch.bfloat16)
+    warm_r = torch.zeros(2, 4096, device=device, dtype=torch.bfloat16)
+    warm_w = torch.zeros(4096, device=device, dtype=torch.bfloat16)
+    fused_add_rmsnorm_baseline(warm_x, warm_r, warm_w, 1e-6)
+    torch.cuda.synchronize()
+    assert_loaded_binary(force=True)
 
     workloads = json.loads((BENCH_DIR / "workloads.json").read_text())
     grid = workloads + edge_rows()
     rows = []
-    all_ok = True
+    pass_ok = True
     print(f"{'id':>56} {'B/O-x':>9} {'B/O-r':>9} {'C/B-x':>9} {'C/B-r':>9} {'C/O-x':>9} {'ok':>4} route")
     for i, workload in enumerate(grid):
         row, ok = check_row(workload, device, args.seed + i)
-        all_ok = all_ok and ok
+        pass_ok = pass_ok and ok
         rows.append(row)
         bo, cb, co = row["baseline_vs_oracle"], row["candidate_vs_baseline"], row["candidate_vs_oracle"]
         print(f"{row['id'][-56:]:>56} {bo['x']['max_abs']:9.2e} {bo['residual']['max_abs']:9.2e} "
@@ -398,12 +851,29 @@ def main() -> int:
               f"{'PASS' if ok else 'FAIL':>4} {row['route']}")
 
     def print_probe(row, ok):
+        label = "PASS" if ok else ("EXPECTED-FAIL" if row.get("expected_fail") else "FAIL")
         print(f"{row['id'][-56:]:>56} {'':>9} {'':>9} {'':>9} {'':>9} {'':>9} "
-              f"{'PASS' if ok else 'FAIL':>4} {row['route']}")
+              f"{label:>14} {row['route']}")
 
-    for probe in (strided_probe, guard_probe, stream_probe):
+    normal_probes = (strided_probe, guard_probe, stream_probe,
+                     public_entry_fallback_probe, baseline_identity_probe,
+                     state_pool_probe, alignment_cache_key_probe,
+                     version_arity_guard_probe, device_key_probe,
+                     weight_numel_guard_necessity_probe)
+    for probe in normal_probes:
         row, ok = probe(device, args.seed + 9999)
-        all_ok = all_ok and ok
+        pass_ok = pass_ok and ok
+        rows.append(row)
+        print_probe(row, ok)
+
+    expected_fail_probes = (negative_no_residual_store_probe,
+                            negative_rounded_residual_variance_probe,
+                            negative_allocates_new_buffers_probe)
+    expected_fail_ok = True
+    for probe in expected_fail_probes:
+        row, ok = probe(device, args.seed + 7777)
+        # Expected-fail rows must FAIL the semantic checks.
+        expected_fail_ok = expected_fail_ok and (not ok)
         rows.append(row)
         print_probe(row, ok)
 
@@ -411,14 +881,13 @@ def main() -> int:
     for row in alias_rows:
         rows.append(row)
         print_probe(row, row["ok"])
-    all_ok = all_ok and alias_ok
+    pass_ok = pass_ok and alias_ok
 
-    # Read the loaded binary AFTER the baseline has run: the AOT module is
-    # loaded lazily on first call, so an earlier read sees nothing.
     binary_path = loaded_binary_path()
-    print(f"\nbaseline binary: {binary_path}")
     meta = candidate_metadata()
+    print(f"\nbaseline binary: {binary_path}")
     print(f"candidate metadata: {meta}")
+    all_ok = pass_ok and expected_fail_ok
     report = {
         "task": TASK_ROOT.name,
         "baseline_kind": "binary_api",
@@ -428,11 +897,12 @@ def main() -> int:
         "device": torch.cuda.get_device_name(device),
         "candidate_metadata": meta,
         "all_ok": all_ok,
+        "expected_fail_ok": expected_fail_ok,
         "rows": rows,
     }
     if args.json:
         args.json.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"\nall_ok={all_ok}  rows={len(rows)}")
+    print(f"\nall_ok={all_ok}  rows={len(rows)}  expected_fail_ok={expected_fail_ok}")
     return 0 if all_ok else 1
 
 

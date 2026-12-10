@@ -31,19 +31,25 @@ cross-regime headline.
 The cache key is `(M, N, device, alignment_mask)`. Contiguity is enforced by
 the guard, so row strides are exactly N; `alignment_mask` is the OR of the
 three pointers' low 4 bits, covering Triton's 16-byte alignment specialization.
-`num_warps` and `BLOCK`/`EVEN` are functions of M and N and therefore covered
-by the key. The cached direct launch is used only on mcTriton 3.6 and when the
-CompiledKernel exposes `run`/`function`/`packed_metadata`; otherwise the
-normal `kernel[grid]` path is used.
+`num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and are therefore
+covered indirectly by the key. The cached direct launch is used only on
+mcTriton 3.6.0 and when the CompiledKernel exposes
+`run`/`function`/`packed_metadata`; otherwise the normal `kernel[grid]` path is
+used. Multi-device execution is not exercised on this single-GPU task; the key
+and the device-handle initialization are device-scoped.
 
 ## Fallback policy
 
 Any input outside the captured contract routes to the deployed
 `sgl_kernel.fused_add_rmsnorm` through the task-local adapter and must match it
-exactly. The capture is 100% contiguous BF16 at hidden 4096, so no production
-row exercises the fallback; the strided and guard probes do
-(`bench/correctness.py`), and the fallback route is visible per row in
-`bench/results.jsonl` (`route` field).
+exactly. This is enforced in the PUBLIC entry named by `config.toml`
+(`solution/fused_add_rmsnorm_mctriton.py::fused_add_rmsnorm_candidate`), not
+only in the benchmark adapter; `probe__public_entry_fallback` verifies strided
+and fp16 inputs through that entry against exact baseline outputs. The capture
+is 100% contiguous BF16 at hidden 4096, so no production row exercises the
+fallback; the strided/guard/public-entry probes do (`bench/correctness.py`),
+and the fallback route is visible per row in `bench/results.jsonl` (`route`
+field).
 
 ## Per-regime measured results
 

@@ -360,6 +360,10 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     torch.set_grad_enabled(False)
     physical_id = metax_gate.assert_device_identity()
     metax_gate.assert_runtime_device(physical_id)
+    versions_fn = getattr(adapter, "assert_versions", None)
+    if versions_fn is not None:
+        versions_fn()
+    assert_binary_fn = getattr(adapter, "assert_loaded_binary", None)
 
     # In-place delta: optional per-side fresh-state preparation hooks.
     prep_b = getattr(adapter, "prepare_baseline", None)
@@ -416,6 +420,10 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         baseline_fn()
         candidate_fn()
         torch.cuda.synchronize()
+        if trial == 0 and assert_binary_fn is not None:
+            # The baseline AOT module loads on its first live call; pin its
+            # path and sha256 before any timing window.
+            assert_binary_fn()
         correctness = compare(
             workload, baseline_outputs, candidate_outputs, tolerance
         )
@@ -451,11 +459,11 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
                 target_sample_us=args.target_sample_us,
                 prepare=prep_c_fn,
             )
-            # MetaX rule (plan section 10.1): both sides use ONE common inner
-            # count. The shared template calibrates each side independently,
-            # which lets the faster side run a shorter timing window. Taking
-            # the max keeps the faster side's window at least as long as the
-            # slower side's, so the two are measured under the same conditions.
+            # Both sides must use one common inner count so the timing windows
+            # are comparable. The shared template calibrates each side
+            # independently, which lets the faster side run a shorter window;
+            # taking the max keeps the faster side's window at least as long
+            # as the slower side's.
             baseline_inner = candidate_inner = max(baseline_inner, candidate_inner)
 
         order = ("baseline", "candidate")
@@ -682,14 +690,33 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "KDA_CAPTURE_PATH", "/tmp/kda-metax/capture/all-calls.jsonl")
     capture_file = Path(capture_path)
     dirty = _git_value("status", "--porcelain", "--", ".")
+    allow_unverified = bool(getattr(args, "allow_unverified_git", False))
+    env_commit = os.environ.get("KDA_GIT_COMMIT")
     env_dirty = os.environ.get("KDA_GIT_DIRTY")
+    if (env_commit or (env_dirty is not None and env_dirty != "")) and not allow_unverified:
+        raise SystemExit(
+            "KDA_GIT_COMMIT/KDA_GIT_DIRTY are unverified provenance overrides; "
+            "run from a clean git checkout, or pass --allow-unverified-git"
+        )
     if env_dirty is not None and env_dirty != "":
         git_dirty = env_dirty.lower() in ("1", "true", "yes")
     elif dirty is None:
         git_dirty = None  # git unavailable: do not claim a clean tree
     else:
         git_dirty = bool(dirty)
-    git_commit = os.environ.get("KDA_GIT_COMMIT") or _git_value("rev-parse", "HEAD")
+    git_commit = env_commit or _git_value("rev-parse", "HEAD")
+    if not allow_unverified:
+        if git_commit is None:
+            raise SystemExit(
+                "git commit unavailable; run from a git checkout or pass "
+                "--allow-unverified-git for a non-evidence run"
+            )
+        if git_dirty is None or git_dirty:
+            raise SystemExit(
+                f"git state is dirty/unknown (commit={git_commit}, "
+                f"dirty={git_dirty}); commit the tree or pass "
+                "--allow-unverified-git for a non-evidence run"
+            )
     harness_files = ("benchmark.py", "adapter.py", "correctness.py",
                      "summarize_results.py", "metax_gate.py")
     return {
@@ -816,6 +843,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--atol", type=float, default=1e-2)
     parser.add_argument("--rtol", type=float, default=1e-2)
     parser.add_argument("--no-isolated", dest="isolated", action="store_false")
+    parser.add_argument(
+        "--allow-unverified-git",
+        action="store_true",
+        help="permit a non-git or dirty copy and env-asserted git provenance "
+             "(never use for evidence runs)",
+    )
     parser.set_defaults(isolated=True)
     return parser.parse_args()
 
@@ -824,6 +857,9 @@ def main() -> int:
     args = parse_args()
     if not torch.cuda.is_available():
         raise SystemExit("CUDA is required for this benchmark")
+    import validate_workloads
+
+    validate_workloads.validate_file(args.workloads)
     workloads = _load_workloads(args.workloads, args.only)
     if not workloads:
         raise SystemExit(f"no workloads selected from {args.workloads}")

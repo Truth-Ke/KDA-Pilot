@@ -116,19 +116,41 @@ _last_metadata: dict = {}
 _raw_stream = torch._C._cuda_getCurrentRawStream
 
 
-def fused_add_rmsnorm_candidate(
+def _cache_key(x: torch.Tensor, residual: torch.Tensor,
+               weight: torch.Tensor) -> tuple:
+    """Everything Triton specializes on that can vary on this contract.
+
+    Contiguity is enforced by the guard, so row strides are exactly N; the
+    alignment mask is the OR of the three pointers' low 4 bits (Triton's
+    16-byte divisibility class). num_warps and BLOCK/EVEN are pure functions
+    of M and N and are therefore covered by the key."""
+    M, N = x.shape
+    align_mask = (x.data_ptr() | residual.data_ptr() | weight.data_ptr()) & 15
+    return (M, N, x.device.index, align_mask)
+
+
+def _select_use_raw(kernel) -> bool:
+    """The cached direct launch needs the tested Triton release and the exact
+    CompiledKernel attributes we bind; otherwise use kernel[grid]."""
+    return bool(
+        _RAW_RUN_OK
+        and hasattr(kernel, "run")
+        and hasattr(kernel, "function")
+        and hasattr(kernel, "packed_metadata")
+    )
+
+
+def fused_add_rmsnorm_candidate_lean(
     x: torch.Tensor,
     residual: torch.Tensor,
     weight: torch.Tensor,
     eps: float,
 ) -> None:
-    """In-place: residual <- bf16(x+residual); x <- bf16(rmsnorm(x+residual)*w)."""
+    """Contract-assuming launch: residual <- bf16(x+residual);
+    x <- bf16(rmsnorm(x+residual)*w). Callers must have checked supported()."""
     M, N = x.shape
     device = x.device.index
-    # Contiguity is guaranteed by supported(); row strides are therefore N.
-    # The alignment mask captures Triton's 16-byte pointer divisibility class.
-    align_mask = (x.data_ptr() | residual.data_ptr() | weight.data_ptr()) & 15
-    key = (M, N, device, align_mask)
+    key = _cache_key(x, residual, weight)
 
     entry = _launchers.get(key)
     if entry is None:
@@ -148,12 +170,7 @@ def fused_add_rmsnorm_candidate(
             init_handles = getattr(kernel, "_init_handles", None)
             if callable(init_handles):
                 init_handles()
-        use_raw = (
-            _RAW_RUN_OK
-            and hasattr(kernel, "run")
-            and hasattr(kernel, "function")
-            and hasattr(kernel, "packed_metadata")
-        )
+        use_raw = _select_use_raw(kernel)
         entry = {
             "kernel": kernel,
             "use_raw": use_raw,
@@ -260,3 +277,28 @@ def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
     if _byte_overlap(weight, x) or _byte_overlap(weight, residual):
         return False
     return True
+
+
+def fused_add_rmsnorm_candidate(
+    x: torch.Tensor,
+    residual: torch.Tensor,
+    weight: torch.Tensor,
+    eps: float,
+) -> None:
+    """Guarded public entry (the one named in config.toml).
+
+    Contract shapes use the lean mcTriton launch; everything else is routed to
+    the deployed baseline, so an integrator importing this symbol can never get
+    a silent wrong launch for an out-of-contract input."""
+    if supported(x, residual, weight, eps):
+        fused_add_rmsnorm_candidate_lean(x, residual, weight, eps)
+        return
+    try:
+        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
+    except ImportError:
+        import pathlib
+        import sys
+
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
+    fused_add_rmsnorm_baseline(x, residual, weight, eps)

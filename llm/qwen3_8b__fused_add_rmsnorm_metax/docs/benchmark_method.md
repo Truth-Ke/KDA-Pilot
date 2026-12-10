@@ -70,10 +70,14 @@ or harness.
 `bench/adapter.py` resolves the candidate route (`mctriton` vs
 `baseline-fallback`) in `prepare_<side>`, i.e. outside the event/wall window.
 The timed call is then one bound callable on both sides, so the candidate is
-not charged a per-call support guard that the baseline does not pay. The
-guarded production entry remains in `solution/`; the benchmark's frozen
-workload has a known route per row. A direct-decomposition note (bare entry,
-cached launch, adapter cursor) is recorded in `docs/run_log.md`.
+not charged a per-call support guard that the baseline does not pay. Supported
+frozen rows bind the lean launch; unsupported rows bind the PUBLIC guarded
+entry (`solution/fused_add_rmsnorm_mctriton.py::fused_add_rmsnorm_candidate`),
+which checks `supported()` and calls the deployed baseline for anything out of
+contract. `probe__public_entry_fallback` exercises strided and fp16 inputs
+through that public entry and verifies exact baseline agreement. A
+direct-decomposition note (bare entry, cached launch, adapter cursor) is
+recorded in `docs/run_log.md`.
 
 ## Adapter state pools (bench/adapter.py)
 
