@@ -245,6 +245,14 @@ def guard_probe(device, seed):
         "bad_eps_type_rejected": (supported(x, r, w, torch.tensor(1e-6)), False),
         "partial_overlap_rejected": (supported(ox, orr, w, 1e-6), False),
         "weight_overlap_rejected": (supported(ox, r, ox.view(-1)[:4096].view(4096), 1e-6), False),
+        "empty_m_rejected": (
+            supported(torch.empty(0, 4096, device=device, dtype=torch.bfloat16),
+                      torch.empty(0, 4096, device=device, dtype=torch.bfloat16), w, 1e-6), False),
+        "huge_hidden_rejected": (
+            supported(torch.empty(1, 16385, device=device, dtype=torch.bfloat16),
+                      torch.empty(1, 16385, device=device, dtype=torch.bfloat16),
+                      torch.empty(16385, device=device, dtype=torch.bfloat16), 1e-6), False),
+        "mixed_device_rejected": (supported(x, r.cpu(), w, 1e-6), False),
     }
     ok = all(got == expected for got, expected in cases.values())
     return {
@@ -256,47 +264,80 @@ def guard_probe(device, seed):
     }, ok
 
 
+def _launch_route(route, x, r, w, eps):
+    if route == "mctriton":
+        fused_add_rmsnorm_candidate(x, r, w, eps)
+    else:
+        fused_add_rmsnorm_baseline(x, r, w, eps)
+
+
 def stream_probe(device, seed):
-    """The kernel must run on the caller's CURRENT stream. Two different
-    non-default streams plus a default-stream call catch a cached stream
-    handle or a launch on the wrong stream."""
+    """The kernel must run on the caller's CURRENT stream.
+
+    Detection power: before each side-stream call, a large matmul is queued on
+    the DEFAULT stream and deliberately left running. The side stream is
+    independent of it. The candidate output buffers are zeroed first. If the
+    kernel honors the caller's stream, it runs on the side stream and overwrites
+    the sentinels before the side-stream event completes; if it launched on the
+    default stream instead, it sits behind the dummy matmul and the buffers are
+    still sentinels when the side event fires. This catches a cached stream
+    handle or a default-stream launch, not just whether the result is correct
+    after a global sync. A final default-stream call catches a stale handle
+    leaking in the other direction."""
     gen = torch.Generator(device=device).manual_seed(seed)
     x0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
     r0 = torch.randn(4, 4096, device=device, dtype=torch.bfloat16, generator=gen)
     w = torch.randn(4096, device=device, dtype=torch.bfloat16, generator=gen)
     eps = 1e-6
     ox, orr = oracle(x0, r0, w, eps)
-    # x0/r0/w were created on the default stream; make them visible before
-    # the side-stream launches rather than relying on implicit ordering.
     torch.cuda.synchronize()
 
     route = "mctriton" if supported(x0, r0, w, eps) else "baseline-fallback"
+    # Warm the specialization on the default stream so a first-call compile
+    # cannot hide a stream-adherence bug.
+    _launch_route(route, x0.clone(), r0.clone(), w, eps)
+    torch.cuda.synchronize()
+
+    init_x = x0[:1].to("cpu")
+    init_r = r0[:1].to("cpu")
     streams = [torch.cuda.Stream(device=device) for _ in range(2)]
-    results = []
+    correctness_checks: list[bool] = []
+    side_stream_checks: list[bool] = []
     for stream in streams:
         xc, rc = x0.clone(), r0.clone()
+        torch.cuda.synchronize()
+        # Deliberately leave the default stream busy: if the kernel launches
+        # there instead of on `stream`, the side-stream copy below reads the
+        # still-unmodified inputs and the mutation check fails.
+        a = torch.randn(8192, 8192, device=device, dtype=torch.bfloat16, generator=gen)
+        b = torch.randn(8192, 8192, device=device, dtype=torch.bfloat16, generator=gen)
+        dummy = a @ b
         with torch.cuda.stream(stream):
-            if route == "mctriton":
-                fused_add_rmsnorm_candidate(xc, rc, w, eps)
-            else:
-                fused_add_rmsnorm_baseline(xc, rc, w, eps)
+            _launch_route(route, xc, rc, w, eps)
+            # Read the post-call state through the SIDE stream only; this copy
+            # must not wait on the default-stream dummy matmul.
+            cpu_x = xc[:1].to("cpu")
+            cpu_r = rc[:1].to("cpu")
             done = torch.cuda.Event()
             done.record(stream)
         done.synchronize()
-        results.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+        side_stream_checks.append(bool(
+            not torch.equal(cpu_x, init_x) or not torch.equal(cpu_r, init_r)))
+        torch.cuda.synchronize()  # drain the dummy matmul
+        correctness_checks.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+        del a, b, dummy
+
     # Switch back to the default stream: a cached stream handle must not leak.
     xc, rc = x0.clone(), r0.clone()
-    if route == "mctriton":
-        fused_add_rmsnorm_candidate(xc, rc, w, eps)
-    else:
-        fused_add_rmsnorm_baseline(xc, rc, w, eps)
+    _launch_route(route, xc, rc, w, eps)
     torch.cuda.synchronize()
-    results.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
-    ok = all(results)
+    correctness_checks.append(within(xc, ox, ATOL, RTOL) and within(rc, orr, ATOL, RTOL))
+    ok = all(correctness_checks) and all(side_stream_checks)
     return {
         "id": "probe__stream_switch__4x4096",
         "route": route,
-        "stream_checks": results,
+        "stream_correctness_checks": correctness_checks,
+        "side_stream_launch_checks": side_stream_checks,
         "ok": ok,
     }, ok
 

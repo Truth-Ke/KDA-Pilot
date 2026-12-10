@@ -2127,6 +2127,18 @@
         "weight_overlap_rejected": {
           "got": false,
           "expected": false
+        },
+        "empty_m_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "huge_hidden_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "mixed_device_rejected": {
+          "got": false,
+          "expected": false
         }
       },
       "ok": true
@@ -2134,8 +2146,12 @@
     {
       "id": "probe__stream_switch__4x4096",
       "route": "mctriton",
-      "stream_checks": [
+      "stream_correctness_checks": [
         true,
+        true,
+        true
+      ],
+      "side_stream_launch_checks": [
         true,
         true
       ],

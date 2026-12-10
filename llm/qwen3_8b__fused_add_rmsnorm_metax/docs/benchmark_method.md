@@ -11,7 +11,7 @@ inherited verbatim), and carries four documented deltas:
 
 ### Delta 1 — MetaX gates (inherited verbatim from the rmsnorm task)
 
-- `bench/metax_gate.py` (copied verbatim): device identity
+- `bench/metax_gate.py` (inherited and extended): device identity
   (`REMOTE_GPU_ID` must equal the first token of `CUDA_VISIBLE_DEVICES`),
   idle-card checks before/after (util ≤ 5%, mem ≤ 2048 MiB, no foreign compute
   process), a runtime-UUID check (visibility-renumbered device 0 must match the
@@ -130,6 +130,17 @@ headline geomean. The floor is derived from this task's common-inner A/A run
 (baseline on both sides, same harness); the prior 0.96 figure came from the
 sibling rmsnorm task and the older independent-inner harness and is only a
 starting reference.
+
+Common-inner A/A measured 2026-12-10 (22/22 rows PASSED): decode wall geomean
+1.0039 (min 0.9995, max 1.0072) and prefill wall geomean 1.0047 (min 0.9976,
+max 1.0119). `bench/derive_floor.py` derives **floor = 0.99** (observed
+minimum 0.9976 minus a 0.005 margin, capped at 0.99); that value gates the
+final run (`docs/aa_summary.json`, `bench/results_aa.jsonl`). The A/A ran on
+commit `405d5ee`; the later `fcc4b11` diff touches only the provenance,
+Triton-cache and per-regime-summary helpers, and the adapter, timing loop,
+prepare hooks and workloads hash are identical, so the floor is tied to the
+final timing path (`timing_path_note` and `aa_harness_sha256` in
+`docs/aa_summary.json`).
 
 ## Provenance
 

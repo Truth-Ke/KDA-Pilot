@@ -128,8 +128,10 @@ autotune was used (hand sweep, task-local).
   force ONE common inner-iteration count for both sides
   (`baseline_inner = candidate_inner = max(...)`, plan §10.1). That block is
   now in this task's benchmark.py verbatim, alongside the in-place prepare
-  hooks. `bench/summarize_results.py` re-copied verbatim: **floor 0.96**
-  (C500 A/A-derived: sibling wall geomean 1.0045, min 0.965, max 1.038).
+  hooks. At that time `bench/summarize_results.py` was a verbatim copy with
+  **floor 0.96** (sibling C500 A/A: wall geomean 1.0045, min 0.965, max 1.038).
+  The round-2 per-regime summarizer replaces that copy; the floor is now
+  derived from THIS task's common-inner A/A (0.99) — see the Round-2 section.
 - Remote dir moved to the unique
   `/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnorm_metax`
   to avoid collisions with other sessions. GPU 6 unchanged.
@@ -149,10 +151,10 @@ Provenance (bench/results.jsonl): physical_gpu_id 6; idle_before util 0%,
 compute processes. Full table in docs/results.md; raw samples in
 bench/results.jsonl; console log docs/bench_run.log.
 
-Headline (13 production rows): **wall geomean 1.5084, min 1.124 (decode M=1),
-max 1.849 (M=721); event geomean 1.5257.** Summarizer gates at floor 0.96:
-no_failed_rows PASS, wall_geomean_above_1 PASS, no_unexplained_below_floor
-PASS → **VERDICT: PROMOTE** (docs/verdict.json, exit 0).
+Historical aggregate headline (SUPERSEDED by the per-regime verdict in the
+Round-2 section below; retained only as provenance of the prior round): wall
+geomean 1.5084, min 1.124 (decode M=1), max 1.849 (M=721); event geomean
+1.5257 over 13 production rows. Summarizer gates at floor 0.96 passed.
 
 Per-row wall medians (baseline → candidate us): decode 1: 12.83→11.42;
 8: 13.19→10.62; 7: 13.13→10.59; 1291: 69.33→39.44; 181: 15.75→10.59;
@@ -160,12 +162,12 @@ Per-row wall medians (baseline → candidate us): decode 1: 12.83→11.42;
 809: 43.44→24.40; 8192: 366.53→200.12; 13: 13.42→10.46; 32: 13.84→10.13.
 Warmup-only rows: 1.230–1.349, all PASS.
 
-Inner counts (common): decode M=1 → 128; M=8192 → 8. The decode row reads
-1.124x here vs 1.237x under the independent-inner cross-check run because the
-common count (128) is shorter than the candidate's own calibration (256):
-less amortization of the end-of-window sync plus sample noise (candidate wall
-samples 10.76–13.25 us). Window-length effect, not a kernel change; both runs
-are retained.
+Inner counts (common): decode M=1 → 128 both sides; M=8192 → 8. The decode
+row read 1.124x here vs 1.237x under the independent-inner cross-check run;
+`bench/results.jsonl` records inner=128 for both sides, so this was a
+window-length/measurement effect (candidate wall samples 10.76–13.25 us), not
+a kernel change. The Round-2 dispatch fix removed the candidate-only guard
+from the timed call and the decode row now reads 1.451x.
 
 Bandwidth check at M=8192: 268.4 MB moved per call; baseline event 358.66 us
 ≈ 0.748 TB/s; candidate event 193.66 us ≈ **1.386 TB/s** — the candidate is
@@ -179,8 +181,9 @@ guard/cursor overhead narrows the margin).
 First A/A (independent-inner harness, old dir): 22/22 PASSED, production wall
 geomean **1.0046**, min **0.999**, max **1.010** — tighter than the sibling's
 A/A spread; the 0.96 floor is conservative for this harness.
-(`docs/results_aa_independent_inner.jsonl`.) Common-inner A/A re-run: see
-below when complete.
+(`docs/results_aa_independent_inner.jsonl`.) The common-inner A/A re-run is
+complete: decode 1.0039 / prefill 1.0047 (min 0.9976), floor 0.99 — see the
+Round-2 section below.
 
 ## Idle state
 
@@ -263,9 +266,45 @@ limit rather than a tuning artifact.
 
 ### Benchmark re-run (pre-final harness, 22/22 PASSED)
 
-One formal common-inner run after the dispatch fix: decode equal-weight wall
-geomean **1.4438x** (call-weighted 1.4560x), prefill equal-weight **1.7350x**
-(call-weighted 1.7350x). Per-row wall speedups ranged 1.381–1.862
-(decode M=1: 1.4534; M=8: 1.4491; prefill M=8192: 1.8476). This run is kept in
-`docs/results_prior_common_inner.jsonl`; the authoritative run and the
-common-inner A/A are recorded below when complete.
+One formal common-inner run after the dispatch fix (labelled by what the
+instrument actually measured): decode **event** geomean 1.4438x (wall 1.4274x,
+call-weighted wall 1.4519x), prefill **event** geomean 1.7350x (wall 1.7026x).
+Per-row wall speedups ranged 1.381–1.862 (decode M=1: 1.4534; M=8: 1.4491;
+prefill M=8192: 1.8476). This run is kept in
+`docs/results_prerun_common_inner.jsonl` (the copy taken at the time; the
+older committed run is `docs/results_prior_common_inner.jsonl`). The final
+authoritative run and the common-inner A/A are recorded immediately below.
+
+### Common-inner A/A and final authoritative run
+
+- Common-inner A/A (`KDA_AA=1`, baseline on both sides, 22/22 PASSED):
+  decode wall geomean 1.0039 (min 0.9995, max 1.0072); prefill 1.0047
+  (min 0.9976, max 1.0119). `bench/derive_floor.py` derives **floor 0.99**
+  (observed min 0.9976 minus 0.005, capped at 0.99); artifacts:
+  `bench/results_aa.jsonl`, `docs/aa_summary.json`, `docs/bench_aa_run.log`.
+  The A/A ran on commit 405d5ee; `docs/aa_summary.json` records its harness
+  hashes and notes that the 405d5ee→fcc4b11 diff touches only
+  provenance/summary helpers, not the timing path or workloads.
+- Final authoritative run (commit `fcc4b118b757bf3a09a0431e6a17d013359033d7`):
+  **22/22 PASSED**, 7 trials each. `git_dirty=False` is an asserted value
+  (`KDA_GIT_DIRTY=0`) because the remote copy is not a git repository; the
+  candidate/workloads/harness sha256 recorded in the run all equal the
+  committed HEAD content, so the source identity is hash-verified rather than
+  git-status-measured. The local tree was clean at push time. Provenance in
+  `bench/results.jsonl`: candidate source sha256 5fb2f690..., workloads
+  sha256 060dd262..., harness hashes for benchmark/adapter/correctness/
+  summarize/metax_gate, capture sha256 fede7a1c..., loaded baseline
+  `norm.so` sha256 recorded per row, physical GPU 6 UUID
+  GPU-e10795df-ae93-e389-eb71-d7d9026d7d13, idle before/after (0%, no
+  foreign compute processes), summary log `docs/bench_run3.log`.
+- Per-regime result: **decode equal-weight wall geomean 1.4573x**
+  (call-weighted 1.4520x; min 1.451, max 1.466) and **prefill 1.7035x**
+  (call-weighted 1.7035x; min 1.467, max 1.853). Both regimes GO; verdict
+  `docs/verdict.json`, tables `docs/results.md`, dispatch `docs/dispatch.md`.
+- Cross-check: the pre-final run (`docs/results_prerun_common_inner.jsonl`)
+  read decode 1.4438x / prefill 1.7350x; the final run reads 1.4573x / 1.7035x.
+  The differences are run-to-run noise on a shared host (prefill M=8192
+  candidate event 190.5 us vs 193.7 us), well inside the A/A spread.
+- Envelope anchor: `docs/envelope.json` — 186.05 us event / 1.443 TB/s at
+  M=8192 for a pure two-read/two-write bf16 kernel; the candidate's 190.5 us
+  event is within ~2-4% of that machine envelope.

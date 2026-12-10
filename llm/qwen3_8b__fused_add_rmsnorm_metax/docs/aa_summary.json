@@ -95,5 +95,14 @@
   },
   "observed_min": 0.9976256915939845,
   "margin": 0.005,
-  "floor": 0.99
+  "floor": 0.99,
+  "aa_git_commit": "405d5ee1f5bb61b56968cc5432ec405258c994c5",
+  "aa_harness_sha256": {
+    "bench/benchmark.py": "ea4c388f6c58e5f0e34d23cf2eeb77d9ef8b710e6ac14851857aeaf9dd4b23f1",
+    "bench/adapter.py": "89fcbe910f2582271eb9e93c46c4385e39882ccce6e0200e4df44c127bf6f707",
+    "bench/correctness.py": "99bbb315fdc4da6c37b9fbbf6e63d10f7ed574f67b4985792126b06ed5961c38",
+    "bench/summarize_results.py": "cf66a0b717192f316f5821d54194a9884d1b7b75595d7b2ed070f04303f31f05",
+    "bench/metax_gate.py": "f95c2c3def919064bad66c8eb9a64e03d4bdd9dafe5231ff6de02f1a3e00cd2a"
+  },
+  "timing_path_note": "A/A ran on 405d5ee; the fcc4b11 diff touches only the provenance, Triton-cache and per-regime summary helpers. The adapter, timing loop, prepare hooks and workloads hash are identical, so the floor remains tied to the final harness's timing path."
 }
