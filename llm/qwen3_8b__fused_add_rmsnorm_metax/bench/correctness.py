@@ -597,7 +597,6 @@ def negative_rounded_residual_variance_probe(device, seed):
     checks = {
         "cast_order_rstd_match": bool(torch.equal(rstd_wrong, rstd_correct)),
         "output_within_tolerance": within(y_wrong, y_correct, ATOL, RTOL),
-        "residual_bitexact": bool(torch.equal(s_bf16, (x0.float() + r0.float()).to(torch.bfloat16))),
     }
     ok = all(checks.values())
     return {

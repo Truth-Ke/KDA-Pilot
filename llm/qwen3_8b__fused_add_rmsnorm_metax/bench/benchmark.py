@@ -751,7 +751,8 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
                 "--allow-unverified-git for a non-evidence run"
             )
     harness_files = ("benchmark.py", "adapter.py", "correctness.py",
-                     "summarize_results.py", "metax_gate.py")
+                     "summarize_results.py", "metax_gate.py",
+                     "validate_workloads.py", "derive_floor.py")
     return {
         "task_dir": str(ROOT),
         "command": " ".join(sys.argv),
