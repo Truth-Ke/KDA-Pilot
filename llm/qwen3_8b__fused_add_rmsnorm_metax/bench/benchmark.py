@@ -753,7 +753,7 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "git_commit": git_commit,
         "git_dirty": git_dirty,
         "git_status": dirty,
-        "git_status_all_worktree": dirty_all,
+        "git_status_task_subtree": dirty_all,
         "git_state_scope": list(EVIDENCE_PATHS),
         "candidate_source": str(candidate_source),
         "candidate_source_sha256": _sha256_file(candidate_source),

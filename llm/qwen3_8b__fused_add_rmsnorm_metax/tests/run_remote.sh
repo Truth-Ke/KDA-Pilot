@@ -23,7 +23,7 @@ case "${1:-}" in
     ;;
   summarize)
     "$PY" bench/summarize_results.py --self-test
-    "$PY" bench/summarize_results.py --floor "${FLOOR:-0.96}" --json docs/verdict.json
+    "$PY" bench/summarize_results.py --floor "${FLOOR:-0.99}" --json docs/verdict.json
     ;;
   tune)
     "$PY" tests/tune_warps.py

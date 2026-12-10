@@ -76,6 +76,8 @@ def validate(rows: list[dict], manifest: dict) -> None:
             _fail(f"{rid}: in-place contract requires result=null")
         if r.get("observed_calls") != manifest["calls_by_id"].get(rid):
             _fail(f"{rid}: observed_calls differs from the manifest")
+        if r.get("warmup_calls") != manifest["warmup_calls_by_id"].get(rid):
+            _fail(f"{rid}: warmup_calls differs from the manifest")
         if not isinstance(r.get("seed"), int):
             _fail(f"{rid}: missing integer seed")
         if not r.get("source") or not r.get("scenario"):
@@ -171,6 +173,12 @@ def self_test() -> int:
     def set_result(data):
         data[0]["result"] = {"shape": [1, 4096]}
 
+    def redistribute_warmup(data):
+        # keep the aggregate total unchanged; only the per-row split moves
+        moved = data[0]["warmup_calls"]
+        data[0]["warmup_calls"] = 0
+        data[1]["warmup_calls"] += moved
+
     cases = [
         ("dropped M=1 row", drop_m1),
         ("changed tolerance", change_tolerance),
@@ -179,6 +187,7 @@ def self_test() -> int:
         ("duplicate id", duplicate_id),
         ("changed dtype", change_dtype),
         ("non-null result", set_result),
+        ("redistributed warmup", redistribute_warmup),
     ]
     ok = True
     for name, mutate in cases:

@@ -50,7 +50,6 @@ from baseline.deployed_fused_add_rmsnorm import (  # noqa: E402
 from solution.fused_add_rmsnorm_mctriton import (  # noqa: E402
     candidate_metadata,
     fused_add_rmsnorm_candidate as _CANDIDATE,
-    fused_add_rmsnorm_candidate_lean as _CANDIDATE_LEAN,
     supported as _SUPPORTED,
 )
 
@@ -109,10 +108,11 @@ def _prepare(inputs: dict, side: str, n: int) -> None:
     """Fill n fresh i.i.d. states + pre-build slot views. OUTSIDE timed region.
     Same seed and same generation order on both sides => identical slot values.
 
-    Route selection also happens here, outside the timed region: the frozen
+    Route labeling also happens here, outside the timed region: the frozen
     workload's support decision is a property of the shape/dtype/alignment
-    class, which is identical for every slot. The timed call is then a single
-    bound-callable invocation on both sides (matched lean entries)."""
+    class, which is identical for every slot. The timed call itself is the
+    configured public entry on the candidate side (both route labels), so its
+    guarded dispatch is part of the measured per-call cost."""
     p = inputs["pools"][side]
     if n > p["cap"]:
         raise RuntimeError(
@@ -129,12 +129,13 @@ def _prepare(inputs: dict, side: str, n: int) -> None:
         if _AA:
             p["route"], p["call"] = "baseline-aa", _BASELINE
         elif _SUPPORTED(p["vx"][0], p["vr"][0], inputs["w"], inputs["eps"]):
-            # Supported rows use the lean launch so the timed call stays
-            # matched with the baseline side.
-            p["route"], p["call"] = "mctriton", _CANDIDATE_LEAN
+            # Time the CONFIGURED public entry, including its guarded dispatch
+            # (the first call of a contract class runs the full guard; repeat
+            # calls pay a cheap key build + dict lookup).
+            p["route"], p["call"] = "mctriton", _CANDIDATE
         else:
-            # Unsupported rows go through the PUBLIC entry, which must perform
-            # the guard and call the deployed baseline itself.
+            # Unsupported rows go through the same PUBLIC entry, which must
+            # perform the guard and call the deployed baseline itself.
             p["route"], p["call"] = "baseline-fallback", _CANDIDATE
 
 

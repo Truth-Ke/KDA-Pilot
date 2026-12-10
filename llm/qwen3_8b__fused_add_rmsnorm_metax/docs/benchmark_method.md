@@ -65,19 +65,23 @@ per-regime descriptive geomeans. The regression floor is re-derived from the
 common-inner A/A run (`bench/derive_floor.py`), not copied from another chip
 or harness.
 
-### Delta 4 — route selection hoisted outside the timed region (this task)
+### Delta 4 — the configured public entry is the timed candidate (this task)
 
-`bench/adapter.py` resolves the candidate route (`mctriton` vs
-`baseline-fallback`) in `prepare_<side>`, i.e. outside the event/wall window.
-The timed call is then one bound callable on both sides, so the candidate is
-not charged a per-call support guard that the baseline does not pay. Supported
-frozen rows bind the lean launch; unsupported rows bind the PUBLIC guarded
-entry (`solution/fused_add_rmsnorm_mctriton.py::fused_add_rmsnorm_candidate`),
-which checks `supported()` and calls the deployed baseline for anything out of
-contract. `probe__public_entry_fallback` exercises strided and fp16 inputs
-through that public entry and verifies exact baseline agreement. A
-direct-decomposition note (bare entry, cached launch, adapter cursor) is
-recorded in `docs/run_log.md`.
+Both sides are timed as one bound callable through the same adapter shape, and
+the candidate side is the configured public entry
+(`config.toml` → `solution/fused_add_rmsnorm_mctriton.py::fused_add_rmsnorm_candidate`).
+`prepare_<side>` resolves only the provenance label (`mctriton` /
+`baseline-fallback`); it does not swap in a leaner callable, so the public
+entry's own dispatch guard is part of the measured per-call cost — exactly what
+an integrator pays. The guard runs the full `supported()` check on the first
+call of each contract class (shape/dtype/device/contiguity/weight/pointer
+class) and then pays a cheap contract-class key build plus dict lookups; the
+launch itself is a prebuilt closure per compiled specialization. Unsupported
+inputs still enter through the same public entry, which calls the deployed
+baseline for anything out of contract. `probe__public_entry_fallback` exercises
+strided and fp16 inputs through that entry and verifies exact baseline
+agreement. A direct-decomposition note (bare entry, cached launch, adapter
+cursor, public entry) is recorded in `docs/run_log.md`.
 
 ## Adapter state pools (bench/adapter.py)
 
@@ -169,8 +173,10 @@ benchmark; results are recorded in `docs/run_log.md`.
 
 ## Commands (container, physical GPU 6 only)
 
-Remote task dir (unique per coordinator instruction, to avoid collisions with
-other sessions): `/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnorm_metax`.
+Evidence runs execute from the clean git checkout `/tmp/kda-final` (the
+depth-1 clone of the round's commit). The shared task copy at
+`/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnorm_metax` is
+used only for iteration/pre-measurement; its provenance is not evidence.
 
 ```bash
 bash tests/run_remote.sh correctness   # -> docs/correctness_report.json
@@ -196,8 +202,10 @@ provenance gate measures `git status` over the source/harness/workload/config
 paths (`solution/`, `baseline/`, `tests/`, `config.toml`, the bench Python
 files, `workloads.json`, `workload_manifest.json`); generated evidence under
 `docs/` and the results jsonl files are excluded so a stage's own outputs do
-not make the next stage look dirty. The full-worktree status is still recorded
-separately (`git_status_all_worktree`). The benchmark fails at startup on an
+not make the next stage look dirty. A separate field
+(`git_status_task_subtree`, measured with `git -C ROOT status --porcelain -- .`)
+records the whole task-folder status, including generated evidence. The
+benchmark fails at startup on an
 unavailable or dirty source state unless `--allow-unverified-git` is passed;
 that flag is not used for the evidence run. The common-inner A/A is re-run
 from this checkout after the public-entry change, and its provenance carries

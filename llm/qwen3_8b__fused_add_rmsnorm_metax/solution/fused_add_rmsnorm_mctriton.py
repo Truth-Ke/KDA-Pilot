@@ -113,7 +113,10 @@ def _raw_run_supported() -> bool:
 _RAW_RUN_OK = _raw_run_supported()
 _launchers: dict[tuple, dict] = {}
 _last_metadata: dict = {}
-_raw_stream = torch._C._cuda_getCurrentRawStream
+# Only bind the private stream helper when the tested build provides it; an
+# unconditional binding would raise at import and make the kernel[grid]
+# fallback unreachable (the whole point of _RAW_RUN_OK).
+_raw_stream = getattr(torch._C, "_cuda_getCurrentRawStream", None)
 
 
 def _cache_key(x: torch.Tensor, residual: torch.Tensor,
@@ -145,12 +148,14 @@ def fused_add_rmsnorm_candidate_lean(
     residual: torch.Tensor,
     weight: torch.Tensor,
     eps: float,
+    cache_key: tuple | None = None,
 ) -> None:
     """Contract-assuming launch: residual <- bf16(x+residual);
-    x <- bf16(rmsnorm(x+residual)*w). Callers must have checked supported()."""
+    x <- bf16(rmsnorm(x+residual)*w). Callers must have checked supported().
+    `cache_key` lets the guarded entry reuse the launcher key it already built."""
     M, N = x.shape
     device = x.device.index
-    key = _cache_key(x, residual, weight)
+    key = cache_key if cache_key is not None else _cache_key(x, residual, weight)
 
     entry = _launchers.get(key)
     if entry is None:
@@ -181,6 +186,27 @@ def fused_add_rmsnorm_candidate_lean(
             "even": even,
             "num_warps": num_warps,
         }
+        # Prebuild the steady-state launch as one closure capturing the entry
+        # fields, so a cached call is a dict lookup plus one call -- no
+        # per-call dict reads or use_raw branch. M/N/device are fixed by the
+        # cache key; the stream is still read live on every call.
+        if use_raw:
+            run = entry["run"]
+            function = entry["function"]
+            packed = entry["packed_metadata"]
+
+            def _launch(x_, r_, w_, eps_, _run=run, _fn=function,
+                        _packed=packed, _stream=_raw_stream, _dev=device,
+                        _M=M, _N=N, _b=block, _e=even):
+                _run(_M, 1, 1, _stream(_dev), _fn, _packed,
+                     None, None, None,
+                     x_, r_, w_, _N, _N, _N, eps_, _b, _e)
+        else:
+            def _launch(x_, r_, w_, eps_, _kernel=kernel, _M=M,
+                        _N=N, _b=block, _e=even, _nw=num_warps):
+                _kernel[(_M,)](x_, r_, w_, _N, _N, _N, eps_,
+                               BLOCK=_b, EVEN=_e, num_warps=_nw)
+        entry["launch"] = _launch
         _launchers[key] = entry
         _last_metadata.clear()
         _last_metadata.update({
@@ -197,21 +223,11 @@ def fused_add_rmsnorm_candidate_lean(
         })
         return
 
-    if entry["use_raw"]:
-        # torch.cuda.current_stream() costs ~4 us on this MACA build -- more
-        # than the entire kernel launch. _cuda_getCurrentRawStream returns the
-        # same handle for ~0.1 us and is what Inductor uses for the same reason.
-        entry["run"](
-            M, 1, 1, _raw_stream(device), entry["function"],
-            entry["packed_metadata"], None, None, None,
-            x, residual, weight, N, N, N, eps, entry["block"], entry["even"],
-        )
-    else:
-        entry["kernel"][(M,)](
-            x, residual, weight, N, N, N, eps,
-            BLOCK=entry["block"], EVEN=entry["even"],
-            num_warps=entry["num_warps"],
-        )
+    # torch.cuda.current_stream() costs ~4 us on this MACA build -- more than
+    # the entire kernel launch. The raw-stream helper returns the same handle
+    # for ~0.1 us and is what Inductor uses for the same reason; the launch
+    # closure reads it live on every call, so a stream switch is honored.
+    entry["launch"](x, residual, weight, eps)
 
 
 def candidate_metadata() -> dict:
@@ -279,6 +295,56 @@ def supported(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor,
     return True
 
 
+_ROUTE_CACHE: dict[tuple, bool] = {}
+
+
+def _fast_route_key(x: torch.Tensor, residual: torch.Tensor,
+                    weight: torch.Tensor, eps: float) -> tuple[tuple | None, tuple | None]:
+    """Cheap contract-class key for the guarded entry.
+
+    Only bf16 inputs with three provably disjoint buffers enter the hot route
+    cache; exact x/residual aliasing and any pointer-close pair bypass the
+    cache and run the full `supported()` every call (those cases never occur in
+    the captured production deployment). The key captures the properties that
+    can vary within a disjoint bf16 class: shape/device, contiguity, weight
+    geometry and the eps scalar kind."""
+    if not (x.dtype is torch.bfloat16 and residual.dtype is torch.bfloat16
+            and weight.dtype is torch.bfloat16):
+        return None, None
+    M, N = x.shape
+    dev = x.device.index
+    dx, dr, dw = x.data_ptr(), residual.data_ptr(), weight.data_ptr()
+    wn = weight.numel()
+    span = (M * N) << 1          # bf16 bytes for x/residual
+    sw = wn << 1
+    wide = span if span > sw else sw
+    if dx == dr or abs(dx - dr) < span:
+        return None, None        # exact alias or possible partial overlap
+    if abs(dw - dx) < wide or abs(dw - dr) < wide:
+        return None, None        # weight may overlap a mutated buffer
+    route_key = (
+        M, N, dev,
+        x.is_contiguous(), residual.is_contiguous(),
+        wn, weight.dim(), weight.stride(0),
+        (isinstance(eps, float)
+         or (isinstance(eps, int) and not isinstance(eps, bool))),
+    )
+    lean_key = (M, N, dev, (dx | dr | dw) & 15)
+    return route_key, lean_key
+
+
+def _baseline_fallback(x, residual, weight, eps) -> None:
+    try:
+        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
+    except ImportError:
+        import pathlib
+        import sys
+
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
+    fused_add_rmsnorm_baseline(x, residual, weight, eps)
+
+
 def fused_add_rmsnorm_candidate(
     x: torch.Tensor,
     residual: torch.Tensor,
@@ -289,16 +355,37 @@ def fused_add_rmsnorm_candidate(
 
     Contract shapes use the lean mcTriton launch; everything else is routed to
     the deployed baseline, so an integrator importing this symbol can never get
-    a silent wrong launch for an out-of-contract input."""
-    if supported(x, residual, weight, eps):
-        fused_add_rmsnorm_candidate_lean(x, residual, weight, eps)
-        return
+    a silent wrong launch for an out-of-contract input. The full guard runs on
+    the first call of each contract class (shape/dtype/layout/pointer-distance
+    class); repeat calls pay only a cheap key build and a dict lookup."""
     try:
-        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
-    except ImportError:
-        import pathlib
-        import sys
-
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-        from baseline.deployed_fused_add_rmsnorm import fused_add_rmsnorm_baseline
-    fused_add_rmsnorm_baseline(x, residual, weight, eps)
+        route_key, lean_key = _fast_route_key(x, residual, weight, eps)
+    except Exception:
+        route_key = None
+    if route_key is None:
+        # Unusual input (non-tensor, 0-d weight, ...). Let the full guard
+        # decide; it rejects anything that is not the captured contract.
+        if supported(x, residual, weight, eps):
+            fused_add_rmsnorm_candidate_lean(x, residual, weight, eps)
+        else:
+            _baseline_fallback(x, residual, weight, eps)
+        return
+    ok = _ROUTE_CACHE.get(route_key)
+    if ok is None:
+        ok = supported(x, residual, weight, eps)
+        if len(_ROUTE_CACHE) >= 1024:
+            _ROUTE_CACHE.clear()
+        _ROUTE_CACHE[route_key] = ok
+    if ok:
+        entry = _launchers.get(lean_key)
+        if entry is None:
+            # First call for this specialization: compile/init through the
+            # lean path (it inserts the entry under the same key).
+            fused_add_rmsnorm_candidate_lean(x, residual, weight, eps,
+                                             cache_key=lean_key)
+        else:
+            # Steady state: the prebuilt launch closure captures the entry
+            # fields, so this is one dict lookup and one call.
+            entry["launch"](x, residual, weight, eps)
+    else:
+        _baseline_fallback(x, residual, weight, eps)
