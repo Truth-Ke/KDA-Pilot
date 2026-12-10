@@ -38,11 +38,13 @@ sed_add_rmsnorm__warmup_only__0019__27x4096_27x4096_4096  0.00e+00  0.00e+00  0.
 sed_add_rmsnorm__warmup_only__0020__34x4096_34x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
 fused_add_rmsnorm__warmup_only__0021__4x4096_4x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
 fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
+d_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
+    fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
                                      edge__rows2__2x4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
-                                   edge__rows38__38x4096  7.81e-03  0.00e+00  0.00e+00  0.00e+00  7.81e-03 PASS mctriton
-                                  edge__eps1e-5__38x4096  9.77e-04  0.00e+00  0.00e+00  0.00e+00  9.77e-04 PASS mctriton
-                              edge__masked_n6144__4x6144  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
-                                edge__pow2_n2048__4x2048  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
+                                   edge__rows38__38x4096  0.00e+00  0.00e+00  1.22e-04  0.00e+00  1.22e-04 PASS mctriton
+                                  edge__eps1e-5__38x4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
+                              edge__masked_n6144__4x6144  2.44e-04  0.00e+00  0.00e+00  0.00e+00  2.44e-04 PASS mctriton
+                                edge__pow2_n2048__4x2048  6.10e-05  0.00e+00  6.10e-05  0.00e+00  0.00e+00 PASS mctriton
                   probe__strided_rows__8x4096_stride8192                                                             PASS baseline-fallback
                      probe__guard_negative_cases__4x4096                                                             PASS guard-only
                             probe__stream_switch__4x4096                                                             PASS mctriton
@@ -51,12 +53,14 @@ fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.
                               probe__adapter_state_pools                                                             PASS adapter-only
                               probe__alignment_cache_key                                                             PASS dispatch-only
                         probe__eps_scalar_specialization                                                             PASS dispatch-only
+                             probe__monkeypatch_rejected                                                             PASS identity-gate
                               probe__version_arity_guard                                                             PASS dispatch-only
                                  probe__device_cache_key                                                             PASS dispatch-only
                      probe__weight_numel_guard_necessity                                                             PASS dispatch-only
                        probe__negative_no_residual_store                                                    EXPECTED-FAIL negative-variant
                probe__negative_rounded_residual_variance                                                    EXPECTED-FAIL negative-variant
                    probe__negative_allocates_new_buffers                                                    EXPECTED-FAIL negative-variant
+                          probe__negative_mutates_weight                                                    EXPECTED-FAIL negative-variant
                       probe__alias_x_is_residual__1x4096                                                             PASS mctriton
                       probe__alias_x_is_residual__4x4096                                                             PASS mctriton
                    probe__alias_x_is_residual__8192x4096                                                             PASS mctriton
@@ -64,4 +68,4 @@ fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.
 baseline binary: /opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
 candidate metadata: {'captured_m': 3, 'hidden': 4096, 'device': 0, 'num_warps': 4, 'block': 4096, 'even': True, 'launch_path': 'kernel-grid', 'n_regs': 79, 'n_spills': 0, 'triton_version': '3.6.0'}
 
-all_ok=True  rows=44  expected_fail_ok=True
+all_ok=True  rows=48  expected_fail_ok=True

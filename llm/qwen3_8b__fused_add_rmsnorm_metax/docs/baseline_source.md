@@ -123,7 +123,8 @@ only to pin the cast order of the oracle; the oracle is independent torch math.
   benchmark worker calls both before its timing window. A drift aborts the
   worker instead of being recorded as a result.
 - `probe__baseline_identity_assertions` verifies the correct pins pass and
-  that wrong sha, wrong suffix and wrong version each raise. The authoritative
-  run is from a depth-1 git clone of commit `1a2a368` at
-  `/tmp/kda-final/llm/qwen3_8b__fused_add_rmsnorm_metax`; provenance records
-  the measured commit and the scoped clean state.
+  that wrong sha, wrong suffix and wrong version each raise, and a
+  monkey-patch of the bound `sgl_kernel.fused_add_rmsnorm` symbol is rejected
+  by `assert_baseline_callable()`. The authoritative run is from the clean
+  worktree at commit `f6d4865` (`/tmp/kda-ev4/llm/qwen3_8b__fused_add_rmsnorm_metax`);
+  provenance records the measured commit and the scoped clean state.

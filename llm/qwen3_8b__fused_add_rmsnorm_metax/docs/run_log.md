@@ -469,3 +469,46 @@ class checks) -> 1.21-1.26x (merged dispatch, inlined pointer math).
   workloads sha256 `060dd2628ed32158...`, loaded `.so` sha256
   `5b59e5aff217449c...`, GPU 6 UUID and before/after idle checks, all recorded
   in `bench/results.jsonl` and `docs/verdict.json`.
+
+## Round 2: plan-gap closure and final evidence (2026-12-11, RLCR round 2)
+
+The round-1 review's plan-derived gaps and its blocking claim mismatch are
+closed:
+
+- **S1** `bench/summarize_results.py` now defaults `--floor` to 0.99 (and the
+  docstring says so); the self-test asserts the default and that a 0.985 row
+  is NO-GO.
+- **G1** a fixed-seed bootstrap (10,000 resamples) over the per-row wall
+  trials emits per-regime and per-row 95% CIs into `docs/verdict.json`;
+  `bench/derive_floor.py` emits the same for each A/A regime and the observed
+  minimum. `docs/results.md` states the decode CI and discloses the M=1 row's
+  interval (lower bound below 1.2x) instead of hiding it.
+- **G2** two synthetic fallback rows (strided bf16 with last-dim stride 1, and
+  fp16) are part of the frozen workload set (24 rows) and are timed through
+  the configured public entry's baseline fallback under the same harness; the
+  manifest pins their ids, the validator rejects promoting/dropping one, and
+  `docs/dispatch.md` reports the kernel and fallback buckets separately.
+- **G3** the weight-numel probe now bypasses the guard with a sentinel-backed
+  short weight and records a deterministic numeric mismatch (the guard is
+  load-bearing, not merely fired).
+- **G4** `probe__negative_mutates_weight` is a registered expected-fail row;
+  the weight-unchanged check catches it.
+- **G5** `probe__monkeypatch_rejected` monkey-patches the bound
+  `sgl_kernel.fused_add_rmsnorm` symbol, observes the identity-gate rejection
+  and reverts cleanly; `assert_baseline_callable()` is wired into the
+  correctness and benchmark identity gates.
+
+Final clean-checkout run (commit `f6d4865`, worktree `/tmp/kda-ev4`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes).
+- Common-inner A/A: 22/22 PASSED; decode 1.0036 (min 0.9987, CI
+  [0.9966, 1.0129]), prefill 1.0058 (min 0.9995, CI [1.0014, 1.0088]);
+  observed minimum 0.9987 (CI [0.9813, 0.9995]); floor 0.99.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set
+  7272/7272. Decode (M<=8): equal-weight **1.2175x**, call-weighted 1.2091x,
+  CI [1.2071, 1.2298] -> **GO**. Prefill (M>8): **1.5948x**, CI
+  [1.5851, 1.6003] -> **GO**. Overall **PROMOTE**.
+- Fallback bucket: strided bf16 0.997x, fp16 1.000x (parity by design).
+- Envelope: M=8192 186 us event class / ~1.44 TB/s; M=721 ~1.26 TB/s.
+- Provenance (measured): commit `f6d4865`, scoped dirty=False,
+  workload_count=24, GPU 6 UUID and before/after idle checks.

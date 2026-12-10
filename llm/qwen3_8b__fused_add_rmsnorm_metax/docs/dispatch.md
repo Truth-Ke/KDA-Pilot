@@ -84,17 +84,33 @@ field).
 Filled from the authoritative run (`docs/verdict.json`, `docs/results.md`):
 
 These are the configured public entry's numbers (guard included), measured on
-the clean checkout at commit `f71153f` (`docs/verdict.json`, `docs/results.md`):
+the clean checkout at commit `f6d4865` (`docs/verdict.json`, `docs/results.md`):
 
 | Regime | Production rows | Production calls | Equal-weight wall geomean | Call-weighted wall geomean | Verdict |
 |---|---|---|---|---|---|
-| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2254x** | 1.2125x | **GO** |
-| prefill (M > 8) | 10 | 720 (9.9%) | **1.5956x** | 1.5956x | **GO** |
+| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2175x** | 1.2091x | **GO** |
+| prefill (M > 8) | 10 | 720 (9.9%) | **1.5948x** | 1.5948x | **GO** |
 
-Per-row wall speedups — decode: M=1 1.206, M=7 1.228, M=8 1.242.
-Prefill: M=13 1.229, M=32 1.275, M=46 1.305, M=181 1.462, M=721 1.863,
-M=809 1.775, M=1291 1.789, M=2251 1.819, M=4501 1.815, M=8192 1.833.
-All rows use the mcTriton route; no production row falls back. The strided,
-fp16 and guard probes exercise the PUBLIC entry's baseline-fallback route in
-`bench/correctness.py` (44-row suite: 41 pass rows + 3 expected-fail probes,
-`all_ok=True`, exact baseline match on fallback).
+Per-row wall speedups — decode: M=1 1.206, M=7 1.223, M=8 1.224.
+Prefill: M=13 1.235, M=32 1.262, M=46 1.303, M=181 1.464, M=721 1.845,
+M=809 1.800, M=1291 1.804, M=2251 1.824, M=4501 1.812, M=8192 1.810.
+All 13 production rows use the mcTriton route; no production row falls back.
+The two synthetic fallback rows (strided bf16 with last-dim stride 1, and
+fp16) exercise the PUBLIC entry's baseline-fallback route under the same
+timing harness and are reported in the fallback bucket below. The strided,
+fp16 and guard probes exercise the same route in `bench/correctness.py`
+(48-row suite: 44 pass rows + 4 expected-fail probes, `all_ok=True`, exact
+baseline match on fallback).
+
+## Per-bucket speedups
+
+| Bucket | Rows | Wall speedup |
+|---|---|---|
+| kernel (mcTriton, cached-run) | 13 production + 9 warmup-only | decode geomean **1.2175x**, prefill **1.5948x** (production) |
+| fallback (public entry -> deployed baseline) | 2 synthetic (strided bf16, fp16) | strided **0.997x**, fp16 **1.000x** |
+
+The fallback bucket is parity by design: the candidate is the configured
+public entry, which runs its guard and then calls the deployed baseline, while
+the baseline side calls the deployed baseline directly. Both fallback rows are
+timed by the same harness (7 trials, common inner count, fresh per-call state)
+and recorded with `route: baseline-fallback` in `bench/results.jsonl`.

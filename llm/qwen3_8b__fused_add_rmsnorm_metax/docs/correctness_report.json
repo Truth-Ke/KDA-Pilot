@@ -1784,6 +1784,166 @@
       "ok": true
     },
     {
+      "id": "fused_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16",
+      "observed_calls": 0,
+      "production": false,
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16",
+      "observed_calls": 0,
+      "production": false,
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
       "id": "edge__rows2__2x4096",
       "observed_calls": 0,
       "production": false,
@@ -1870,9 +2030,9 @@
       "route": "mctriton",
       "baseline_vs_oracle": {
         "x": {
-          "max_abs": 0.0078125,
-          "max_rel": 0.005319148767739534,
-          "rms": 1.980241904675495e-05,
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
           "nan": false,
           "inf": false
         },
@@ -1886,9 +2046,9 @@
       },
       "candidate_vs_baseline": {
         "x": {
-          "max_abs": 0.0,
-          "max_rel": 0.0,
-          "rms": 0.0,
+          "max_abs": 0.0001220703125,
+          "max_rel": 0.006289307959377766,
+          "rms": 3.094127976055461e-07,
           "nan": false,
           "inf": false
         },
@@ -1902,9 +2062,9 @@
       },
       "candidate_vs_oracle": {
         "x": {
-          "max_abs": 0.0078125,
-          "max_rel": 0.005319148767739534,
-          "rms": 1.980241904675495e-05,
+          "max_abs": 0.0001220703125,
+          "max_rel": 0.006289307959377766,
+          "rms": 3.094127976055461e-07,
           "nan": false,
           "inf": false
         },
@@ -1950,9 +2110,9 @@
       "route": "mctriton",
       "baseline_vs_oracle": {
         "x": {
-          "max_abs": 0.0009765625,
-          "max_rel": 0.005235602147877216,
-          "rms": 2.551483248680597e-06,
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
           "nan": false,
           "inf": false
         },
@@ -1982,9 +2142,9 @@
       },
       "candidate_vs_oracle": {
         "x": {
-          "max_abs": 0.0009765625,
-          "max_rel": 0.005235602147877216,
-          "rms": 2.551483248680597e-06,
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
           "nan": false,
           "inf": false
         },
@@ -2030,9 +2190,9 @@
       "route": "mctriton",
       "baseline_vs_oracle": {
         "x": {
-          "max_abs": 0.0,
-          "max_rel": 0.0,
-          "rms": 0.0,
+          "max_abs": 0.000244140625,
+          "max_rel": 0.005586592014878988,
+          "rms": 1.557343694003066e-06,
           "nan": false,
           "inf": false
         },
@@ -2062,9 +2222,9 @@
       },
       "candidate_vs_oracle": {
         "x": {
-          "max_abs": 0.0,
-          "max_rel": 0.0,
-          "rms": 0.0,
+          "max_abs": 0.000244140625,
+          "max_rel": 0.005586592014878988,
+          "rms": 1.557343694003066e-06,
           "nan": false,
           "inf": false
         },
@@ -2110,9 +2270,9 @@
       "route": "mctriton",
       "baseline_vs_oracle": {
         "x": {
-          "max_abs": 0.0,
-          "max_rel": 0.0,
-          "rms": 0.0,
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.0049019609577953815,
+          "rms": 6.743495646333031e-07,
           "nan": false,
           "inf": false
         },
@@ -2126,9 +2286,9 @@
       },
       "candidate_vs_baseline": {
         "x": {
-          "max_abs": 0.0,
-          "max_rel": 0.0,
-          "rms": 0.0,
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.004926108289510012,
+          "rms": 6.743495646333031e-07,
           "nan": false,
           "inf": false
         },
@@ -2483,6 +2643,16 @@
       "ok": true
     },
     {
+      "id": "probe__monkeypatch_rejected",
+      "route": "identity-gate",
+      "checks": {
+        "clean_callable_ok": true,
+        "monkeypatch_rejected": true,
+        "reverted_ok": true
+      },
+      "ok": true
+    },
+    {
       "id": "probe__version_arity_guard",
       "route": "dispatch-only",
       "checks": {
@@ -2508,11 +2678,12 @@
       "id": "probe__weight_numel_guard_necessity",
       "route": "dispatch-only",
       "checks": {
-        "guard_rejected": true
+        "guard_rejected": true,
+        "bypass_fails": true
       },
-      "direct_launch_raised": false,
-      "numeric_detected": false,
-      "note": "numeric detection is best-effort; the guard is the protection",
+      "failure_kind": "numeric_mismatch",
+      "oob_read_relative_to_tensor": true,
+      "note": "the short weight's last element is a sentinel; the bypass launch reads it and produces a large deterministic mismatch",
       "ok": true
     },
     {
@@ -2550,6 +2721,17 @@
         "x_mutated": false,
         "residual_mutated": false,
         "fresh_outputs_are_not_inputs": true
+      },
+      "ok": false
+    },
+    {
+      "id": "probe__negative_mutates_weight",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "weight_unmutated": false,
+        "residual_mutated": true,
+        "x_mutated": true
       },
       "ok": false
     },
