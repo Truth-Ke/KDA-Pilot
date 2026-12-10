@@ -83,6 +83,25 @@ BENCH_DIR = Path(__file__).resolve().parent
 DEFAULT_WORKLOADS = BENCH_DIR / "workloads.json"
 DEFAULT_OUTPUT = BENCH_DIR / "results.jsonl"
 
+# Evidence provenance attests the measured inputs: source, harness, workload
+# contract and config. Generated evidence (docs/, results jsonl, logs) is
+# excluded so a run's own outputs do not make the next stage look dirty.
+EVIDENCE_PATHS = (
+    "solution",
+    "baseline",
+    "tests",
+    "config.toml",
+    "bench/adapter.py",
+    "bench/benchmark.py",
+    "bench/correctness.py",
+    "bench/summarize_results.py",
+    "bench/metax_gate.py",
+    "bench/derive_floor.py",
+    "bench/validate_workloads.py",
+    "bench/workloads.json",
+    "bench/workload_manifest.json",
+)
+
 
 @dataclass
 class Stats:
@@ -689,7 +708,8 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
     capture_path = os.environ.get(
         "KDA_CAPTURE_PATH", "/tmp/kda-metax/capture/all-calls.jsonl")
     capture_file = Path(capture_path)
-    dirty = _git_value("status", "--porcelain", "--", ".")
+    dirty = _git_value("status", "--porcelain", "--", *EVIDENCE_PATHS)
+    dirty_all = _git_value("status", "--porcelain", "--", ".")
     allow_unverified = bool(getattr(args, "allow_unverified_git", False))
     env_commit = os.environ.get("KDA_GIT_COMMIT")
     env_dirty = os.environ.get("KDA_GIT_DIRTY")
@@ -733,6 +753,8 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "git_commit": git_commit,
         "git_dirty": git_dirty,
         "git_status": dirty,
+        "git_status_all_worktree": dirty_all,
+        "git_state_scope": list(EVIDENCE_PATHS),
         "candidate_source": str(candidate_source),
         "candidate_source_sha256": _sha256_file(candidate_source),
         "harness_sha256": {
