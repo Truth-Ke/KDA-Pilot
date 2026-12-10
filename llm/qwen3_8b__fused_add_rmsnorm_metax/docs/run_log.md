@@ -501,8 +501,9 @@ closed:
 Final clean-checkout run (commit `f6d4865`, worktree `/tmp/kda-ev4`):
 
 - Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes).
-- Common-inner A/A: 22/22 PASSED; decode 1.0036 (min 0.9987, CI
-  [0.9966, 1.0129]), prefill 1.0058 (min 0.9995, CI [1.0014, 1.0088]);
+- Common-inner A/A: 24/24 workloads PASSED (the floor uses the 13
+  production rows); decode 1.0036 (min 0.9987, CI [0.9966, 1.0129]),
+  prefill 1.0058 (min 0.9995, CI [1.0014, 1.0088]);
   observed minimum 0.9987 (CI [0.9813, 0.9995]); floor 0.99.
 - Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set
   7272/7272. Decode (M<=8): equal-weight **1.2175x**, call-weighted 1.2091x,

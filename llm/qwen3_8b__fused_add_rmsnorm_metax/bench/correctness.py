@@ -921,13 +921,16 @@ def weight_numel_guard_necessity_probe(device, seed):
         "bypass_fails": bool(numeric_detected or crash_detected),
     }
     ok = all(checks.values())
+    oob_within_allocation = bool(int(w_buf.numel()) >= N
+                                 and int(w_short.numel()) == N - 1)
     return {
         "id": "probe__weight_numel_guard_necessity",
         "route": "dispatch-only",
         "checks": checks,
         "failure_kind": ("numeric_mismatch" if numeric_detected
                          else ("launch_error" if crash_detected else "none")),
-        "oob_read_relative_to_tensor": True,
+        "oob_read_relative_to_tensor": oob_within_allocation,
+        "sentinel_index": N - 1,
         "note": "the short weight's last element is a sentinel; the bypass "
                 "launch reads it and produces a large deterministic mismatch",
         "ok": ok,

@@ -399,6 +399,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     candidate_wall_samples: list[float] = []
     baseline_inner = args.inner_iterations_min
     candidate_inner = args.inner_iterations_min
+    first_call = None
 
     compare = getattr(adapter, "compare_outputs", _default_compare)
     workload_id = str(workload.get("id") or workload.get("name") or workload.get("function"))
@@ -439,9 +440,17 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
             prep_b_fn(1)
         if prep_c_fn is not None:
             prep_c_fn(1)
+        t_first_b = time.perf_counter()
         baseline_fn()
+        torch.cuda.synchronize()
+        baseline_first_us = (time.perf_counter() - t_first_b) * 1e6
+        t_first_c = time.perf_counter()
         candidate_fn()
         torch.cuda.synchronize()
+        candidate_first_us = (time.perf_counter() - t_first_c) * 1e6
+        if trial == 0:
+            first_call = {"baseline": baseline_first_us,
+                          "candidate": candidate_first_us}
         if trial == 0 and assert_binary_fn is not None:
             # The baseline AOT module loads on its first live call; pin its
             # path and sha256 before any timing window.
@@ -537,6 +546,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "production": bool(workload.get("production", True)),
         "workload": workload,
         "route": route,
+        "first_call_us": first_call,
         "candidate_metadata": candidate_meta,
         "baseline_binary": binary_path,
         "baseline_binary_sha256": binary_sha,

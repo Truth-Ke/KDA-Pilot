@@ -91,27 +91,33 @@ def bootstrap(rows: list[dict]) -> dict:
     per_row = {r["id"]: [] for r in rows}
     geo = []
     mins = []
-    samples = [(r["id"], r["baseline_wall_samples"], r["candidate_wall_samples"])
-               for r in rows]
+    cw = []
+    samples = [(r["id"], r["baseline_wall_samples"], r["candidate_wall_samples"],
+                r.get("observed_calls") or 1) for r in rows]
     for _ in range(BOOTSTRAP_RESAMPLES):
         ratios = []
-        for rid, b, c in samples:
+        weights = []
+        for rid, b, c, calls in samples:
             mb = _median([b[rng.randrange(len(b))] for _ in range(len(b))])
             mc = _median([c[rng.randrange(len(c))] for _ in range(len(c))])
             ratio = mb / mc if mc > 0 else float("inf")
             per_row[rid].append(ratio)
             ratios.append(ratio)
+            weights.append(calls)
         geo.append(_geomean(ratios))
         mins.append(min(ratios))
+        cw.append(_call_weighted(ratios, weights))
 
     def ci(values):
         s = sorted(values)
         return s[int(0.025 * (len(s) - 1))], s[int(0.975 * (len(s) - 1))]
 
+    cw = [v for v in cw if v is not None]
     return {
         "per_row": {rid: ci(v) for rid, v in per_row.items()},
         "geomean": ci(geo),
         "min": ci(mins),
+        "call_weighted": ci(cw) if cw else (None, None),
         "n_resamples": BOOTSTRAP_RESAMPLES,
     }
 
@@ -161,6 +167,8 @@ def _score_rows(rows: list[dict], floor: float) -> dict:
         "wall_max": max(walls, default=None),
         "ci95_low": boot["geomean"][0],
         "ci95_high": boot["geomean"][1],
+        "wall_call_weighted_ci95_low": boot["call_weighted"][0],
+        "wall_call_weighted_ci95_high": boot["call_weighted"][1],
         "n_resamples": boot["n_resamples"],
         "ci95_low_clears_target": bool(boot["geomean"][0] is not None
                                        and boot["geomean"][0] >= TARGET),
@@ -380,6 +388,9 @@ def _print_regime(name: str, block: dict) -> None:
         print(f"bootstrap 95% CI (geomean): [{block['ci95_low']:.4f}, "
               f"{block['ci95_high']:.4f}]  n={block['n_resamples']}  "
               f"low_clears_{TARGET}x={block['ci95_low_clears_target']}")
+        print(f"bootstrap 95% CI (call-weighted): "
+              f"[{block['wall_call_weighted_ci95_low']:.4f}, "
+              f"{block['wall_call_weighted_ci95_high']:.4f}]")
     for gate, passed in block["gates"].items():
         print(f"  gate {gate:32s} {'PASS' if passed else 'FAIL'}")
     print(f"VERDICT [{name}]: {block['verdict']}")

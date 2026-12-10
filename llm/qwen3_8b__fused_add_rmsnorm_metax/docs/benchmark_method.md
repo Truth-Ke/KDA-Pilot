@@ -57,8 +57,11 @@ never as one aggregate headline:
 - prefill: captured M > 8 (720 of 7272 production calls, 9.9%; the M=13 row
   captured under `decode_bs1` is classified prefill by its captured M).
 
-Each regime reports its equal-weight wall geomean, its within-regime
-call-weighted wall geomean (observed_calls weights), and its own verdict. The
+Each regime reports its equal-weight wall geomean with a fixed-seed bootstrap
+95% CI, its within-regime call-weighted wall geomean with its own interval
+(observed_calls weights), and its own verdict. A regime GO rests on the
+equal-weight geomean; a sub-target row or call-weighted interval is disclosed,
+not hidden. The
 1.2x target applies per regime; a regime at parity or worse is NO-GO with a
 named active bound. `bench/benchmark.py`'s summary event also emits only
 per-regime descriptive geomeans. The regression floor is re-derived from the
@@ -143,8 +146,8 @@ headline geomean. The floor is derived from this task's common-inner A/A run
 sibling rmsnorm task and the older independent-inner harness and is only a
 starting reference.
 
-Common-inner A/A measured 2026-12-11 from the final clean checkout (22/22 rows
-PASSED, 0 errors): decode wall geomean 1.0036 (min 0.9987, max 1.0095,
+Common-inner A/A measured 2026-12-11 from the final clean checkout (24/24
+workloads PASSED, 0 errors; the floor uses the 13 production rows): decode wall geomean 1.0036 (min 0.9987, max 1.0095,
 bootstrap 95% CI [0.9966, 1.0129]) and prefill wall geomean 1.0058 (min
 0.9995, max 1.0147, CI [1.0014, 1.0088]).
 `bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9987,
@@ -166,8 +169,10 @@ settings, physical GPU id, runtime UUID check (visibility-renumbered device 0
 must match the mx-smi UUID of the pinned physical card), and idle before/after
 snapshots. Each result row records the route, the candidate specialization
 metadata (num_warps, block, EVEN, launch path, n_regs, n_spills, Triton
-version), and the loaded baseline `.so` path + sha256. JIT/autotune/warmup are
-excluded from steady-state timing.
+version), the per-row first-call wall cost (`first_call_us`, baseline and
+candidate; the candidate's includes the Triton compile or disk-cache load),
+and the loaded baseline `.so` path + sha256. JIT/autotune/warmup are excluded
+from steady-state timing; the first-call fields report them separately.
 
 ## Envelope diagnostic
 
