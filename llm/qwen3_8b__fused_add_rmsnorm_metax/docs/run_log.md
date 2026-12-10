@@ -581,3 +581,28 @@ Final clean-checkout run (commit `beef7a4`, worktree `/tmp/kda-ev7`):
 - Provenance (measured): commit `beef7a4`, scoped dirty=False,
   workload_count=24, GPU 6 UUID and before/after idle checks.
 
+## Round 5: eps-probe documentation fix (2026-12-11, RLCR review phase)
+
+- `eps_scalar_type_probe`'s docstring now states the real invariant: eps is
+  normalized to a Python float before every launch, so the compiled scalar is
+  always fp32 and int/float eps inputs share one specialization (the launcher
+  key is eps-independent, as the probe asserts). The per-call oracle checks
+  (int 1, int 2, float values) are named as the guard, with int 2 after int 1
+  as the evidence that no int32/equal-to-1 specialization is reachable.
+
+Final clean-checkout run (commit `4eb43cf`, worktree `/tmp/kda-ev8`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes);
+  report metadata `launch_path: cached-run`.
+- Common-inner A/A: 24/24 workloads PASSED; decode 1.0049 (min 1.0038, CI
+  [0.9977, 1.0142]), prefill 1.0045 (min 0.9979, CI [1.0013, 1.0099]);
+  observed minimum 0.9979 (CI [0.9812, 0.9996]); floor 0.99.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set 7272/7272.
+  Decode (M<=8): equal-weight **1.2198x**, CI [1.2127, 1.2337]; call-weighted
+  1.2028x, CI [1.1933, 1.2277] (M=1 row 1.195x with CI [1.1837, 1.2227],
+  disclosed) -> **GO**. Prefill (M>8): **1.5984x**, CI [1.5896, 1.6026] ->
+  **GO**. Overall **PROMOTE** at floor 0.99.
+- Fallback bucket: strided bf16 0.998x, fp16 0.996x.
+- Provenance (measured): commit `4eb43cf`, scoped dirty=False,
+  workload_count=24, GPU 6 UUID and before/after idle checks.
+

@@ -149,15 +149,13 @@ starting reference.
 
 Common-inner A/A measured 2026-12-11 from the final clean checkout (24/24
 workloads PASSED, 0 errors; the floor uses the 13 production rows): decode
-wall geomean 1.0039 (min 1.0033, max 1.0050, bootstrap 95% CI
-[0.9980, 1.0142]) and prefill wall geomean 1.0041 (min 0.9947, max 1.0106,
-CI [0.9987, 1.0090]).
-`bench/derive_floor.py` derives **floor = 0.9897** (observed minimum 0.9947,
-bootstrap 95% CI [0.9624, 0.9986], minus a 0.005 margin = 0.9897, below the
-0.99 cap); that A/A-derived value gates the final run (`docs/aa_summary.json`,
-`bench/results_aa.jsonl`) and the authoritative summarize is invoked with that
-explicit FLOOR (the wrapper's 0.99 default is only a safe fallback). The A/A
-ran on commit `beef7a4` from the clean evidence worktree; the measured git state, source/workloads hashes and harness
+wall geomean 1.0049 (min 1.0038, max 1.0060, bootstrap 95% CI
+[0.9977, 1.0142]) and prefill wall geomean 1.0045 (min 0.9979, max 1.0138,
+CI [1.0013, 1.0099]).
+`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9979,
+bootstrap 95% CI [0.9812, 0.9996], minus a 0.005 margin = 0.9929, capped at
+0.99); that A/A-derived value gates the final run (`docs/aa_summary.json`,
+`bench/results_aa.jsonl`). The A/A ran on commit `4eb43cf` from the clean evidence worktree; the measured git state, source/workloads hashes and harness
 sha256 are in `bench/results_aa.jsonl`, and `docs/aa_summary.json` records the
 derivation inputs (per-regime A/A geomeans/minima and intervals, margin,
 floor).
@@ -187,8 +185,8 @@ benchmark; results are recorded in `docs/run_log.md`.
 
 ## Commands (container, physical GPU 6 only)
 
-Evidence runs execute from the clean git checkout `/tmp/kda-ev7` (the
-worktree at the final measured commit `beef7a4`). The shared task copy at
+Evidence runs execute from the clean git checkout `/tmp/kda-ev8` (the
+worktree at the final measured commit `4eb43cf`). The shared task copy at
 `/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnorm_metax` is
 used only for iteration/pre-measurement; its provenance is not evidence.
 
@@ -211,10 +209,10 @@ The authoritative correctness, A/A and benchmark stages run from a clean git
 checkout, not from the shared non-git task copy. The container was given git
 2.43.0; round 1 left a depth-1 clone at `/tmp/kda-final`. For the final run a
 thin git bundle carrying the round-1 commits was fetched into that repo and a
-fresh worktree was checked out at the final commit `beef7a4`
-(`/tmp/kda-ev7`), so the evidence tree is a clean checkout of the measured
+fresh worktree was checked out at the final commit `4eb43cf`
+(`/tmp/kda-ev8`), so the evidence tree is a clean checkout of the measured
 commit (status empty at the start of every stage). Every stage ran from
-`/tmp/kda-ev7/llm/qwen3_8b__fused_add_rmsnorm_metax`. The benchmark's
+`/tmp/kda-ev8/llm/qwen3_8b__fused_add_rmsnorm_metax`. The benchmark's
 provenance gate measures `git status` over the source/harness/workload/config
 paths (`solution/`, `baseline/`, `tests/`, `config.toml`, the bench Python
 files, `workloads.json`, `workload_manifest.json`); generated evidence under

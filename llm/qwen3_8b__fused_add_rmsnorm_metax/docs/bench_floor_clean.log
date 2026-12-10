@@ -1,4 +1,4 @@
-decode: rows=3 geomean=1.0039 min=1.0033 max=1.0050 ci=[0.9980, 1.0142]
-prefill: rows=10 geomean=1.0041 min=0.9947 max=1.0106 ci=[0.9987, 1.0090]
-observed A/A minimum: 0.9947 (bootstrap 95% CI [0.9624, 0.9986])
-recommended floor:    0.9897 (bootstrap-derived [0.9574, 0.9900])
+decode: rows=3 geomean=1.0049 min=1.0038 max=1.0060 ci=[0.9977, 1.0142]
+prefill: rows=10 geomean=1.0045 min=0.9979 max=1.0138 ci=[1.0013, 1.0099]
+observed A/A minimum: 0.9979 (bootstrap 95% CI [0.9812, 0.9996])
+recommended floor:    0.9900 (bootstrap-derived [0.9762, 0.9900])
