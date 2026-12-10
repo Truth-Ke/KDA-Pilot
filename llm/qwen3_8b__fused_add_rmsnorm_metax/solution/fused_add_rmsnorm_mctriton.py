@@ -123,13 +123,16 @@ def _cache_key(x: torch.Tensor, residual: torch.Tensor,
                weight: torch.Tensor) -> tuple:
     """Everything Triton specializes on that can vary on this contract.
 
-    Contiguity is enforced by the guard, so row strides are exactly N; the
-    alignment mask is the OR of the three pointers' low 4 bits (Triton's
-    16-byte divisibility class). num_warps and BLOCK/EVEN are pure functions
-    of M and N and are therefore covered by the key."""
+    Contiguity is enforced by the guard, so row strides are exactly N. Triton
+    specializes 16-byte divisibility PER POINTER, so the key carries each
+    pointer's low 4 bits separately: an OR of the three could collide two
+    combinations with different divisibility sets and reuse a binary compiled
+    for a misaligned pointer (vectorized access assumes its own argument's
+    alignment). num_warps and BLOCK/EVEN are pure functions of M and N and are
+    therefore covered by the key."""
     M, N = x.shape
-    align_mask = (x.data_ptr() | residual.data_ptr() | weight.data_ptr()) & 15
-    return (M, N, x.device.index, align_mask)
+    align = (x.data_ptr() & 15, residual.data_ptr() & 15, weight.data_ptr() & 15)
+    return (M, N, x.device.index, align)
 
 
 def _select_use_raw(kernel) -> bool:
@@ -308,7 +311,8 @@ def _fast_route_key(x: torch.Tensor, residual: torch.Tensor,
     never occur in the captured production deployment). The key captures every
     property that can vary within a disjoint bf16 class — shape/device of both
     mutated buffers, contiguity, weight geometry, eps scalar kind — plus the
-    16-byte alignment mask the compiled launcher specializes on."""
+    per-pointer 16-byte alignment classes the compiled launcher specializes
+    on."""
     if not (x.dtype is torch.bfloat16 and residual.dtype is torch.bfloat16
             and weight.dtype is torch.bfloat16):
         return None
@@ -345,7 +349,7 @@ def _fast_route_key(x: torch.Tensor, residual: torch.Tensor,
         return None
     return (
         M, N, dev,
-        (dx | dr | dw) & 15,     # launcher alignment specialization
+        (dx & 15, dr & 15, dw & 15),  # per-pointer launcher alignment classes
         x.is_contiguous(), residual.is_contiguous(),
         wn, weight.dim(), weight.stride(0),
         # exact builtin type: rejects bool, tensors and numpy scalars, which

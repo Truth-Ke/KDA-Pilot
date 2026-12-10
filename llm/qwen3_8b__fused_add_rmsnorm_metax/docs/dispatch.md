@@ -28,10 +28,12 @@ cross-regime headline.
 | non-contiguous x/residual | deployed baseline | — | — | — | explicit fallback; verified by the strided probe |
 | dtype != bf16, CPU tensor, mixed devices, short/wrong weight, tensor eps, M<=0, numel >= 2^31, partial storage overlap | deployed baseline | — | — | — | guard negative cases |
 
-The launcher cache key is `(M, N, device, alignment_mask)`. Contiguity is
-enforced by the guard, so row strides are exactly N; `alignment_mask` is the
-OR of the three pointers' low 4 bits, covering Triton's 16-byte alignment
-specialization. `num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and
+The launcher cache key is `(M, N, device, alignment)` where `alignment` is the
+triple of the three pointers' low 4 bits. Triton specializes 16-byte
+divisibility per pointer, so the classes are kept separate — an OR of the
+three could collide two divisibility sets and reuse an over-aligned binary.
+Contiguity is enforced by the guard, so row strides are exactly N.
+`num_warps` and `BLOCK`/`EVEN` are pure functions of M and N and
 are therefore covered indirectly by the key. The cached direct launch is used
 only on mcTriton 3.6.0 and when the CompiledKernel exposes
 `run`/`function`/`packed_metadata`; otherwise the normal `kernel[grid]` path is
@@ -48,7 +50,8 @@ and the device-handle initialization are device-scoped.
    skips the cache and runs the full `supported()` check every call — those
    inputs never appear in the captured deployment and stay fully guarded;
 2. looks the class up in the dispatch cache (the class includes the launcher's
-   16-byte alignment mask, so the launcher key is its first four fields). A
+   per-pointer alignment classes, so the launcher key is its first four
+   fields). A
    miss runs the full `supported()` (storage-overlap checks included), builds
    or reuses the compiled launcher, and stores the launch closure — or `False`
    for a rejected class; a hit skips all of that;

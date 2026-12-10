@@ -635,15 +635,42 @@ def alignment_cache_key_probe(device, seed):
     x_b0, r_b0 = x_b.clone(), r_b.clone()
     solution_mod.fused_add_rmsnorm_candidate_lean(x_a, r_a, w, 1e-6)
     solution_mod.fused_add_rmsnorm_candidate_lean(x_b, r_b, w, 1e-6)
+
+    # Triton specializes divisibility PER POINTER. Two combinations with the
+    # same OR of the three low-bit masks must still be keyed separately: an OR
+    # key would reuse a binary compiled with a divisibility hint that the
+    # actual pointer cannot honor (vectorized access on a misaligned buffer).
+    base_c = torch.randn(M * N + 1, device=device, dtype=torch.bfloat16, generator=g)
+    base_d = torch.randn(M * N + 1, device=device, dtype=torch.bfloat16, generator=g)
+    x_c = base_c[1 : 1 + M * N].view(M, N)   # misaligned x, aligned r/w
+    r_c = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    w_c = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    x_d = torch.randn(M, N, device=device, dtype=torch.bfloat16, generator=g)
+    r_d = base_d[1 : 1 + M * N].view(M, N)   # aligned x, misaligned r
+    w_d = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
+    key_c = solution_mod._cache_key(x_c, r_c, w_c)
+    key_d = solution_mod._cache_key(x_d, r_d, w_d)
+    or_c = (x_c.data_ptr() | r_c.data_ptr() | w_c.data_ptr()) & 15
+    or_d = (x_d.data_ptr() | r_d.data_ptr() | w_d.data_ptr()) & 15
+    x_c0, r_c0 = x_c.clone(), r_c.clone()
+    x_d0, r_d0 = x_d.clone(), r_d.clone()
+    solution_mod.fused_add_rmsnorm_candidate_lean(x_c, r_c, w_c, 1e-6)
+    solution_mod.fused_add_rmsnorm_candidate_lean(x_d, r_d, w_d, 1e-6)
     torch.cuda.synchronize()
     oxa, ora = oracle(x_a0, r_a0, w, 1e-6)
     oxb, orb = oracle(x_b0, r_b0, w, 1e-6)
+    oxc, orc = oracle(x_c0, r_c0, w_c, 1e-6)
+    oxd, ord_ = oracle(x_d0, r_d0, w_d, 1e-6)
     checks = {
         "keys_differ": key_a != key_b,
         "alignment_components_differ": key_a[3] != key_b[3],
         "unkeyed_tuple_equal": key_no_align_a == key_no_align_b,
         "aligned_correct": within(x_a, oxa, ATOL, RTOL) and within(r_a, ora, ATOL, RTOL),
         "misaligned_correct": within(x_b, oxb, ATOL, RTOL) and within(r_b, orb, ATOL, RTOL),
+        "mixed_or_would_collide": or_c == or_d,
+        "mixed_per_pointer_keys_differ": key_c[3] != key_d[3],
+        "mixed_a_correct": within(x_c, oxc, ATOL, RTOL) and within(r_c, orc, ATOL, RTOL),
+        "mixed_b_correct": within(x_d, oxd, ATOL, RTOL) and within(r_d, ord_, ATOL, RTOL),
     }
     ok = all(checks.values())
     return {

@@ -401,7 +401,9 @@ The guard was made cheap without weakening it:
 
 - a contract-class dispatch cache whose key covers dtype/shape/device of both
   mutated buffers, contiguity, weight geometry, the eps scalar kind and the
-  launcher's 16-byte alignment mask. The steady state is one dict lookup to a
+  launcher's per-pointer 16-byte alignment classes (Triton specializes
+  divisibility per pointer; an OR of the three is not sound). The steady
+  state is one dict lookup to a
   prebuilt launch closure (each compiled specialization builds one); the
   current raw stream is still read live on every call.
 - exact aliasing and any pointer-close pair bypass the cache and run the full
