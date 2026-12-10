@@ -516,3 +516,35 @@ Final clean-checkout run (commit `b0541b7`, worktree `/tmp/kda-ev5`):
 - Envelope: M=8192 186 us event class / ~1.44 TB/s; M=721 ~1.26 TB/s.
 - Provenance (measured): commit `b0541b7`, scoped dirty=False,
   workload_count=24, GPU 6 UUID and before/after idle checks.
+
+## Round 3: correctness-grid fidelity and disclosure accuracy (2026-12-11, RLCR round 3)
+
+- `bench/correctness.py::check_row` now materializes each workload row with its
+  recorded dtype and layout. A non-contiguous record gets a flat span buffer
+  with `as_strided` views (the oracle keeps contiguous canonical values); the
+  two synthetic fallback rows now report `route: baseline-fallback` with exact
+  candidate-vs-baseline equality in `docs/correctness_report.json`
+  (previously they were rebuilt as contiguous bf16 and took the mcTriton
+  route).
+- The M=1 call-share disclosure now says 73.3% of production calls (81.3% of
+  decode calls); 90.1% remains only as the decode-regime share.
+- `bench/benchmark.py` guards the optional `assert_baseline_callable` with an
+  explicit None check (the previous `callable(fn) is not None` was always
+  true).
+
+Final clean-checkout run (commit `da54f25`, worktree `/tmp/kda-ev6`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes); the
+  fallback rows route through the deployed baseline and match it exactly.
+- Common-inner A/A: 24/24 workloads PASSED (the floor uses the 13 production
+  rows); decode 1.0018 (min 0.9981, CI [0.9957, 1.0134]), prefill 1.0045 (min
+  0.9986, CI [1.0013, 1.0086]); observed minimum 0.9981 (CI [0.9815, 0.9986]);
+  floor 0.99.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set 7272/7272.
+  Decode (M<=8): equal-weight **1.2130x**, CI [1.2051, 1.2250]; call-weighted
+  1.2140x, CI [1.2045, 1.2338] -> **GO**. Prefill (M>8): **1.5987x**, CI
+  [1.5884, 1.6042] -> **GO**. Overall **PROMOTE**.
+- Fallback bucket: strided bf16 0.996x, fp16 0.997x.
+- Provenance (measured): commit `da54f25`, scoped dirty=False,
+  workload_count=24, GPU 6 UUID and before/after idle checks.
+

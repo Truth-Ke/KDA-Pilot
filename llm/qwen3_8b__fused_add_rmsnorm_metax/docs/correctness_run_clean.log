@@ -38,8 +38,8 @@ sed_add_rmsnorm__warmup_only__0019__27x4096_27x4096_4096  0.00e+00  0.00e+00  0.
 sed_add_rmsnorm__warmup_only__0020__34x4096_34x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
 fused_add_rmsnorm__warmup_only__0021__4x4096_4x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
 fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
-d_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
-    fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
+d_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS baseline-fallback
+    fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS baseline-fallback
                                      edge__rows2__2x4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
                                    edge__rows38__38x4096  0.00e+00  0.00e+00  1.22e-04  0.00e+00  1.22e-04 PASS mctriton
                                   edge__eps1e-5__38x4096  0.00e+00  0.00e+00  0.00e+00  0.00e+00  0.00e+00 PASS mctriton
