@@ -84,16 +84,16 @@ field).
 Filled from the authoritative run (`docs/verdict.json`, `docs/results.md`):
 
 These are the configured public entry's numbers (guard included), measured on
-the clean checkout at commit `da54f25` (`docs/verdict.json`, `docs/results.md`):
+the clean checkout at commit `beef7a4` (`docs/verdict.json`, `docs/results.md`):
 
 | Regime | Production rows | Production calls | Equal-weight wall geomean | Call-weighted wall geomean | Verdict |
 |---|---|---|---|---|---|
-| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2130x** | 1.2140x | **GO** |
-| prefill (M > 8) | 10 | 720 (9.9%) | **1.5987x** | 1.5987x | **GO** |
+| decode (M <= 8) | 3 | 6552 (90.1%) | **1.2223x** | 1.2187x | **GO** |
+| prefill (M > 8) | 10 | 720 (9.9%) | **1.5946x** | 1.5946x | **GO** |
 
-Per-row wall speedups — decode: M=1 1.216, M=7 1.218, M=8 1.206.
-Prefill: M=13 1.226, M=32 1.262, M=46 1.301, M=181 1.489, M=721 1.855,
-M=809 1.792, M=1291 1.806, M=2251 1.823, M=4501 1.814, M=8192 1.832.
+Per-row wall speedups — decode: M=1 1.217, M=7 1.223, M=8 1.226.
+Prefill: M=13 1.244, M=32 1.276, M=46 1.259, M=181 1.481, M=721 1.848,
+M=809 1.789, M=1291 1.805, M=2251 1.827, M=4501 1.802, M=8192 1.827.
 All 13 production rows use the mcTriton route; no production row falls back.
 The two synthetic fallback rows (strided bf16 with last-dim stride 1, and
 fp16) exercise the PUBLIC entry's baseline-fallback route under the same
@@ -106,8 +106,8 @@ baseline match on fallback).
 
 | Bucket | Rows | Wall speedup |
 |---|---|---|
-| kernel (mcTriton, cached-run) | 13 production + 9 warmup-only | decode geomean **1.2130x**, prefill **1.5987x** (production) |
-| fallback (public entry -> deployed baseline) | 2 synthetic (strided bf16, fp16) | strided **0.996x**, fp16 **0.997x** |
+| kernel (mcTriton, cached-run) | 13 production + 9 warmup-only | decode geomean **1.2223x**, prefill **1.5946x** (production) |
+| fallback (public entry -> deployed baseline) | 2 synthetic (strided bf16, fp16) | strided **0.993x**, fp16 **1.000x** |
 
 The fallback bucket is parity by design: the candidate is the configured
 public entry, which runs its guard and then calls the deployed baseline, while

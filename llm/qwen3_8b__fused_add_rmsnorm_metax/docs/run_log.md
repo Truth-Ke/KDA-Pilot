@@ -548,3 +548,36 @@ Final clean-checkout run (commit `da54f25`, worktree `/tmp/kda-ev6`):
 - Provenance (measured): commit `da54f25`, scoped dirty=False,
   workload_count=24, GPU 6 UUID and before/after idle checks.
 
+## Round 4: review-phase precision fixes (2026-12-11, RLCR review phase)
+
+Three review findings were fixed without changing the kernel or harness
+behavior:
+
+- The allocating-variant negative control now snapshots x0/r0 before the
+  variant call; its `x_mutated`/`residual_mutated` checks compare against the
+  snapshots (previously `not torch.equal(x0, x0)`, unconditionally False).
+  The row remains an expected-fail control that genuinely evaluates the
+  in-place checks.
+- `version_arity_guard_probe` saves `_last_metadata` on entry and restores it
+  in `finally`; `docs/correctness_report.json` now carries the production
+  cached-run metadata (`captured_m: 4, launch_path: cached-run`) instead of
+  the probe's forced kernel-grid compile.
+- `docs/benchmark_method.md` now cites the measured A/A figures exactly as in
+  `docs/aa_summary.json`.
+
+Final clean-checkout run (commit `beef7a4`, worktree `/tmp/kda-ev7`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes).
+- Common-inner A/A: 24/24 workloads PASSED; decode 1.0039 (min 1.0033, CI
+  [0.9980, 1.0142]), prefill 1.0041 (min 0.9947, CI [0.9987, 1.0090]);
+  observed minimum 0.9947 (CI [0.9624, 0.9986]); derived floor **0.9897**
+  (minus 0.005 margin, below the 0.99 cap), passed explicitly to the
+  summarizer.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set 7272/7272.
+  Decode (M<=8): equal-weight **1.2223x**, CI [1.2080, 1.2360]; call-weighted
+  1.2187x, CI [1.1941, 1.2382] -> **GO**. Prefill (M>8): **1.5946x**, CI
+  [1.5870, 1.5999] -> **GO**. Overall **PROMOTE** (verdict floor 0.9897).
+- Fallback bucket: strided bf16 0.993x, fp16 1.000x.
+- Provenance (measured): commit `beef7a4`, scoped dirty=False,
+  workload_count=24, GPU 6 UUID and before/after idle checks.
+

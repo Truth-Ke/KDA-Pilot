@@ -9,13 +9,13 @@
   "torch": "2.10.0+metax3.10.1.3",
   "device": "MetaX C500",
   "candidate_metadata": {
-    "captured_m": 3,
+    "captured_m": 4,
     "hidden": 4096,
     "device": 0,
     "num_warps": 4,
     "block": 4096,
     "even": true,
-    "launch_path": "kernel-grid",
+    "launch_path": "cached-run",
     "n_regs": 79,
     "n_spills": 0,
     "triton_version": "3.6.0"

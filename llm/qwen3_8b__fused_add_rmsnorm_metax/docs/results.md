@@ -1,7 +1,7 @@
 # Results — qwen3_8b__fused_add_rmsnorm_metax
 
 **Per-regime verdicts (1.2x target per regime, equal-weight within a regime).**
-Decode (M <= 8): **GO** — equal-weight wall geomean **1.2130x**, call-weighted 1.2140x, 3 production rows / 6552 calls (90.1%). Prefill (M > 8): **GO** — equal-weight wall geomean **1.5987x**, call-weighted 1.5987x, 10 production rows / 720 calls (9.9%). There is no cross-regime headline number.
+Decode (M <= 8): **GO** — equal-weight wall geomean **1.2223x**, call-weighted 1.2187x, 3 production rows / 6552 calls (90.1%). Prefill (M > 8): **GO** — equal-weight wall geomean **1.5946x**, call-weighted 1.5946x, 10 production rows / 720 calls (9.9%). There is no cross-regime headline number.
 
 ## Run conditions
 
@@ -10,9 +10,9 @@ Decode (M <= 8): **GO** — equal-weight wall geomean **1.2130x**, call-weighted
 - Baseline: deployed `sgl_kernel.fused_add_rmsnorm` -> flashinfer custom op -> AOT `/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so` (binary/API baseline, sha256 `5b59e5aff217449c...`).
 - Candidate: mcTriton one-program-per-row, fp32 accumulation, cached `CompiledKernel.run` dispatch with raw-stream lookup and a hardened guard; num_warps = 2 for 384 <= M < 1024 else 4.
 - Harness: shared template + MetaX gates + common inner-iteration count (both sides max of calibrated counts) + in-place fresh-state prepare hooks; the configured public entry (guarded dispatch included) timed on the candidate side; 7 trials, 10 warmups, isolated spawn worker per workload, A/B order alternated.
-- Provenance: git commit `da54f2510f82dfcd65c0fb8c55c8e9ff6b10a48b` measured from the clean checkout (dirty=False, status=''); candidate source sha256 `85d2c5ac5ce7c2e9...`, workloads sha256 `29b89d8a70e573eb...`, harness sha256 recorded; formal run `bench/results.jsonl`, log `docs/bench_run_clean.log`.
+- Provenance: git commit `beef7a440b96c23fb25fddbc94cb805d1e08b19a` measured from the clean checkout (dirty=False, status=''); candidate source sha256 `85d2c5ac5ce7c2e9...`, workloads sha256 `29b89d8a70e573eb...`, harness sha256 recorded; formal run `bench/results.jsonl`, log `docs/bench_run_clean.log`.
 
-- First-call cost (trial 0, per worker): candidate median 2.18 s (includes the Triton compile or disk-cache load), baseline median 0.004 s (AOT module load). These are recorded as structured `first_call_us` fields per result row and excluded from the steady-state samples.
+- First-call cost (trial 0, per worker): candidate median 2.17 s (includes the Triton compile or disk-cache load), baseline median 0.004 s (AOT module load). These are recorded as structured `first_call_us` fields per result row and excluded from the steady-state samples.
 
 ## Regime boundary and call counts
 
@@ -23,28 +23,28 @@ Decode (M <= 8): **GO** — equal-weight wall geomean **1.2130x**, call-weighted
 
 | row (M x 4096) | prod calls | b_wall us | c_wall us | wall sp | b_event us | c_event us | event sp |
 |---|---|---|---|---|---|---|---|
-| 1 | 5328 | 12.92 | 10.62 | **1.216** | 12.03 | 9.97 | 1.207 |
-| 7 | 72 | 13.08 | 10.74 | **1.218** | 12.23 | 10.04 | 1.219 |
-| 8 | 1152 | 13.12 | 10.88 | **1.206** | 12.25 | 10.09 | 1.213 |
+| 1 | 5328 | 12.92 | 10.62 | **1.217** | 12.02 | 9.95 | 1.209 |
+| 7 | 72 | 13.15 | 10.75 | **1.223** | 12.29 | 9.98 | 1.232 |
+| 8 | 1152 | 13.23 | 10.79 | **1.226** | 12.31 | 9.93 | 1.240 |
 
-Equal-weight wall geomean **1.2130x** (event 1.2130x), min 1.206, max 1.218. Bootstrap 95% CI [1.2051, 1.2250] over 10000 resamples (low clears the 1.2x target: True). Within-regime call-weighted wall geomean **1.2140x** (bootstrap 95% CI [1.2045, 1.2338]). Verdict: **GO**.
+Equal-weight wall geomean **1.2223x** (event 1.2269x), min 1.217, max 1.226. Bootstrap 95% CI [1.2080, 1.2360] over 10000 resamples (low clears the 1.2x target: True). Within-regime call-weighted wall geomean **1.2187x** (bootstrap 95% CI [1.1941, 1.2382]). Verdict: **GO**.
 
 ## PREFILL regime (M > 8)
 
 | row (M x 4096) | prod calls | b_wall us | c_wall us | wall sp | b_event us | c_event us | event sp |
 |---|---|---|---|---|---|---|---|
-| 13 | 72 | 13.22 | 10.79 | **1.226** | 12.39 | 10.04 | 1.234 |
-| 32 | 72 | 13.64 | 10.81 | **1.262** | 12.75 | 10.08 | 1.265 |
-| 46 | 72 | 14.05 | 10.80 | **1.301** | 13.05 | 10.09 | 1.294 |
-| 181 | 72 | 15.77 | 10.59 | **1.489** | 14.85 | 9.92 | 1.497 |
-| 721 | 72 | 41.70 | 22.48 | **1.855** | 40.38 | 21.28 | 1.898 |
-| 809 | 72 | 42.94 | 23.96 | **1.792** | 41.72 | 22.76 | 1.833 |
-| 1291 | 72 | 67.70 | 37.48 | **1.806** | 65.58 | 35.46 | 1.850 |
-| 2251 | 72 | 107.30 | 58.86 | **1.823** | 105.06 | 56.59 | 1.857 |
-| 4501 | 72 | 201.31 | 110.97 | **1.814** | 196.82 | 107.28 | 1.835 |
-| 8192 | 72 | 364.60 | 199.05 | **1.832** | 356.10 | 191.78 | 1.857 |
+| 13 | 72 | 13.25 | 10.65 | **1.244** | 12.43 | 9.89 | 1.257 |
+| 32 | 72 | 13.57 | 10.63 | **1.276** | 12.69 | 9.93 | 1.278 |
+| 46 | 72 | 13.91 | 11.05 | **1.259** | 12.99 | 10.35 | 1.255 |
+| 181 | 72 | 15.78 | 10.66 | **1.481** | 14.88 | 9.97 | 1.493 |
+| 721 | 72 | 41.71 | 22.57 | **1.848** | 40.35 | 21.36 | 1.889 |
+| 809 | 72 | 43.01 | 24.04 | **1.789** | 41.82 | 22.82 | 1.833 |
+| 1291 | 72 | 67.51 | 37.39 | **1.805** | 65.42 | 35.54 | 1.840 |
+| 2251 | 72 | 107.27 | 58.70 | **1.827** | 105.15 | 56.55 | 1.859 |
+| 4501 | 72 | 200.97 | 111.55 | **1.802** | 196.86 | 107.44 | 1.832 |
+| 8192 | 72 | 362.89 | 198.61 | **1.827** | 354.82 | 191.36 | 1.854 |
 
-Equal-weight wall geomean **1.5987x** (event 1.6181x), min 1.226, max 1.855. Bootstrap 95% CI [1.5884, 1.6042] over 10000 resamples (low clears the 1.2x target: True). Within-regime call-weighted wall geomean **1.5987x** (bootstrap 95% CI [1.5884, 1.6042]). Verdict: **GO**.
+Equal-weight wall geomean **1.5946x** (event 1.6156x), min 1.244, max 1.848. Bootstrap 95% CI [1.5870, 1.5999] over 10000 resamples (low clears the 1.2x target: True). Within-regime call-weighted wall geomean **1.5946x** (bootstrap 95% CI [1.5870, 1.5999]). Verdict: **GO**.
 
 ## Fallback bucket (synthetic rows)
 
@@ -52,8 +52,8 @@ The captured production grid is 100% contiguous bf16 and takes the mcTriton buck
 
 | row | layout | b_wall us | c_wall us | wall speedup |
 |---|---|---|---|---|
-| 4x4096_strided_bf16 | bfloat16 stride (8192, 1) | 13.08 | 13.14 | **0.996** |
-| 4x4096_fp16 | float16 contiguous | 11.70 | 11.73 | **0.997** |
+| 4x4096_strided_bf16 | bfloat16 stride (8192, 1) | 13.04 | 13.13 | **0.993** |
+| 4x4096_fp16 | float16 contiguous | 11.81 | 11.81 | **1.000** |
 
 
 ## Correctness summary (`docs/correctness_report.json`)
@@ -67,20 +67,20 @@ The captured production grid is 100% contiguous bf16 and takes the mcTriton buck
 
 ## A/A check and regression floor (`docs/aa_summary.json`)
 
-- decode: wall geomean 1.0018, min 0.9981, max 1.0043 over 3 production rows.
-- prefill: wall geomean 1.0045, min 0.9986, max 1.0126 over 10 production rows.
-- Each A/A regime carries a bootstrap 95% CI (decode [0.9957, 1.0134], prefill [1.0013, 1.0086]).
-- Floor derived from the common-inner A/A minimum 0.9981 (bootstrap 95% CI [0.9815, 0.9986]) minus margin 0.005 = 0.9931, then capped at 0.99 by `bench/derive_floor.py`: **0.9900** (same transform over the interval: [0.9765, 0.9900]). The floor policy value stays 0.99; the interval shows the A/A trial-noise band.
+- decode: wall geomean 1.0039, min 1.0033, max 1.0050 over 3 production rows.
+- prefill: wall geomean 1.0041, min 0.9947, max 1.0106 over 10 production rows.
+- Each A/A regime carries a bootstrap 95% CI (decode [0.9980, 1.0142], prefill [0.9987, 1.0090]).
+- Floor derived from the common-inner A/A minimum 0.9947 (bootstrap 95% CI [0.9624, 0.9986]) minus margin 0.005 = 0.9897 (below the 0.99 cap) by `bench/derive_floor.py`: **0.9897** (same transform over the interval: [0.9574, 0.9900]). The floor policy is the A/A-derived value; the interval shows the A/A trial-noise band.
 
 ## Promotion
 
-Machine-readable verdict: `docs/verdict.json` (row set match=True, floor 0.99), exit code 0. Both regimes must be GO for overall promotion. Production integration is a separate Integration PR (not started).
+Machine-readable verdict: `docs/verdict.json` (row set match=True, floor 0.9897), exit code 0. Both regimes must be GO for overall promotion. Production integration is a separate Integration PR (not started).
 
 ## Reading the numbers
 
-- **Decode (M <= 8): 1.2130x equal-weight, 1.2140x call-weighted.** The candidate side is the configured public entry, so the measured cost includes its contract-class guard (a cheap key build plus one dispatch-cache lookup on repeat calls) and the cached launch. The remaining decode bound is Python dispatch/glue, not kernel math.
-- **Decode margin disclosure.** The regime geomean's bootstrap 95% CI [1.2051, 1.2250] clears the 1.2x target. The M=1 row (73.3% of production calls, 81.3% of decode calls; dispatch-bound) has its own 95% CI [1.2046, 1.2392]; its lower bound also clears 1.2x. 
-- **Prefill (M > 8): 1.5987x equal-weight and call-weighted.** At M=8192 the candidate event is 191.78 us, within a few percent of the measured four-buffer traffic envelope (`docs/envelope.json`: 187.58 us event, 1.431 TB/s); the deployed AOT baseline is far below it (~0.75 TB/s).
-- **No row regresses.** The minimum production wall speedup is 1.206, above the A/A-derived floor 0.99. The row-set gate pins the full 13-row/7272-call production set and rejects a pruned run.
+- **Decode (M <= 8): 1.2223x equal-weight, 1.2187x call-weighted.** The candidate side is the configured public entry, so the measured cost includes its contract-class guard (a cheap key build plus one dispatch-cache lookup on repeat calls) and the cached launch. The remaining decode bound is Python dispatch/glue, not kernel math.
+- **Decode margin disclosure.** The regime geomean's bootstrap 95% CI [1.2080, 1.2360] clears the 1.2x target. The M=1 row (73.3% of production calls, 81.3% of decode calls; dispatch-bound) has its own 95% CI [1.1876, 1.2396]; its lower bound is below 1.2x, so the regime GO rests on the equal-weight geomean point estimate and its interval, with that row disclosed, not hidden. The call-weighted interval [1.1941, 1.2382] likewise has a lower bound below 1.2x (M=1 carries 73.3% of production calls, 81.3% of decode calls); it is disclosed as the within-regime serving-weighted view, while the verdict gate remains the equal-weight geomean.
+- **Prefill (M > 8): 1.5946x equal-weight and call-weighted.** At M=8192 the candidate event is 191.36 us, within a few percent of the measured four-buffer traffic envelope (`docs/envelope.json`: 191.36 us event, 1.403 TB/s); the deployed AOT baseline is far below it (~0.75 TB/s).
+- **No row regresses.** The minimum production wall speedup is 1.217, above the A/A-derived floor 0.9897. The row-set gate pins the full 13-row/7272-call production set and rejects a pruned run.
 - **Regime verdicts:** decode **GO** and prefill **GO**. The prior aggregate-headline framing is retired; these two verdicts are the result.
 

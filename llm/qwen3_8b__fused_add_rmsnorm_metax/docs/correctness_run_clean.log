@@ -66,6 +66,6 @@ d_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16  0.00e+00  0.00e+00  0.
                    probe__alias_x_is_residual__8192x4096                                                             PASS mctriton
 
 baseline binary: /opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
-candidate metadata: {'captured_m': 3, 'hidden': 4096, 'device': 0, 'num_warps': 4, 'block': 4096, 'even': True, 'launch_path': 'kernel-grid', 'n_regs': 79, 'n_spills': 0, 'triton_version': '3.6.0'}
+candidate metadata: {'captured_m': 4, 'hidden': 4096, 'device': 0, 'num_warps': 4, 'block': 4096, 'even': True, 'launch_path': 'cached-run', 'n_regs': 79, 'n_spills': 0, 'triton_version': '3.6.0'}
 
 all_ok=True  rows=48  expected_fail_ok=True
