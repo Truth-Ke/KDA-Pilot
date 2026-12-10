@@ -1,0 +1,70 @@
+
+=== versions ===
+torch: 2.10.0+metax3.10.1.3
+device: MetaX C500
+triton: 3.6.0 /opt/conda/lib/python3.12/site-packages/triton/__init__.py
+Version info:Mcoplib_Version = '0.4.13'
+Build_Maca_Version = '3.9.0.31'
+Build_Torch_Version = '2.10.0+metax3.9.0.8'
+Min_Compatibility_Maca_Version = '3.7.0'
+GIT_BRANCH = 'HEAD'
+GIT_COMMIT = '7419a0a'
+Vllm Op Version = 0.28.0
+SGlang Op Version  = 0.5.17 
+
+INFO mcoplib version: None
+
+INFO: Torch version compatibility check passed: build=2.10.0+metax3.9.0.8, runtime=2.10.0+metax3.10.1.3.
+
+WARNING: Release maca version incompatibility,  building env maca=3.9, building env maca=3.10. 
+
+INFO: MACA minimum compatibility check passed: 3.10.1 >= 3.7.0.
+
+sgl_kernel: 0.4.6.post1 /opt/conda/lib/python3.12/site-packages/sgl_kernel/__init__.py
+flashinfer: 0.2.6+metax3.10.1.3torch2.10
+sglang modules loaded after sgl_kernel import: NONE
+deployed symbol: <function fused_add_rmsnorm at 0x7facfa8ab920> module: sgl_kernel.elementwise
+source: /opt/conda/lib/python3.12/site-packages/sgl_kernel/elementwise.py
+
+=== semantics vs fp32 oracle (both mutated buffers) ===
+M=    1 ret=None max_abs_err x=0.000e+00 residual=0.000e+00 w_unmutated=True x_changed=True r_changed=True
+        residual_bitexact_bf16(x0+r0)=True
+M=    8 ret=None max_abs_err x=7.812e-03 residual=0.000e+00 w_unmutated=True x_changed=True r_changed=True
+        residual_bitexact_bf16(x0+r0)=True
+M=  181 ret=None max_abs_err x=3.906e-03 residual=0.000e+00 w_unmutated=True x_changed=True r_changed=True
+        residual_bitexact_bf16(x0+r0)=True
+M= 8192 ret=None max_abs_err x=1.562e-02 residual=0.000e+00 w_unmutated=True x_changed=True r_changed=True
+        residual_bitexact_bf16(x0+r0)=True
+
+=== aliasing probe: x is residual (same tensor) ===
+aliased call ok; final buffer == norm(2x)*w: True
+aliased max_abs vs norm(2x)*w: 0.0
+
+=== strided probe (non-contiguous rows) ===
+x contiguous: False stride: (8192, 1)
+strided call ok
+
+=== loaded .so (from /proc/self/maps, after the calls above) ===
+flashinfer.norm._norm_module: ffi.Module(imports_=()) None
+   /opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
+   /opt/conda/lib/python3.12/site-packages/mcoplib/_C.abi3.so
+   /opt/conda/lib/python3.12/site-packages/mcoplib/sgl_kernel.cpython-312-x86_64-linux-gnu.so
+   /opt/conda/lib/python3.12/site-packages/mcoplib/sgl_grouped_gemm_cuda.cpython-312-x86_64-linux-gnu.so
+
+=== MACA dispatch facts ===
+torch.cuda.current_stream()                     3.958 us/call (wall, n=2000)
+torch._C._cuda_getCurrentRawStream(0)           0.087 us/call (wall, n=2000)
+same stream value: True
+deployed sgl_kernel.fused_add_rmsnorm M=1      10.847 us/call (wall, n=2000)
+
+=== mcTriton fused-add kernel: naive dispatch vs cached run ===
+first compile+launch: 2.35 s; returned CompiledKernel
+kernel err x: 0.0 residual: 0.0
+has run/function/packed_metadata: True True True
+naive kernel[grid](...) M=1                    15.498 us/call (wall, n=500)
+cached CompiledKernel.run M=1                   7.102 us/call (wall, n=2000)
+event kernel-only M=    1:    7.168 us/call
+event kernel-only M=    8:    6.865 us/call
+event kernel-only M= 8192:  193.869 us/call
+
+PROBE DONE
