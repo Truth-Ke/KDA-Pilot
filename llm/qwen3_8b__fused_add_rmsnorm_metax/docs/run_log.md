@@ -633,3 +633,32 @@ Final clean-checkout run (commit `1d759d6`, worktree `/tmp/kda-ev9`):
   workload_count=24, harness_sha256 with seven modules, GPU 6 UUID and
   before/after idle checks.
 
+## Round 7: kernel[grid] fallback launcher fix (2026-12-11, RLCR review phase)
+
+- The `use_raw=False` compatibility closure captured the `CompiledKernel`
+  returned by the first JIT call and relaunched with `_kernel[(M,)]`, which
+  raises `TypeError` (CompiledKernel is not subscriptable). The closure now
+  captures the kernel launcher (`_fused_add_rmsnorm_kernel[(M,)]`) and
+  invokes it, so a non-3.6.0 build (or a build without the private stream
+  helper) can run the public entry repeatedly.
+- `version_arity_guard_probe` now calls the public entry a second time on the
+  same class and buffers with `_RAW_RUN_OK=False`, exercising the cached
+  non-raw closure; it records `kernel_grid_second_call_ran` and
+  `kernel_grid_second_call_correct` (both True in the committed report).
+
+Final clean-checkout run (commit `576bd11`, worktree `/tmp/kda-ev10`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes).
+- Common-inner A/A: 24/24 workloads PASSED; decode 1.0056 (min 1.0028, CI
+  [0.9979, 1.0136]), prefill 1.0071 (min 0.9996, CI [1.0009, 1.0095]);
+  observed minimum 0.9996 (CI [0.9734, 1.0002]); floor 0.99.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set 7272/7272.
+  Decode (M<=8): equal-weight **1.2151x**, CI [1.2056, 1.2260];
+  call-weighted 1.2156x, CI [1.2061, 1.2393]; per-row 1.212 / 1.200 / 1.233
+  -> **GO**. Prefill (M>8): **1.5976x**, CI [1.5909, 1.6041] -> **GO**.
+  Overall **PROMOTE** at floor 0.99.
+- Fallback bucket: strided bf16 0.998x, fp16 0.997x.
+- Provenance (measured): commit `576bd11`, scoped dirty=False,
+  workload_count=24, candidate source sha256 `397f20eb...`, seven harness
+  hashes, GPU 6 UUID and before/after idle checks.
+

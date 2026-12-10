@@ -2838,7 +2838,9 @@
         "object_rejected": true,
         "missing_metadata_rejected": true,
         "kernel_grid_path_correct": true,
-        "metadata_reports_kernel_grid": true
+        "metadata_reports_kernel_grid": true,
+        "kernel_grid_second_call_ran": true,
+        "kernel_grid_second_call_correct": true
       },
       "ok": true
     },

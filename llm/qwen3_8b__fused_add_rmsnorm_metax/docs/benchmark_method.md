@@ -149,13 +149,13 @@ starting reference.
 
 Common-inner A/A measured 2026-12-11 from the final clean checkout (24/24
 workloads PASSED, 0 errors; the floor uses the 13 production rows): decode
-wall geomean 1.0042 (min 1.0015, max 1.0079, bootstrap 95% CI
-[0.9965, 1.0144]) and prefill wall geomean 1.0046 (min 0.9982, max 1.0161,
-CI [1.0015, 1.0096]).
-`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9982,
-bootstrap 95% CI [0.9829, 0.9997], minus a 0.005 margin = 0.9932, capped at
+wall geomean 1.0056 (min 1.0028, max 1.0111, bootstrap 95% CI
+[0.9979, 1.0136]) and prefill wall geomean 1.0071 (min 0.9996, max 1.0121,
+CI [1.0009, 1.0095]).
+`bench/derive_floor.py` derives **floor = 0.99** (observed minimum 0.9996,
+bootstrap 95% CI [0.9734, 1.0002], minus a 0.005 margin = 0.9946, capped at
 0.99); that A/A-derived value gates the final run (`docs/aa_summary.json`,
-`bench/results_aa.jsonl`). The A/A ran on commit `1d759d6` from the clean evidence worktree; the measured git state, source/workloads hashes and harness
+`bench/results_aa.jsonl`). The A/A ran on commit `576bd11` from the clean evidence worktree; the measured git state, source/workloads hashes and harness
 sha256 are in `bench/results_aa.jsonl`, and `docs/aa_summary.json` records the
 derivation inputs (per-regime A/A geomeans/minima and intervals, margin,
 floor).
@@ -187,8 +187,8 @@ benchmark; results are recorded in `docs/run_log.md`.
 
 ## Commands (container, physical GPU 6 only)
 
-Evidence runs execute from the clean git checkout `/tmp/kda-ev9` (the
-worktree at the final measured commit `1d759d6`). The shared task copy at
+Evidence runs execute from the clean git checkout `/tmp/kda-ev10` (the
+worktree at the final measured commit `576bd11`). The shared task copy at
 `/tmp/kda-metax/tasks/fusedadd_agent/qwen3_8b__fused_add_rmsnorm_metax` is
 used only for iteration/pre-measurement; its provenance is not evidence.
 
@@ -211,10 +211,10 @@ The authoritative correctness, A/A and benchmark stages run from a clean git
 checkout, not from the shared non-git task copy. The container was given git
 2.43.0; round 1 left a depth-1 clone at `/tmp/kda-final`. For the final run a
 thin git bundle carrying the round-1 commits was fetched into that repo and a
-fresh worktree was checked out at the final commit `1d759d6`
-(`/tmp/kda-ev9`), so the evidence tree is a clean checkout of the measured
+fresh worktree was checked out at the final commit `576bd11`
+(`/tmp/kda-ev10`), so the evidence tree is a clean checkout of the measured
 commit (status empty at the start of every stage). Every stage ran from
-`/tmp/kda-ev9/llm/qwen3_8b__fused_add_rmsnorm_metax`. The benchmark's
+`/tmp/kda-ev10/llm/qwen3_8b__fused_add_rmsnorm_metax`. The benchmark's
 provenance gate measures `git status` over the source/harness/workload/config
 paths (`solution/`, `baseline/`, `tests/`, `config.toml`, the bench Python
 files, `workloads.json`, `workload_manifest.json`); generated evidence under
