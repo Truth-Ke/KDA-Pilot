@@ -2882,8 +2882,7 @@
       "expected_fail": true,
       "checks": {
         "cast_order_rstd_match": false,
-        "output_within_tolerance": true,
-        "residual_bitexact": true
+        "output_within_tolerance": true
       },
       "max_abs_output_drift": 0.0625,
       "max_abs_rstd_drift": 9.47117805480957e-05,

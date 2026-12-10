@@ -606,3 +606,30 @@ Final clean-checkout run (commit `4eb43cf`, worktree `/tmp/kda-ev8`):
 - Provenance (measured): commit `4eb43cf`, scoped dirty=False,
   workload_count=24, GPU 6 UUID and before/after idle checks.
 
+## Round 6: evidence-integrity fixes (2026-12-11, RLCR review phase)
+
+- `negative_rounded_residual_variance_probe` drops the tautological
+  `residual_bitexact` check (it compared `s_bf16` against a recomputation of
+  its own definition). The row still fails as an expected-fail control via
+  the deterministic cast-order rstd comparison, and every remaining listed
+  check can actually fail.
+- `bench/benchmark.py`'s `harness_sha256` now pins all seven harness modules,
+  including `validate_workloads.py` (executed inside the benchmark and
+  correctness mains) and `derive_floor.py`.
+
+Final clean-checkout run (commit `1d759d6`, worktree `/tmp/kda-ev9`):
+
+- Correctness: 48 rows, `all_ok=True` (44 pass + 4 expected-fail probes);
+  report metadata `launch_path: cached-run`.
+- Common-inner A/A: 24/24 workloads PASSED; decode 1.0042 (min 1.0015, CI
+  [0.9965, 1.0144]), prefill 1.0046 (min 0.9982, CI [1.0015, 1.0096]);
+  observed minimum 0.9982 (CI [0.9829, 0.9997]); floor 0.99.
+- Benchmark: 24 rows (22 mcTriton + 2 synthetic fallback), row set 7272/7272.
+  Decode (M<=8): equal-weight **1.2178x**, CI [1.2059, 1.2303]; call-weighted
+  1.1998x, CI [1.1828, 1.2256] (M=1 row 1.194x with CI [1.1739, 1.2252],
+  disclosed) -> **GO**. Prefill (M>8): **1.5959x**, CI [1.5884, 1.6020] ->
+  **GO**. Overall **PROMOTE** at floor 0.99.
+- Provenance (measured): commit `1d759d6`, scoped dirty=False,
+  workload_count=24, harness_sha256 with seven modules, GPU 6 UUID and
+  before/after idle checks.
+

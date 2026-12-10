@@ -1,2 +1,2 @@
-M=721    event=   18.72us wall=   23.24us event_bw=1.262TB/s wall_bw=1.017TB/s
-M=8192   event=  190.18us wall=  197.76us event_bw=1.412TB/s wall_bw=1.357TB/s
+M=721    event=   18.81us wall=   23.61us event_bw=1.256TB/s wall_bw=1.001TB/s
+M=8192   event=  185.79us wall=  193.39us event_bw=1.445TB/s wall_bw=1.388TB/s
