@@ -773,10 +773,14 @@ def alignment_cache_key_probe(device, seed):
 
 
 def eps_scalar_type_probe(device, seed):
-    """Triton types the eps scalar from its Python type (int -> int32,
-    float -> fp32) and specializes an int equal to 1 as a constant. Distinct
-    (type, value) pairs must not share a compiled launcher, and every call
-    must still match the fp32 oracle."""
+    """eps is normalized to a Python float before every launch, so Triton's
+    compiled scalar argument is always fp32: int and float eps inputs share
+    one specialization and the launcher key is deliberately eps-independent
+    (asserted by launcher_key_epsilon_independent). The guard that matters is
+    per-call correctness: int 1, int 2, a small float and float 1.0 run
+    sequentially on one contract class and each must match the fp32 oracle.
+    int 2 running after int 1 on the cached launcher is the direct evidence
+    that Triton's int32 / equal-to-1 specialization cannot be reached."""
     M, N = 4, 4096
     g = torch.Generator(device=device).manual_seed(seed)
     w = torch.randn(N, device=device, dtype=torch.bfloat16, generator=g)
