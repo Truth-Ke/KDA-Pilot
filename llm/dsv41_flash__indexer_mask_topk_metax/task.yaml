@@ -1,0 +1,154 @@
+task:
+  name: indexer-mask-topk-c550
+  objective: >-
+    Measure the full DSV4 indexer decode chain (maxima/publish/mask/topk) from
+    a production trace and fuse it only if Gate 1 justifies it. The known
+    cost is _mask_candidate_scores_kernel ~54 us/step (2 calls) plus
+    topk_transform_paged. Selected-score multisets must be preserved exactly.
+  run_id_convention: "run_NNN for formal runs; run_dev* for development"
+  status: created_cpu_phase
+  status_date: "2026-12-10"
+
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=4"
+  host: 10.140.158.130
+  host_port: 49152
+  host_port_note: "49459 deprecated 2026-12-11 (old container restarted); use 49152"
+  note: >-
+    GPU only in a coordinator-announced stop window; never start/stop/signal
+    the 0.5.22 service.
+
+operator:
+  name: dsv4_indexer_decode_chain
+  language: triton_or_mctlass
+  model: DeepSeek-V4.1-Flash-W4A8-PerChannel
+  deployed_evidence: >-
+    report §10.4.3: _mask_candidate_scores_kernel ~54 us/step total (2 calls);
+    rest of the chain in
+    python/sglang/srt/layers/attention/dsv4/v41_indexer/.
+  shapes: "bs 1..15 decode graph buckets; index_topk=512; candidate_topk_blocks=2048; block_size=8"
+
+gates:
+  gate0: docs/gate0.md
+  gate1: docs/gate1.md
+  policy: "report §11 four gates; equivalence = selected-score multiset identical"
+
+stop_conditions:
+  time_budget_min: 180
+  on_blocker: "record in STATUS.md and stop; do not fabricate"
+  no_service_control: true
+
+deployment_activation:
+  policy: "/home/tk/work_new/data/e2e_activation_and_coverage.md (report policy 12, 2026-12-11)"
+  lifecycle_2026_12_11: >-
+    The deployment entry now defaults to SGLANG_USE_SUBREAPER=1
+    (/root/kda-tasks/tools/subreaper_exec.py, PR_SET_CHILD_SUBREAPER). The
+    pidfile PID is the supervisor, not the service; the service is its child.
+    Activation checks must use the child PID from
+    `pgrep -f 'python -m sglang.launch_server'` for /proc/<pid>/environ and
+    /proc/<pid>/maps; `ACTION=status` prints the supervisor in the pidfile
+    line and `ps --ppid <pidfile-pid>` shows the service. Stop TERMs the
+    whole group and the supervisor reaps orphan sglang::schedul (unit test:
+    no supervisor +1 zombie, supervisor +0, group TERM +0). If start fails
+    in the supervisor, retry with SGLANG_USE_SUBREAPER=0 and record the
+    fallback. Record the zombie count before and after every arm; never kill
+    zombies and never restart the container. Details: policy doc §5.1a-§5.2.
+  rule: >-
+    Every Gate 3 arm must prove activation before it runs: baseline arms show
+    zero candidate hits, candidate arms show the expected hits on the served
+    shapes; an unproven arm is invalid, stop it and fix the guard, never use
+    its metrics. Serving shapes are enumerated from the server side
+    (#new-token distribution / response token counts), not from the
+    benchmark's requested lengths.
+  shape_calibration: >-
+    GSP request length != server token count (8192 requested -> 8368 served,
+    +176 / ~2.1% via retokenization + chat template). Sources: launch log
+    '#new-token: N' histogram and bench JSON total_input_tokens/num_prompts.
+    Our own 8K GSP measurement: '#new-token: 8398' on the first prefill and
+    total_input_tokens/64 = 8376.5.
+  candidates:
+    S2_TOKEN_TOPK_V2:
+      enable: "SGLANG_OPT_DSV4_TOKEN_TOPK_V2=1 (default OFF; =0 is the deployed baseline; e2e recheck NOT confirmed, keep OFF)"
+      activation_proof: >-
+        (a) /proc/<service-child pid>/environ contains the flag, with the
+        child pid from `pgrep -f 'python -m sglang.launch_server'`, not the
+        supervisor pidfile; (b) profiler trace (/start_profile,
+        SGLANG_TORCH_PROFILER_DIR set): the v2 JIT kernel
+        sglang::topk_mode_1::topk_main_kernel<false,2,(TopKMode)1> (topk_v2.cuh:574)
+        appears on the dense layers while a baseline arm shows zero v2 JIT
+        build/load lines (log+environ method accepted by the coordinator);
+        (c) in-process _TOKEN_TOPK_STATS v1/v2 counters (not externally
+        exposed; code-level env check is the fallback authority, same waiver
+        as policy 2.3).
+      coverage: >-
+        No shape guard. Contract: fp32 scores, stride(1)==1, stride(0)%4==0,
+        int32 output, 0<k<=2048, power-of-two page size, one int32 length per
+        row. The whole dense decode call-site surface (graph buckets 1..15,
+        k=512, lens up to the captured width) is inside. Prefill is untouched.
+        Uncovered: out-of-contract tensors (non-fp32, odd stride, k>2048,
+        non-power-of-two page size) fall back to the deployed v1 per call.
+        Served prefill chunk shape is enumerated from #new-token (e.g. 8368
+        for an 8K GSP prompt) and is not an input to this decode-side flag.
+      fallback: "deployed topk_transform_paged v1 (AOT when MX_OPT_TOPK_TRANSFORM=1)"
+    S1_CAND_TOPK_JIT:
+      enable: "SGLANG_OPT_DSV4_CAND_TOPK_JIT=1 (default OFF; e2e FAIL - service crash, do not enable)"
+      activation_proof: >-
+        Env + _CAND_TOPK_STATS mask_torch/mask_jit counters (in-process);
+        module block_amax is pre-installed and also used by baseline paged
+        layers, so /proc/<pid>/maps is not discriminating.
+      coverage: >-
+        Guarded JIT paths for decode mask (rows>0, block_size==8,
+        blocks>=topk_blocks, stride%8==0), prefill publish (block_size==8) and
+        dense consume (width%8==0, blocks<=2048, k<=2048). Uncovered shapes
+        fall back to the deployed torch path. Despite coverage, the serving
+        e2e crashed on memory (see STATUS 12 / candidate_031).
+      fallback: "deployed torch mask/select path"
+
+e2e_evidence_contract:
+  policy: "/home/tk/work_new/data/e2e_activation_and_coverage.md (§7, 2026-12-11)"
+  freeze: >-
+    scripts/gate3_freeze.py (on the host, per window) -> freeze.json +
+    benchmark_help.txt: sglang version string, sha256 of the four patched
+    tree files + benchmark/serving.py + start_0522.sh + subreaper_exec.py +
+    the patch manifest, live server command (model/TP/EP/DP/cache/graph/
+    DSpark), torch/mcoplib/MACA versions. The host has no git; source
+    identity is the version string + per-file sha256, recorded as a deviation.
+  rows: >-
+    scripts/gate3_record.py -> records.jsonl: one normalized row per
+    arm/round (framework/commit, candidate_id, model, status,
+    measurement_kind, hardware, workload with input p50/p95, SLA block,
+    p50/mean/p99 metrics, spec_decode mean accept length + real/simulated
+    source, cache prefix flag + hit rate, server/benchmark commands,
+    artifacts); failed arms appended with reason.
+  per_request: >-
+    gate3_bench.sh runs both groups with --output-details --cache-report
+    (per-request input/output lens, ttfts, itls, errors, cached tokens) and
+    tees the full stdout to <group>_<tag>.log; the benchmark command line is
+    echoed into the log.
+  post_timing_proof: >-
+    After the last timed round, repeat the candidate activation trace or
+    dispatch counter and store post_trace_<arm>.json; the pre-arm proof
+    (policy 12) remains. Selection ops compare integer ids/keep sets and
+    value multisets; tie permutation is not equivalence.
+  order: >-
+    OFF-ON-OFF (A/A-1 -> candidate -> A/A-2), >=3 fresh rounds per arm, A/A
+    paired band decides; per-round raw JSON + log + records.jsonl kept.
+
+host_memory_safety:
+  policy: "/home/tk/work_new/data/e2e_activation_and_coverage.md (§8, 2026-12-11)"
+  rule: >-
+    No numactl --membind single-node binding for the service or bench; CPU
+    taskset affinity is allowed but never combined with single-node membind.
+    Before the service starts record numactl --hardware,
+    /sys/fs/cgroup/memory.max, free -g, /proc/pressure/memory, numastat -m,
+    uptime/PID 1 and the dmesg OOM tail (scripts/gate3_freeze.py --phase
+    pre). During arms run scripts/gate3_numastat.py --pid auto; a node free
+    ratio below 10% stops adding load; dmesg OOM signs stop the arm and are
+    reported. After a host OOM audit the container (uptime/PID 1), the 0.5.21
+    service (read-only; do not touch port 49300), zombies/GPU/port/tree
+    before any restart.
+  audit: >-
+    This task's scripts contain no numactl/membind/numastat binding; only
+    taskset -c 144-159 on GPU4 (CPU affinity, allowed).
