@@ -1,0 +1,38 @@
+task:
+  name: rmsnorm-quant-prefill-c550
+  objective: >-
+    Validate the merged cr1-v1 fused RMSNorm+INT8 quant prefill path
+    (MX_ENABLE_FUSE_RMSNORM_QUANT_PREFILL, default off): exact quant semantics,
+    operator A/B util/speedup on prefill shapes, correctness sweep, dispatch.
+  status: created_2026-12-10
+target: {platform: metax, chip: C550, device_visibility: "CUDA_VISIBLE_DEVICES=0", host: 10.140.158.130, host_port: 49152}
+operator: {name: fused_rmsnorm_int8_quant_prefill, language: triton_or_mctlass, model: DeepSeek-V4.1-Flash-W4A8-PerChannel, source_commit: "c30e4a83 (merged)"}
+gates: {gate0: docs/gate0.md, gate1: docs/gate1.md, policy: "report §11.4"}
+stop_conditions: {time_budget_min: 180, on_blocker: "record in STATUS.md and stop", no_service_control: true}
+
+deployment_activation:
+  policy: "report policy 12 / e2e_activation_and_coverage.md; m=8368 lesson"
+  enable: "MX_ENABLE_FUSE_RMSNORM_QUANT_PREFILL=1 + SGLang layernorm.py call-site patch (default OFF; baseline has both fused-norm envs OFF; rollback = unset env + revert patch)"
+  proof: "env in /proc/<pid>/environ; import marker '[GATE3 candidate_001] installed'; first-hit/counter lines '[GATE3 candidate_001] hit=N shape=(M,5120)'; optional trace kernel vllm::rms_norm_dynamic_per_token_quant_custom_kernel; /proc/maps not discriminating (Python patch, same vendor .so in both arms)"
+  serving_shapes: "server #new-token histogram (GSP first prefill chunk measured 8368; a client 8192-token request re-tokenizes to 8368), graph buckets verify 4*bs / draft 3*bs, production trace 176/2539, chunked-prefill-size 16384"
+  coverage: "N=5120, shape-agnostic vendor kernel: all M covered, no dispatch guard/allowlist; fallback none; uncovered N%4!=0 not serving (scalar path of the same op)"
+  gate3_precheck: "scripts/gate3_activation_check.sh --arm {baseline|candidate} --stage {pre|post}; baseline zero hits/env OFF, candidate env ON + installed marker + first-hit shape; FAIL => arm invalid, stop and fix"
+  pid_hygiene: "policy 12 §5/§5.1a (subreaper supervisor default): pidfile=supervisor PID; activation /proc checks use the service child found by pgrep -f 'python -m sglang.launch_server' or ps --ppid; stop leaks ~19 zombies, supervisor reaps; start failure -> SGLANG_USE_SUBREAPER=0 fallback + record. §5: ACTION=status before/after each arm (record zombie count); ACTION=stop before every ACTION=start; Z pidfile -> never kill -0/kill, let ACTION=start clear it; never kill zombies (PID1 sleep inf, 395 zombies 2026-12-11); no container restart by KDA; crash -> status->stop->start"
+
+evidence_contract:
+  policy: "report policy 12 §7 / e2e_activation_and_coverage.md §7 (user 2026-12-11)"
+  freeze: "scripts/gate3_freeze.py -> freeze.json: source no-.git note + local mirror HEAD a5817cbe (c30e4a83), start-script/layernorm.py/patch sha256, sglang dist 0.5.21 -> runtime 0.5.22+detached..., sglang_kernel/torch/triton/mcoplib/flashinfer/MACA versions, model config sha + hidden/eps/moe/experts/quant fields, server command + MX_/SGLANG_/MCCL_/CUDA_ env from /proc/<service-child>; CPU-only read-only; read-only dry-run 2026-12-11 PASS"
+  normalized_row: "per arm: framework_version/candidate_id/model/status/measurement_kind/hardware/workload/sla/metrics/spec_decode(real meta_info)/cache/server_command/benchmark_command/artifacts; comparator requires all keys"
+  per_request: "rounds[].responses[] keep failures and truncations: prompt/response sha, ttft/tpot/e2e, prompt/output tokens, finish_reason, truncated, error, success, spec meta_info; success_rate reported"
+  order: "OFF-ON-OFF B0->C1->B0b; A/A band |B0b-B0|/B0 (tps and p50 TPOT); pass >= max(0.5%, band); paired same prompt set/seed/temp 0/flush_cache; A1/N1 optional one-switch ablations; len1 fallback if trajectories differ"
+  dispatch_proof: "post-timing activation check after the timed rounds -> activation_<arm>_post.txt contains PASS; every arm is a fresh stop+start so the timestamped log and its hit counter belong to that arm; counter must advance past pre and show first-hit shape; optional short kernel trace"
+  self_tests: "scripts/gate3_e2e_selftest.py PASS (fake SSE server); scripts/gate3_compare_selftest.py PASS (5 scenarios); gate3_freeze.py read-only dry-run PASS"
+  gate3_precheck: "gate3_compare.py verdicts INCONCLUSIVE (never PASS) on missing freeze/normalized/per-request/post-timing proof; missing B0/C1/B0b exits 2"
+
+numa_memory_safety:
+  policy: "report policy 12 §8 / e2e_activation_and_coverage.md §8 (host OOM, 2026-12-11)"
+  binding: "no numactl --membind=<single node> for service or bench; CPU taskset allowed but never with single-node membind; audit 2026-12-11: 0 hits for numactl/membind/cpunodebind/physcpubind in both task trees; only taskset -c 240-255"
+  pre_service: "record numactl --hardware, cat /sys/fs/cgroup/memory.max, free -g, cat /proc/pressure/memory; ~100+ GB/rank resident for 8 schedulers; single-node binding not relaxable => no 8-card TP8 baseline"
+  during_run: "numastat -m + numastat -p <service child>; stop load below ~10% free on any node; dmesg oom-kill => stop arm, keep logs, report"
+  after_oom: "audit container restart (uptime/PID1), 0.5.21 on 49300 read-only (never touch), zombies, GPU, ports, tree; no direct service restart"
+  tooling: "scripts/gate3_freeze.py memory block: meminfo, cgroup memory.max, /proc/pressure/memory, numactl --hardware, service child cgroup"
