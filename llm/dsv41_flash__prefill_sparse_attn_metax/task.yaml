@@ -1,0 +1,60 @@
+task:
+  name: prefill-sparse-attn-c550
+  objective: >-
+    Gate 0 of the prefill sparse-attention path (EXTEND 12.1%): deployed kernel
+    identity and config surface; if tunable, operator A/B with util/speedup and
+    correctness; fixed binary -> REJECT with evidence.
+  status: phase2_gate3_pending_2026-12-11
+target: {platform: metax, chip: C550, device_visibility: "CUDA_VISIBLE_DEVICES=7", host: 10.140.158.130, host_port: 49152}  # new container 2026-12-11 (old 49459 dead)
+operator: {name: dsv4_prefill_sparse_attention, language: library_cpp, model: DeepSeek-V4.1-Flash-W4A8-PerChannel}
+gates: {gate0: docs/gate0.md, gate1: docs/gate1.md, gate3: docs/gate3_request_p0c.md, policy: "report §11.4 + e2e_activation_and_coverage policy 12 + §7 test evidence contract"}
+stop_conditions: {time_budget_min: 180, on_blocker: "record in STATUS.md and stop", no_service_control: true}
+deployment_state:
+  remote: "2026-12-11 16:15: new container 49152 has the 0.5.22 baseline restored and healthy; 49459 is deprecated, use 49152 for every SSH/remote command. The served endpoint is remote 127.0.0.1:30000. The old 49459 restart had a temporary rootfs that lost /root/metax_sglang, /root/kda-tasks and start_0522.sh; 0 zombies, 8 GPUs, /mx-data model present; coordinator redeployed release/v0.5.22. This task dir has no remote wrapper (no scripts/remote_kda.sh or remote_graph.sh); task.yaml host_port is 49152."
+  window: "mhcplain window active (A/A-1 -> E -> A/A-2) on all 8 GPUs; other sessions do CPU-side work only: no service start/stop, no GPU/bench, no mx-smi stress; 49300 remains untouchable; this task's GPU7 validation and remote sync wait for the window to close"
+  recheck_after_go: "after the window: re-sync the task dir; verify the rebuilt entry has SGLANG_USE_SUBREAPER=1 and the Z-aware start/zombie handling; re-take the Gate 3 freeze manifest (policy §7: a restart is a new experiment; old JSON/ratios cannot be merged)"
+  local_patch: "patches/p0c_aot_publish.patch sha256 35fe57c32114ae3ea04c969d9441d7220a288ff4c9e3e08fed0ac9df95b12e89; git apply --check passes on the local release/v0.5.22 worktree"
+  task_dir: "/home/tk/work_new/data/kda-tasks/prefill-sparse-attn-c550 (local intact; remote /root/kda-tasks lost)"
+activation_policy:
+  candidate: "P0c AOT fast_topk prefill publish (patch patches/p0c_aot_publish.patch + env)"
+  enable: "SGLANG_OPT_DSV4_PUBLISH_FAST_TOPK=1 (default OFF; patch dormant when OFF; rollback env OFF or git apply -R patches/p0c_aot_publish.patch)"
+  banned_env: "SGLANG_OPT_DSV4_CAND_TOPK_JIT (S1 crash; must be OFF/unset in both arms; old gate3_request_p0 withdrawn)"
+  proof: "_AOT_PUBLISH_STATS fast/fallback/guard_fail in publish_fast_topk.py; optional atexit log SGLANG_OPT_DSV4_PUBLISH_FAST_TOPK_LOG=1; unique trace marker sgl_kernel::fast_topk / topk_kernel; baseline fast=0, candidate fast>0 with fallback=guard_fail=0"
+  serving_shape_source: "service launch log #new-token distribution + production trace; benchmark 8192 tokens arrives as m=8368 (+176); publish block budget = min(2048, ceil(m/8))"
+  coverage_table: "docs/gate3_request_p0c.md §4 (GSP 8368 and long 128K)"
+  fallback: "block_size!=8, width%8!=0, non-contiguous, budget>2048, AOT op missing -> torch publish loop (_AOT_PUBLISH_STATS fallback/guard_fail); deployed shapes expect 0"
+  gate3_precheck: "per arm before measurement: env OFF/ON (JIT OFF always), #new-token sample, trace marker counts, zombie/pidfile status; an unactivated arm is invalid -> stop and fix the guard, do not use its metrics"
+evidence_contract:
+  source: "e2e_activation_and_coverage.md §7 (AI-Infra-Auto-Driven-SKILLS paired-validation.md + result-schema.md)"
+  freeze: "record in gate3_result before the window: metax_sglang release/v0.5.22 + git rev-parse HEAD + git status --porcelain; P0c patch manifest/sha256; /root/metax_sglang_start_0522.sh sha256; image/container version; torch/MACA/mcoplib versions; model checkpoint path/revision, tokenizer, W4A8 per-channel, TP/EP/DP=8/1/1, cache policy (hicache ratio/mode/write policy, radix), CUDA graph settings (prefill disabled, decode max bs=15), DSpark config, effective envs; client (sglang.benchmark.serving path/version, prompt set+IDs, lengths, seed, temperature, request count, concurrency/arrival, warmup)"
+  result_rows: "one normalized row per arm/round outside the raw JSON: framework_version/commit, candidate_id, model, status, measurement_kind, hardware{gpu_model,gpu_count,visible_devices}, workload{scenario,input/output len p50/p95,num_prompts,request_rate,max_concurrency,endpoint}, sla{max_p50_ttft_ms,max_p50_tpot_ms,min_success_rate,passed}, metrics{output_token_throughput,p50/mean/p99 TTFT/TPOT/E2E,success_rate}, spec_decode{enabled,algorithm,num_steps,num_draft_tokens,mean_accept_length,mean_accept_length_source real/simulated,acceptance_rate}, cache{prefix_cache_enabled,hit_rate,kv_cache_tokens,utilization}, server_command, benchmark_command, artifacts{server_log,raw_result,help snapshots}; failed arms kept in the same file"
+  metric_defs: "output throughput = generated output tokens / measured elapsed with success policy stated; TPOT p50; interactivity = 1000/p50 TPOT (not mean reciprocal); spec acceptance real (draft-only vs golden token), DSpark block size and graph-padded target M separate from concurrency; server-log/streaming TPOT and benchmark throughput not interchangeable"
+  per_request: "save per-request records including failures and truncations; do not drop them"
+  order: "OFF-ON-OFF alternating fresh starts, >=3 rounds per arm, report median and spread; A/A band from baseline repeats; no merging across machine/date/restart"
+  post_timing_dispatch: "after timing, capture a short trace or dispatch count for the candidate kernel per expected prefill phase/backend; pre-arm proof is not sufficient; if only the fallback ran, similar throughput/task scores prove nothing; P0c proof = sgl_kernel::fast_topk/topk_kernel with _AOT_PUBLISH_STATS fast>0, fallback=guard_fail=0"
+  topk_equivalence: "compare selected block sets and integer metadata; tie order/slot permutation is not set equivalence"
+  sla_role: "SLA fields are recorded for cross-candidate comparison, not a new veto; pass remains e2e >=0.5% and above the paired A/A band"
+  enforcement: "scripts/gate3_analyze.py checks the evidence block (freeze, normalized_rows, per_request, order, post_timing_dispatch) unless --allow-missing-evidence; missing evidence = incomplete, cannot pass"
+memory_numa_policy:
+  trigger: "2026-12-11 user report: host kernel OOM killer (~03:00) killed all processes; task kezengxiang-muxi-dsv41-flash-w4a8-8card5-worker-0 bound memory to a single NUMA node and exhausted node2; same-risk context as the old 49459 container restart (now 49152)"
+  ban: "no numactl --membind=<single node> for the service or the bench; a pod/cgroup limited to one NUMA node's memory must be relaxed by the coordinator/user before any TP8 run; taskset CPU affinity may stay, but not combined with single-node membind"
+  preflight: "record in gate3_result before service start: numactl --hardware; cat /sys/fs/cgroup/memory.max; free -g; cat /proc/pressure/memory; account for ~100+ GB/rank scheduler RSS in 8x deployments"
+  runtime: "numastat -m and numastat -p <server_pid>; stop adding load when any single-node headroom is <~10%; on dmesg oom-kill or host OOM signs stop the arm, keep logs, report, do not continue the benchmark"
+  after_oom: "audit container restart (uptime/PID 1), 0.5.21 impact (read-only, never touch 49300), zombies, GPU, ports and tree before any recovery; do not restart the service directly"
+  deployment_note: "any single-NUMA + 8-GPU deployment must record its binding method in gate3_result; if the binding cannot be relaxed, do not run the TP8 baseline there (change environment or scale down)"
+pid_zombie_policy:
+  entry: "/root/metax_sglang_start_0522.sh (patched 2026-12-11; the source-tree /root/metax_sglang/start_0522.sh copy is stale and must not be used in windows)"
+  start_rule: "ACTION=stop before every ACTION=start; ACTION=status records pidfile PID/state, port owner, health and == zombies == before and after each arm"
+  zombie_rule: "if the pidfile PID is Z, do not kill -0/kill it; ACTION=start removes the stale pidfile; never kill zombies; existing zombies clear only on a container restart"
+  crash_rule: "after a crash/watchdog kill: ACTION=status (record zombie delta) -> ACTION=stop -> ACTION=start; never leave a half-started service"
+  container_restart: "KDA/window sessions must not restart the container; the coordinator decides"
+  current_zombies: 395
+  note: "PID 1 is sleep inf and does not reap; 395 zombies are 0 CPU/0 RSS but consume PIDs and confuse lifecycle checks; escalate if >5000 or the pidfile repeatedly points to Z"
+  subreaper:
+    default: "SGLANG_USE_SUBREAPER=1 (entry default since 2026-12-11 11:30); the entry forks/execs the service via /root/kda-tasks/tools/subreaper_exec.py (PR_SET_CHILD_SUBREAPER) which waitpid-reaps orphaned sglang::schedul; measured leak without it ~19 zombies per stop"
+    pidfile: "the pidfile PID is the supervisor, not the service; ACTION=status '== pidfile ==' shows the supervisor; use ps --ppid <pidfile-pid> to see the service child"
+    service_pid: "pgrep -f 'python -m sglang.launch_server' (the supervisor cmdline does not contain that string, so it is not mixed in)"
+    activation_check: "for /proc/<pid>/environ and /proc/<pid>/maps always use the service child PID from pgrep, never the pidfile supervisor PID"
+    stop: "stop recognizes subreaper_exec.py and TERMs the whole group; the supervisor ignores TERM, reaps, and exits in seconds with zero new zombies"
+    fallback: "if start fails with a supervisor exec/prctl error, use SGLANG_USE_SUBREAPER=0 ACTION=start /root/metax_sglang_start_0522.sh and record the fallback in gate3_result.md"
+    unit_test: "2026-12-11: no-supervisor control +1 zombie; supervisor scenario +0; group TERM +0"
