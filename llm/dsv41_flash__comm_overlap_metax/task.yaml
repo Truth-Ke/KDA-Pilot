@@ -1,0 +1,142 @@
+task:
+  name: comm-overlap-c550
+  objective: >-
+    Re-measure the MCCL AllReduce exposure in decode on the fixed 0.5.22 build
+    and, only if exposed time passes Gate 1, deliver an env-gated
+    Python/library-level overlap or collective-merge change. Fixed collectives
+    with exposed time <1% -> REJECT.
+  run_id_convention: "run_NNN for formal runs; run_dev* for development"
+  status: created_cpu_phase
+  status_date: "2026-12-10"
+
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=6"
+  host: 10.140.158.130
+  host_port: 49152   # new container 2026-12-11; use only after coordinator go
+  note: >-
+    Container restarted 2026-12-11; new SSH port 49152 (key unchanged). The
+    rootfs is ephemeral: /root/metax_sglang, /root/kda-tasks and start_0522.sh
+    were lost and are being rebuilt by the coordinator. Do not use the
+    pre-restart port; do not touch 49300. Needs a TP8 service run for timing;
+    never start/stop/signal the service itself. GPU only in a
+    coordinator-announced window, after the coordinator's go.
+
+operator:
+  name: mccl_allreduce_decode
+  language: python
+  model: DeepSeek-V4.1-Flash-W4A8-PerChannel
+  deployed_evidence: >-
+    report §10.4.1: mcclKernel_AllReduce_FC8_Sum 2,686 calls / 682.9 ms TP0
+    (pre-fix 8K trace); §10.4.4 Gloo scheduler sync 0.72 ms/call.
+  overlap_switches: "SGLANG_OPT_USE_MULTI_STREAM_OVERLAP=1 is set by the deploy script"
+
+gates:
+  gate0: docs/gate0.md
+  gate1: docs/gate1.md
+  policy: "report §11 four gates; semantics identical, greedy outputs byte-equal or tie-only"
+
+stop_conditions:
+  time_budget_min: 180
+  on_blocker: "record in STATUS.md and stop; do not fabricate"
+  no_service_control: true
+
+deployment_activation:
+  policy: "e2e_activation_and_coverage.md policy 12 (2026-12-11)"
+  enable_method: >-
+    SGLANG_OPT_COMM_OVERLAP_C550=1 (default OFF); candidate-specific env
+    (C3_MCCL_PROTO for C3; exact-payload allowlist + SGLANG_OPT_COMM_KERNEL for
+    C6/C7 once integrated). Rollback: unset the env; the allowlist is empty and
+    prefill is forced to MCCL, so the guard defaults to deployed MCCL.
+  activation_proof: >-
+    src/comm_dispatch.py per-(bucket,payload) hit counters via
+    get_dispatch_stats(); SGLANG_OPT_COMM_DEBUG=1 emits one
+    '[comm-dispatch] impl=... payload=... phase=... bucket=... hits=N' line per
+    call; /proc/<pid>/maps must contain the candidate .so for C6/C7
+    (c550_custom_ar*.so); a marker kernel name (cross_device_reduce_oneshot /
+    fused boundary) in a trace.
+  measured_serving_shapes_source: >-
+    server-side #new-token distributions in /root/metax_sglang/launch.0522-*.log
+    (eval/shape_coverage.py); production trace (decode bs=1/bs=15 rows; prefill
+    176/2,539 tokens at the measured 5,120 B/token prefill ratio); GSP chunk
+    m=8368 measured server-side (benchmark request 8192 != service 8368;
+    +176, ~2.1%).
+  coverage_table: "docs/gate3_request.md §9 + docs/dispatch_table.md; generated with eval/shape_coverage.py"
+  uncovered_fallback: >-
+    every payload not in the exact allowlist -> MCCL, counted per payload in
+    mccl_unmeasured; every prefill phase -> MCCL by phase (mccl_prefill),
+    including the GSP m=8368 chunk regardless of its byte payload.
+  gate3_precheck: >-
+    docs/gate3_request.md §9 commands: environ grep, /proc/<pid>/maps, launch-log
+    #new-token, [comm-dispatch] hit counts, mx-smi. Baseline arm: env OFF and
+    candidate hits 0. Candidate arm: env ON and >=1 hit at the expected shape.
+    An arm without proof is invalid: stop, fix the guard, do not use its metrics.
+
+service_pid_hygiene:
+  policy: "e2e_activation_and_coverage.md §5 (2026-12-11, immediate)"
+  deployment_entry: >-
+    /root/metax_sglang_start_0522.sh (patched, backup .bak-20261211-zombie); the
+    source-tree copy /root/metax_sglang/start_0522.sh is unpatched and must not
+    be used in windows.
+  rules:
+    - "ACTION=status bash /root/metax_sglang_start_0522.sh before each arm; record pidfile state, port owner, health and == zombies == (currently 395; PID 1 is sleep inf and does not reap); record again after start"
+    - "ACTION=stop before every ACTION=start, even if status says not running"
+    - "pidfile PID is Z: do not kill -0 or kill it; run ACTION=start (the patched script removes the stale pidfile)"
+    - "never kill zombies; only a container restart clears them; KDA/window sessions must not restart the container"
+    - "after a crash or watchdog kill: ACTION=status (record zombie delta) -> ACTION=stop -> ACTION=start; do not leave a half-started service"
+    - "record zombie start/end counts in docs/gate3_result.md per arm; escalate if >5000 or the pidfile frequently points to Z"
+  subreaper:
+    default: "SGLANG_USE_SUBREAPER=1 (2026-12-11 11:30)"
+    behavior: >-
+      /root/kda-tasks/tools/subreaper_exec.py (PR_SET_CHILD_SUBREAPER) fork/execs
+      the service and reaps orphaned sglang::schedul; each stop leaked ~19
+      zombies (one per TP rank) without it. Unit test 2026-12-11: without
+      supervisor +1 zombie, with supervisor +0, whole-group TERM +0.
+    pidfile: "pidfile PID is the supervisor; the real service is its child"
+    service_pid_lookup: >-
+      pgrep -f 'python -m sglang.launch_server' (the supervisor cmdline does not
+      contain that string); ps --ppid <pidfile-pid> shows the service.
+    activation_checks: >-
+      use the service child PID for /proc/<pid>/environ and /proc/<pid>/maps,
+      never the supervisor PID from the pidfile.
+    fallback: >-
+      SGLANG_USE_SUBREAPER=0 ACTION=start /root/metax_sglang_start_0522.sh if
+      start fails on the supervisor; record the fallback in
+      docs/gate3_result.md.
+
+test_evidence_contract:
+  policy: "e2e_activation_and_coverage.md §7 (2026-12-11, immediate)"
+  freeze: >-
+    scripts/freeze_manifest.sh -> runs/gate3/<exp>/freeze/freeze.txt: sglang
+    release/HEAD/status, start-script sha256, candidate patch sha256,
+    image/library versions (torch/MACA/mcoplib dist-info), model config, client.
+  result_row: >-
+    docs/gate3_result.md normalized row per arm: hardware, workload, SLA p50,
+    metrics, spec_decode real acceptance and its source, cache, server and
+    benchmark commands, artifacts.
+  per_request: "scripts/bench_e2e.py --save-requests (failures/truncations kept)"
+  order: "OFF-ON-OFF; >=3 fresh rounds per arm; A/A band from the two OFF arms"
+  execution_proof: >-
+    after timing, candidate dispatch count or a short trace per expected
+    phase/backend; an arm where only the fallback ran does not prove the
+    candidate.
+  metrics: >-
+    TPOT median (p50); throughput = output tokens / explicit elapsed; real
+    acceptance (not simulated) for accuracy claims; never mix server-log,
+    streaming and whole-request metrics.
+
+memory_numa_hygiene:
+  policy: "e2e_activation_and_coverage.md §8 (2026-12-11, immediate)"
+  incident: >-
+    Host kernel OOM at ~03:00 killed all processes; a sibling task
+    (kezengxiang-muxi-dsv41-flash-w4a8-8card5-worker-0) bound memory to a
+    single NUMA node and exhausted node2.
+  rules:
+    - "no numactl --membind=<single node> in the service or the bench; this workspace's scripts contain none (taskset CPU affinity only)"
+    - "before the service: record numactl --hardware, /sys/fs/cgroup/memory.max, free -g, /proc/pressure/memory, numastat -m in docs/gate3_result.md"
+    - "during the run: numastat -m and numastat -p <server_pid>; stop adding load when a single node's headroom is <10%"
+    - "host OOM signs (dmesg oom-kill): stop the arm, keep the logs, report; do not continue"
+    - "after a host OOM: audit container/0.5.21 (read-only)/zombies/GPU/ports/tree before any service restart"
+    - "record the NUMA binding mode in docs/gate3_result.md; if single-node binding cannot be relaxed, do not run the 8-GPU TP8 baseline in that environment"
+
