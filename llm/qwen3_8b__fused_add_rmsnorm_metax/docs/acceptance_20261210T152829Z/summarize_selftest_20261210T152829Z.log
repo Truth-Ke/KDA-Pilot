@@ -1,0 +1,15 @@
+  self-test complete                     OK
+  self-test no summary                   OK
+  self-test decode regresses             OK
+  self-test prefill regresses            OK
+  self-test failed row                   OK
+  self-test subset                       OK
+  self-test same count, duplicate ID     OK
+  self-test same ID, wrong shape         OK
+  self-test zero wall sample             OK
+  self-test incomplete retest            OK
+  self-test comparable retest            OK
+  self-test copied run                   OK
+  self-test different device             OK
+  self-test different code               OK
+  self-test A/A as retest                OK

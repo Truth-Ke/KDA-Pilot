@@ -1,0 +1,3 @@
+min_aa_wall_speedup=0.991968
+floor=0.98
+rule=trunc2(min_aa_wall_speedup-0.005)

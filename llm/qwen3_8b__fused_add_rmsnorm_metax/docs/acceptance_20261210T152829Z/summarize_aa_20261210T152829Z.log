@@ -1,0 +1,34 @@
+Shape regimes: decode proxy M <= 8, prefill proxy M > 8
+Rows below are from docs/acceptance_20261210T152829Z/results_accept_aa_20261210T152829Z.jsonl
+                                              id   regime   b_wall   c_wall  wall_sp   ev_sp
+dd_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096   decode    12.75    12.86    0.992   0.998
+rm__mixed_concurrency8__0002__8x4096_8x4096_4096   decode    13.24    13.17    1.005   1.013
+rm__mixed_concurrency8__0003__7x4096_7x4096_4096   decode    13.18    13.16    1.001   1.005
+m__prefill_sweep__0004__1291x4096_1291x4096_4096  prefill    68.96    69.45    0.993   1.003
+orm__prefill_sweep__0005__181x4096_181x4096_4096  prefill    15.69    15.62    1.004   1.004
+m__prefill_sweep__0006__2251x4096_2251x4096_4096  prefill   108.57   108.45    1.001   1.005
+m__prefill_sweep__0007__4501x4096_4501x4096_4096  prefill   204.02   204.57    0.997   0.998
+snorm__prefill_sweep__0008__46x4096_46x4096_4096  prefill    14.04    14.03    1.001   1.000
+orm__prefill_sweep__0009__721x4096_721x4096_4096  prefill    42.72    42.58    1.003   1.001
+orm__prefill_sweep__0010__809x4096_809x4096_4096  prefill    43.95    43.72    1.005   1.004
+m__prefill_sweep__0011__8192x4096_8192x4096_4096  prefill   370.75   371.31    0.998   0.998
+_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096  prefill    13.37    13.34    1.002   1.005
+snorm__prefill_sweep__0013__32x4096_32x4096_4096  prefill    13.53    13.50    1.002   1.001
+
+[decode] rows=3 calls=6552
+  wall geomean 0.9994  event 1.0054  call-weighted wall 0.9944
+  min 0.992  max 1.005  below floor 0
+
+[prefill] rows=10 calls=720
+  wall geomean 1.0008  event 1.0019  call-weighted wall 1.0008
+  min 0.993  max 1.005  below floor 0
+
+  gate run_complete_and_idle        PASS
+  gate row_set_complete             PASS
+  gate no_failed_rows               PASS
+  gate decode_geomean_above_1       FAIL
+  gate prefill_geomean_above_1      PASS
+  gate no_row_below_floor           PASS
+  gate formal_repeat                FAIL
+
+VERDICT: CALIBRATION

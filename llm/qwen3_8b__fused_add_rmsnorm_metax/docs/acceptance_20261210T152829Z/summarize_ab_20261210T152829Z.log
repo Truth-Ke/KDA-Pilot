@@ -1,0 +1,38 @@
+Shape regimes: decode proxy M <= 8, prefill proxy M > 8
+Rows below are from docs/acceptance_20261210T152829Z/results_accept_ab1_20261210T152829Z.jsonl
+decode: lower wall geomean 1.2139, spread 4.691%
+prefill: lower wall geomean 1.6008, spread 1.788%
+                                              id   regime   b_wall   c_wall  wall_sp   ev_sp
+dd_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096   decode    12.72    10.49    1.212   1.215
+rm__mixed_concurrency8__0002__8x4096_8x4096_4096   decode    13.27    10.05    1.321   1.338
+rm__mixed_concurrency8__0003__7x4096_7x4096_4096   decode    13.13    10.25    1.282   1.284
+m__prefill_sweep__0004__1291x4096_1291x4096_4096  prefill    67.49    37.39    1.805   1.846
+orm__prefill_sweep__0005__181x4096_181x4096_4096  prefill    15.74    10.91    1.443   1.469
+m__prefill_sweep__0006__2251x4096_2251x4096_4096  prefill   106.76    58.44    1.827   1.859
+m__prefill_sweep__0007__4501x4096_4501x4096_4096  prefill   200.82   110.15    1.823   1.849
+snorm__prefill_sweep__0008__46x4096_46x4096_4096  prefill    13.86    10.01    1.385   1.403
+orm__prefill_sweep__0009__721x4096_721x4096_4096  prefill    41.76    22.48    1.858   1.902
+orm__prefill_sweep__0010__809x4096_809x4096_4096  prefill    43.01    24.02    1.790   1.836
+m__prefill_sweep__0011__8192x4096_8192x4096_4096  prefill   363.82   198.08    1.837   1.862
+_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096  prefill    13.32     9.93    1.342   1.353
+snorm__prefill_sweep__0013__32x4096_32x4096_4096  prefill    13.49    10.07    1.340   1.349
+
+[decode] rows=3 calls=6552
+  wall geomean 1.2709  event 1.2779  call-weighted wall 1.2314
+  min 1.212  max 1.321  below floor 0
+
+[prefill] rows=10 calls=720
+  wall geomean 1.6294  event 1.6561  call-weighted wall 1.6294
+  min 1.340  max 1.858  below floor 0
+
+  gate run_complete_and_idle        PASS
+  gate row_set_complete             PASS
+  gate no_failed_rows               PASS
+  gate decode_geomean_above_1       PASS
+  gate prefill_geomean_above_1      PASS
+  gate no_row_below_floor           PASS
+  gate independent_retests          PASS
+  gate comparable_retests           PASS
+  gate formal_repeat                PASS
+
+VERDICT: PROMOTE
