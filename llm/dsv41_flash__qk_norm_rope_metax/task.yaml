@@ -1,0 +1,103 @@
+task:
+  name: qk-norm-rope-c550
+  objective: >-
+    Profile-first investigation of the DeepSeek-V4.1 QK RMSNorm+RoPE family on
+    MetaX C550. Gate 0: identify the deployed kernels and their production
+    decode share from a profile_by_stage trace; if <1% of step time or only in
+    the draft probe, REJECT. Gate 1: Amdahl bound with measured S. Only then
+    build a Triton/library candidate for decode buckets bs 1..15 and verify
+    M=4*bs, with a shape guard.
+  run_id_convention: "run_NNN for formal runs; run_dev* for development"
+  status: created_cpu_phase
+  status_date: "2026-12-10"
+
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=2"
+  host: 10.140.158.130
+  host_port: 49152   # 2026-12-11 container restart
+  note: >-
+    8card5-worker-0, clean container, 8xC550. The 0.5.22 TP8 service owns all
+    GPUs; GPU work only in a coordinator-announced stop window. Never
+    start/stop/signal the service.
+
+operator:
+  name: qk_rmsnorm_rope
+  language: triton_or_mctlass
+  model: DeepSeek-V4.1-Flash-W4A8-PerChannel
+  note: >-
+    Main-model per-layer QK RMSNorm + RoPE across 40 layers, decode bs 1..15
+    and DSpark verify M=4*bs. Do NOT cover the DSpark draft chain already
+    closed by draft-fusion-c550 (0.14%, preliminary REJECT).
+  deployed_evidence: >-
+    llm-torch-profiler-analysis on a draft probe trace: "Fused QK RMSNorm +
+    RoPE" family 64.5% of that probe's GPU time (tiny-M draft path only, not a
+    production share). Production share must be measured; report §10.4.1 has
+    the pre-fix 8K TP0 kernel table.
+
+deployment_activation:
+  # Policy 2026-12-11 10:30 (report §12; data/e2e_activation_and_coverage.md).
+  enable: >-
+    QK_NORM_ROPE_CANDIDATE=1 (master; single env-gated branch in
+    deepseek_v4_memory_pool.py's bf16 KV path, default OFF; revert with
+    scripts/e2e_patch.py --revert) + QK_CAND_KV_IMPL=auto +
+    QK_CAND_ALLOWED_M_KV=<measured set/range from run_005> +
+    QK_CAND_ALLOWED_M_QLORA=none.
+  proof: >-
+    QK_CAND_DEBUG=1 prints one [qk_cand] ACTIVE m=... impl=... line on the
+    first actual launch; QK_CAND_STATS=1 prints per-m hit_cxx/hit_triton and
+    fallback_guard counters to the launch log every 512 calls; a native hit
+    also makes qk_kv_cxx.so appear in /proc/<pid>/maps.
+  serving_shape_source: >-
+    Server-side #new-token distributions from /root/metax_sglang/launch.0522-*.log
+    (not benchmark request lengths). Measured: GSP first prefill chunk 8368
+    (once per run), other GSP prefill batches <= ~2600 (many distinct values);
+    random prefill with --random-input-len 8192 serves only ~3776-4443 tokens
+    per prompt (text re-tokenization drift) split into batches <= ~2576;
+    decode #running-req 1..15. Gate 0 production trace for decode buckets.
+  coverage_table: >-
+    docs/gate3_request_candidate_005b.md "activation plan and shape coverage";
+    docs/gate3_result.md activation evidence section.
+  fallback_and_counts: >-
+    Guard False -> deployed chain (fused_norm_rope + paged store); every
+    fallback is counted by QK_CAND_STATS under fallback_guard per m. Current
+    allowlist {4096,8192,16384} has 0 hits in every measured serving window;
+    +8368 has 1 hit per GSP run; a [2048,16384] range covers 8-50 prefill
+    batches per window (see the coverage table).
+  gate3_preflight: >-
+    Before every Gate 3 arm: baseline must have zero candidate env and zero
+    hit counters (and no candidate .so in maps); candidate must have env ON
+    and hit_cxx/hit_triton > 0 including the expected shape (8368 for GSP,
+    in-range chunks for the prefill script). An unactivated arm is invalid:
+    stop immediately, fix the guard/enablement, do not use its metrics.
+  policy: "data/e2e_activation_and_coverage.md §2.1-§2.4; report §12"
+
+memory_policy:
+  # Policy §8 (2026-12-11 host OOM, immediate).
+  membind: "never use numactl --membind=<single node> for service or bench; CPU taskset is allowed, not combined with single-node membind"
+  pre_service: "record numactl --hardware, /sys/fs/cgroup/memory.max, free -g, /proc/pressure/memory; 8x scheduler rank RSS is ~100+ GB/rank"
+  during_run: "numastat -m and numastat -p <server_pid> (service child, not the supervisor); stop loading if a single node's headroom is <10%; on dmesg oom-kill, stop the arm, keep logs, report"
+  after_host_oom: "audit container uptime/PID1, 49300 read-only, zombies/GPU/ports/tree before any restart; do not restart the service directly"
+  record: "record the NUMA binding mode and the snapshot in docs/gate3_result.md; if a single-NUMA+8-GPU binding cannot be relaxed, do not run the 8-GPU TP8 baseline in that environment"
+
+service_lifecycle:
+  # Policy §5 (2026-12-11, immediate). Deployment entry only:
+  # /root/metax_sglang_start_0522.sh (patched .bak-20261211-zombie).
+  entry: "/root/metax_sglang_start_0522.sh (root entry; never the source-tree copy /root/metax_sglang/start_0522.sh)"
+  start_rule: "run ACTION=stop before every ACTION=start, even if status says not running"
+  zombie_rule: "if the pidfile PID is Z, do not kill -0 or kill it; ACTION=start removes the stale pidfile and continues"
+  crash_rule: "after any crash/watchdog kill: ACTION=status (record the zombie delta) -> ACTION=stop -> ACTION=start"
+  never: "never kill zombies (container PID 1 is 'sleep inf' and does not reap); never restart the container; existing zombies are cleared only by a coordinator-approved container restart"
+  record: "record the '== zombies ==' count before/after every arm in docs/gate3_result.md; escalate if it grows fast (>5000) or the pidfile repeatedly points to Z"
+  subreaper: "default SGLANG_USE_SUBREAPER=1; the pidfile PID is the supervisor, the service is its child found by pgrep -f 'python -m sglang.launch_server'; activation checks (/proc/<pid>/environ|maps) must use the service child PID, not the pidfile supervisor; ACTION=status shows the supervisor, use ps --ppid <pidfile-pid> for the service; if start fails on the supervisor, use SGLANG_USE_SUBREAPER=0 ACTION=start and record the fallback"
+
+gates:
+  gate0: docs/gate0.md
+  gate1: docs/gate1.md
+  policy: "report §11: Gate 0 deployed baseline; Gate 1 Amdahl with measured S; Gate 2 all-shape zero-regression; Gate 3 same-script e2e >=3 rounds, <0.5% -> OFF"
+
+stop_conditions:
+  time_budget_min: 180
+  on_blocker: "record in STATUS.md and stop; do not fabricate"
+  no_service_control: true

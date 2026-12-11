@@ -1,0 +1,47 @@
+[task]
+slug = "dsv41_flash__qk_norm_rope_metax"
+arch = "c550"
+target_gpu = "MetaX C550"
+platform = "metax"
+family = "norm"
+kernel_family = "qk_rmsnorm_rope_kv_store"
+model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
+model_slug = "dsv41_flash"
+entry_points = [
+  "sglang.srt.models.deepseek_v4_memory_pool (bf16 KV chain: copy + weighted RMSNorm + GPT-J RoPE + paged bf16 store)",
+  "sglang.srt.layers.attention.dsv4.v41_indexer (adjacent, out of scope)",
+]
+candidate_route = "maca_cpp_triton"
+shape_source_json = "docs/handover.md"
+workloads_json = "bench/cases.py"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+
+[selection]
+method = "resume the previous KDA qk-norm-rope-c550 handover (candidate_006, run_005); not a new search"
+dataset = "server-side #new-token shapes: prefill 2464/3336/4096/6505/7337/8192/8368/16384, decode bs 1..15 and DSpark verify 4*bs"
+note = "Deployed QK family measured 0.667 ms/step = 2.889% of decode TPOT on the old 49459 container. Old-container evidence is historical; the 49152 container is a new baseline. The candidate is env-gated by QK_NORM_ROPE_CANDIDATE=1 and must be default OFF until Gate 3 passes."
+
+[build]
+language = "maca_cpp_triton"
+baseline_kind = "binary_api"
+baseline_entry_point = "baseline/deployed_qk_chain.py"
+candidate_entry_point = "solution/candidate.py"
+note = "solution/csrc contains the native MACA C++ kernel (kv_norm_rope_store.cu, int32/int64 loc, 64-bit shuffle mask); Triton fallback in solution/candidate.py. Build with bench/build.sh / bench/remote_kda.sh."
+
+[benchmark]
+warmup_runs = 10
+num_trials = 7
+use_isolated_runner = true
+primary_metric = "wall_us"
+secondary_metric = "event_us"
+required_matched_ratio = 1.0
+inplace_fresh_state_per_call = true
+
+[promotion]
+standalone_status = "in_progress"
+
+[integration]
+status = "pending"
+integration_commit = ""
+serving_result = ""
+note = "Integrate only after run_005 + Gate 3; keep the env-gated patch default OFF until the e2e candidate passes (>=0.5% above the A/A band with JIT-warm, cold/warm-consistent arms)."
