@@ -7,7 +7,7 @@
 - Evidence: `docs/acceptance_20261210T152829Z/` — independent correctness (27 rows), A/A calibration, two A/B repeats, AA/AB verdict JSONs and summarize logs, `acceptance_report.md`, `floor.txt`, and `manifest.sha256`.
 - Manifest digest: `sha256(manifest.sha256)` = `4055597ce860f983cce169a62c5a560944016345b5127e4b7aa8ec99eb314814`. The manifest covers 16 files; the directory holds 17 files (the 16 plus the manifest itself).
 - Trust model: the manifest is tamper evidence, not authenticity. The measurements were produced on remote host `10.201.6.8`, container `kezengxiang_sglang`, which this review does not inspect. The review verifies internal consistency, byte-level reproducibility, and binding to the measured commit.
-- This review is read-only and offline. No GPU process, SSH session, remote run, kernel E2E rerun, candidate change, or service deployment was performed. Raw evidence is byte-identical to the review base.
+- This review made no GPU, remote-run, or measurement contact. No GPU process, SSH session, remote kernel run, benchmark or correctness rerun, package installation, CUDA initialization, candidate or config edit, or evidence mutation was performed. Raw evidence is byte-identical to the review base. The only network interaction was the plan-mandated (task11) `/humanize:ask-codex` cross-check, used solely to review the recorded evidence and producing no measurement data; the task-specific cross-check requirement governs over the plan's general offline sentence, and the exception is recorded in the goal tracker's Plan Evolution Log.
 - Executor and official reviewer model: `deepseek-v41-flash-1017`.
 
 ## Verdict
@@ -74,21 +74,22 @@ Production rows only (13 rows, 7272 production calls = 6552 decode + 720 prefill
 
 ## Evidence-to-snapshot binding
 
-- `git rev-parse HEAD` = `83ef92e...`; `HEAD^` = `4d43697...`; the review-base ref resolves to `83ef92e...`.
+- The dedicated review-base ref `refs/heads/kda-base/qwen3_8b__fused_add_rmsnorm_metax-rlcr-deepseek-20261211-101431` resolves to `83ef92e...` and its parent to `4d43697...`. Anchoring the pair to the ref keeps it reproducible after later document commits move `HEAD`.
 - `git diff --name-status 4d43697 83ef92e` lists exactly 17 added files, all under `llm/qwen3_8b__fused_add_rmsnorm_metax/docs/acceptance_20261210T152829Z/`.
 - Recomputed harness code hash (hash-only logic mirroring `bench/metax_gate.py::run_identity`, ignoring the minted run id): `304f9db5015e2a24b72a78de9f2ae774d08ab25d6bb8882b60d994b59435ea81`, identical in all three provenance records and in `acceptance_report.md`.
 - `git archive 4d43697:llm/qwen3_8b__fused_add_rmsnorm_metax` yields exactly 37 files when run from the repository root. Running the same tree path from inside the task folder produces an empty archive because of `git archive`'s current-directory prefix filtering; the review records the repository-root invocation.
 - Every embedded `workload` record in all three result files matches `bench/workloads.json` on id, production flag, and observed calls.
 - Device identity: physical GPU 6, PCI `0000:3b:00.0`, UUID `GPU-e10795df-ae93-e389-eb71-d7d9026d7d13`. The JSON provenance stores the UUID without the `GPU-` prefix; the report adds it. Both refer to the same card.
 - Run identity: AA `22d08c03a5b24878b1a24be52719bc3c` (mode AA), AB1 `cb2705b28b2f42cdbc3387a0d5a3fde2` (mode AB), AB2 `a165067b5deb463eb46ed88a16a5bfbc` (mode AB); 22/22 rows PASSED in each; the two A/B measurement dictionaries are identical on mode, code hash, host, GPU identity, packages, settings, and sampling policy.
-- Idle gates: utilization 0.0%, no compute processes after each run. Host load was recorded before and after (load1 ≈ 22.06 / 21.91 / 20.36 before; ≈ 23.57 / 22.89 / 22.30 after; 160 cores). XCORE clock was 428 MHz idle and 1125 MHz under load; power mode Normal.
+- Idle gates: utilization 0.0%, no foreign compute processes after each run; own harness worker filtered. Host load was recorded before and after (load1 ≈ 22.06 / 21.91 / 20.36 before; ≈ 23.57 / 22.89 / 22.30 after; 160 cores). XCORE clock was 428 MHz idle and 1125 MHz under load; power mode Normal.
 
 ## Document status
 
-The bundle's floor-0.98 verdict is current. The following pre-existing artifacts describe earlier work and are retained byte-untouched; they are historical and superseded by the bundle for the standalone verdict:
+The bundle's floor-0.98 verdict is current. The following artifacts are retained byte-untouched; the table records their status relative to the bundle, including one command-path mismatch inside the frozen report:
 
 | Artifact | Recorded state | Treatment |
 |---|---|---|
+| `acceptance_report.md` correctness command (line 140) | Records the original remote staging path `docs/acceptance/correctness_accept_20261210T152829Z.json`; no `docs/acceptance/` directory exists in this tree | The pulled artifact is `docs/acceptance_20261210T152829Z/correctness_accept_20261210T152829Z.json` (48,464 bytes, SHA-256 `d4a93600a2384165718ffb431e6773485cb595ae3999c3bb3153641c72cd223b`), byte-identical to the tracked `docs/correctness_report.json`; the frozen report is intentionally untouched |
 | `docs/verdict.json` | Floor 0.96; three legacy gates; headline wall geomean 1.5084 | Historical; superseded by the formal-repeat bundle at floor 0.98 |
 | `docs/results.md` | Historical run; headline 1.5084 over 13 rows; floor 0.96 | Historical; its own header already points to the current decision |
 | `docs/benchmark_method.md` | Cites floor 0.96 from a sibling task's A/A | Stale for this formal repeat; the bundle's own A/A floor 0.98 governs |
@@ -103,7 +104,8 @@ Executed from the task folder unless noted. Expected exit codes are part of the 
 ```bash
 (cd docs/acceptance_20261210T152829Z && sha256sum -c manifest.sha256)            # 16/16 OK
 sha256sum docs/acceptance_20261210T152829Z/manifest.sha256                      # record digest
-git rev-parse HEAD; git rev-parse HEAD^                                         # 83ef92e…, 4d43697…
+base_ref=refs/heads/kda-base/qwen3_8b__fused_add_rmsnorm_metax-rlcr-deepseek-20261211-101431
+git rev-parse "$base_ref"; git rev-parse "$base_ref^"                           # 83ef92e…, 4d43697…
 git diff --name-status 4d43697 83ef92e                                          # 17 added evidence files
 git -C <repo-root> archive 4d43697:llm/qwen3_8b__fused_add_rmsnorm_metax | tar -t | grep -v '/$' | wc -l   # 37
 python3 bench/summarize_results.py --self-test                                  # exit 0
@@ -116,7 +118,7 @@ The A/A and A/B JSON outputs and stdout were compared byte-for-byte against `aa_
 
 ## Guardrails observed
 
-- No `bench/benchmark.py`, `bench/correctness.py`, `tests/probe_deployed.py`, `mx-smi`, SSH, remote rsync, package install, CUDA initialization, or network call was used.
+- No `bench/benchmark.py`, `bench/correctness.py`, `tests/probe_deployed.py`, `mx-smi`, SSH, remote rsync, package install, CUDA initialization, benchmark or correctness rerun, candidate/config edit, or evidence mutation was used. The sole network interaction was the plan-mandated `/humanize:ask-codex` review-only cross-check (task11), which inspected the recorded artifacts and returned no measurement data.
 - No file under `docs/acceptance_20261210T152829Z/` was modified, added, or deleted; the manifest still verifies, and `git diff HEAD` on the bundle is empty.
 - The tracked diff for this review is limited to this note and `docs/decision.md`.
 - The review is conclusive when the official reviewer records a round with zero blocking findings.

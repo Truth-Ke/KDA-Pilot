@@ -43,7 +43,7 @@ above.
 | Artifact | What it establishes |
 | --- | --- |
 | `docs/acceptance_20261210T152829Z/` (manifest digest `4055597c…14814`) | Formal-repeat bundle: A/A calibration, two independent A/B repeats, AA/AB verdicts, acceptance report; manifest 16/16 verified and byte-identical to review base `83ef92e` |
-| `docs/acceptance_review_20261210T152829Z.md` | Offline review of the bundle: byte-identical verdict and report reproduction, independent regime recalculation, correctness audit, support table, and document-status reconciliation |
+| `docs/acceptance_review_20261210T152829Z.md` | Read-only review of the bundle: byte-identical verdict and report reproduction, independent regime recalculation, correctness audit, support table, and document-status reconciliation; the only network interaction was the plan-mandated review-only `ask-codex` cross-check |
 | `bench/workloads.json` + `docs/captured_kernel_api_shapes.json` | Frozen production rows from a real C500 serving capture; warmup-only rows kept as regression, never dropped |
 | `docs/correctness_report.json` | Saved numeric comparisons and alias/stride probes with fixed tolerances; byte-identical to the bundle correctness JSON |
 | `bench/results*.jsonl` | Raw per-trial event and wall samples; idle gate before/after |
@@ -65,13 +65,18 @@ above.
   because that is a host-wide action on a shared machine.
 - GPU 6 (physical; PCI `0000:3b:00.0`, UUID
   `GPU-e10795df-ae93-e389-eb71-d7d9026d7d13`) was idle at every start/end gate
-  (utilization 0%, no compute processes).
+  (utilization 0%, no foreign compute processes; own harness worker filtered).
 
 ## What would change this decision
 
 - A quiet-CPU re-measurement of the decode rows; this would remove the
   UNVERIFIED qualifier on decode.
+- For GEMM: a bf16 tensor-core small-M specialization appearing in a newer SDK,
+  or evidence that the baseline is not already at the memory roofline.
 - A different chip (C550) — none of these numbers transfer.
+
+The GEMM bullet is retained pre-existing ledger history from before this RMSNorm
+review; it is not applicable to this decision.
 
 ## Cost
 
