@@ -1,0 +1,70 @@
+task:
+  name: decode-attn-c550
+  objective: >-
+    Profile-first identification of the DSV4 decode attention kernel on the
+    deployed 0.5.22 service, then config tuning or an epilogue fusion only if a
+    legal config surface exists and Gate 1 justifies it. Fixed binary with no
+    config surface -> Gate 0 REJECT.
+  run_id_convention: "run_NNN for formal runs; run_dev* for development"
+  status: created_cpu_phase
+  status_date: "2026-12-10"
+
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=3"
+  host: 10.140.158.130
+  host_port: 49152
+  note: >-
+    GPU3 / taskset 128-143 per the coordinator's 2026-12-10 22:30 reassignment
+    (earlier GPU5 evidence remains historical). GPU only in a
+    coordinator-announced stop window; never start/stop/signal the 0.5.22
+    service; check mx-smi shows GPU3 free before every run.
+
+operator:
+  name: dsv4_decode_attention
+  language: library_cpp
+  model: DeepSeek-V4.1-Flash-W4A8-PerChannel
+  shapes: >-
+    main decode graph buckets bs 1..15; DSpark draft M=3*bs; verify M=4*bs;
+    V4.1 runs the attention once per stage (5 stages/step).
+  deployed_evidence: >-
+    Must come from the production profile_by_stage trace captured by the
+    coordinator; report §10.4.1/§10.4.2 tables are the pre-fix watermark.
+
+gates:
+  gate0: docs/gate0.md
+  gate1: docs/gate1.md
+  policy: "report §11 four gates; Gate 2 all graph buckets; Gate 3 same-script e2e"
+
+stop_conditions:
+  time_budget_min: 180
+  on_blocker: "record in STATUS.md and stop; do not fabricate"
+  no_service_control: true
+deployment_activation:
+  enable: >-
+    SGLANG_DSV4_MCTLASS_UNION=1 (plus optional
+    SGLANG_DSV4_MCTLASS_UNION_PREMETA=1), default 0. The env-gated call-site
+    patch is dormant unless set; rollback = env 0 (deployed
+    flash_mla_with_kvcache path).
+  proof: >-
+    /proc/<pid>/maps shows the union kernel .so; a per-call CAND_DEBUG counter
+    logs hits; a marker trace shows the union kernel symbol. Baseline arm: env
+    OFF and 0 hits.
+  serving_shapes_source: >-
+    Server-side #new-token in launch.0522-*.log (GSP warm 8K measured 8368,
+    not 8192) plus the production DECODE trace / graph buckets (bs 1..15,
+    DSpark draft M=3*bs, verify M=4*bs).
+  coverage: >-
+    Planned: verify M=4*bs shapes admitted by the frozen (kind, M) guard after
+    the per-shape union sweep; decode, draft and prefill chunk 8368 currently
+    fall back to the deployed kernel. The admitted set is empty until the
+    sweep passes.
+  fallback_hits: >-
+    Candidate hit counter must be 0 on non-admitted shapes; the baseline arm
+    must show 0 candidate hits.
+  gate3_precheck: >-
+    policy 12.3: environ grep, union .so in /proc/<pid>/maps, CAND_DEBUG
+    counter, #new-token from the latest launch log, mx-smi --show-process;
+    record in docs/gate3_result.md before starting each arm.
+
