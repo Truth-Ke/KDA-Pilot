@@ -1,0 +1,328 @@
+task:
+  name: mhc-pre-plain-c550
+  objective: >-
+    Measure the deployed env-off mhc_pre (mcoplib) at model shapes and decide
+    whether a plain-mode (non-delayed) Triton/mctlass replacement can beat it
+    with identical model numerics. Delayed-pre candidate_034 is rejected
+    (greedy QA 9/10 changed). Model-level QA equivalence is mandatory.
+  run_id_convention: "run_NNN formal; run_dev* exploratory"
+  status: gate3_requested_e2e_pending
+  status_date: "2026-12-10"
+  status_supersedes: >-
+    closed_revise_util_floor_unmet_model_qa_blocked (superseded by the user's
+    23:05-23:15 acceptance update: the roofline floor is relaxed and e2e is
+    the Gate 3 decision).
+  status_note: >-
+    Re-scoped mid-window to the mHC pre/post epilogue + combine-input quant.
+    Two negative directions recorded: plain-mode replacement rejected on the
+    model-QA (delayed-pre) contract and the utilisation floor; vendor fused
+    INT8 epilogue rejected on bitwise precision, installed-mcoplib contract
+    mismatch, and ~1.15% measured benefit. Service never touched; model-level
+    gates blocked by the stopped-service window.
+  status_note_followup: >-
+    Follow-up round implemented the task-workspace bitwise INT8 epilogue
+    (cucc kernel + wrapper): exact vs the deployed big-fuse + separate quant
+    on 35 shapes, replaced-family speedup 1.33-1.46x, realized TPOT gain
+    2.45-2.54% (above the 1.93% S=2 target). Util floor (70%) not met
+    (~49% prefill). Model-level precision gates blocked (service stopped);
+    integration proposal written, not applied.
+  status_note_profiling: >-
+    Deliverable (A): profiled the epilogue (torch-profiler launch metadata,
+    llm-torch-profiler-analysis, mx-smi AP/HBM sampling). 110 regs/thread,
+    10,384 B dynamic SMEM -> 6 CTAs/AP (38% occupancy, SMEM-capacity bound);
+    M=4096 634 GB/s at 96% AP usage with HBM sampled 638.6 GB/s (1.90 TB/s
+    same-host copy floor) - AP-side limit, HBM not saturated; M=60 196 GB/s
+    at 51-53% AP duty, 17.8 us latency chain. Underused: SMEM staging,
+    second 64-lane wave idle, no async copy/prefetch, no MMA (bitwise-
+    forbidden), no clusters/PDL on MACA, no warp specialisation; MCCL N/A.
+    Per-token time is flat from M=384 to M=4096, so occupancy alone is not
+    expected to reach the 70% floor. docs/hardware_utilization.md.
+  status_note_experience: >-
+    Deliverable (B): docs/kda_experience.md - task/result summary, what KDA
+    did well, 9 concrete shortfalls (commands, symptoms, approximate cost,
+    evidence paths), a critical review of MetaX-KernelWiki with page/query
+    examples, and concrete improvement suggestions for KDA and the Wiki.
+  status_note_quant_lens: >-
+    Addendum: docs/quant_fusion_lens.md checks the five W4A8 fusion classes
+    against the deployed model source. Only combine+RMSNorm+per-token
+    INT8/pack quant is adjacent to this operator (implemented, bitwise);
+    SiLU-mul+quant is already fused in the C550 MoE runner
+    (fused_silu_mul_dq_mask_quant); MoE align+quant is dispatcher-side
+    (per_token_quant_int8_pack); KV dequant is reader-side. The remaining
+    adjacent fusion (post + next combine/norm/quant) is recorded as a
+    direction, not a candidate. docs/hardware_utilization.md carries the
+    skill-informed provenance table. No new candidate; no GPU run.
+  scope: >-
+    Single-instance operator work only. PD disaggregation, CP, DCP,
+    disaggregation and Mooncake paths are out of scope.
+    MX_ENABLE_PREFILL_COMPRESSED_KV_REUSE is PD/CP-gated and withdrawn.
+  activation_and_coverage:
+    policy: "e2e_activation_and_coverage.md policy 12 (2026-12-11); Gate 3 arms without proven activation are invalid"
+    enablement: >-
+      E: SGLANG_OPT_MHC_PRE_BITWISE_EXT=1 (default OFF; unset = rollback),
+      plus SGLANG_OPT_MHC_PRE_BITWISE_EXT_DEBUG=1 for the hit counter and
+      SGLANG_OPT_MHC_PRE_BITWISE_EXT_LIB for the absolute .so path.
+      F: E plus SGLANG_OPT_MHC_POST_NEXT_PRE_FUSED=1 (only after E passes).
+    activation_proof: >-
+      Per-shape MHC_EXT_HIT m=<tokens> count=<n> stderr/launch-log lines
+      (first hit and every 1000th; src/mhc_pre_ext.py), F adds MHC_FUSED_HIT;
+      /proc/<pid>/maps contains mhc_pre_epilogue.so after a warm request;
+      model-gate fallbacks log MHC_EXT_FALLBACK/MHC_FUSED_FALLBACK; baseline
+      has zero MHC_*_HIT lines and the env absent.
+    serving_shape_sources: >-
+      Server-side #new-token from the arm's launch log
+      (grep -o '#new-token: [0-9]*'), not benchmark request length; the 8K
+      GSP request sent as 8192 tokens arrives as 8368 (+176, +2.1%). The
+      2026-12-11 00:54 log's top values are 64, 100, 123, 176, 370, 553,
+      727, 730, 879, 6505, ... (prefill chunks; varies per arm). Decode and
+      EXTEND shapes from the production trace annotations.
+    coverage_table:
+      - {shape: 4, source: "trace VERIFY bs=1", e_covered: true, e_path: "epilogue int8/pack", f_covered: true, f_path: "fused M<=60"}
+      - {shape: 60, source: "trace VERIFY bs=15", e_covered: true, e_path: "epilogue", f_covered: true, f_path: "fused M<=60"}
+      - {shape: 176, source: "trace EXTEND bs=1", e_covered: true, e_path: "epilogue", f_covered: true, f_path: "deployed post + E epilogue (M>60 fallback)"}
+      - {shape: 2539, source: "trace EXTEND bs=14", e_covered: true, e_path: "epilogue", f_covered: true, f_path: "deployed post + E epilogue (fallback)"}
+      - {shape: 8368, source: "server #new-token, 8K GSP chunk", e_covered: true, e_path: "epilogue", f_covered: true, f_path: "deployed post + E epilogue (fallback)"}
+      - {shape: "other per-arm prefill chunks", source: "launch log #new-token (e.g. 64,100,123,370,553,727,730,879,6505)", e_covered: true, e_path: "epilogue", f_covered: true, f_path: "deployed post + E epilogue (M>60 fallback)"}
+      - {shape: ">16384 or model-gate ineligible", source: "range/model gate", e_covered: false, e_path: "deployed mhc_pre fallback", f_covered: false, f_path: "deployed post + deployed pre fallback"}
+    fallback: >-
+      E: range rule 0 < m <= 16384 plus the structural guards; out-of-range /
+      ineligible calls fall back to the deployed mhc_pre and increment the
+      MHC_EXT_FALLBACK counter. F: M>60 falls back to the deployed post + E
+      epilogue; M>16384 or ineligible falls back further. Guard changes are
+      operator changes: re-run the Gate 2 coverage table and activation proof.
+    gate3_precheck: >-
+      Before each arm (service healthy): environ grep (E/debug/lib; old
+      plain-candidate and idxmask envs OFF), model hook grep
+      (SGLANG_OPT_MHC_PRE_BITWISE_EXT), wrapper file + _note_hit, .so exists
+      at SGLANG_OPT_MHC_PRE_BITWISE_EXT_LIB, maps grep for
+      mhc_pre_epilogue.so, launch-log #new-token distribution, MHC_*_HIT/
+      FALLBACK counts, mx-smi --show-process. Baseline zero hits; candidate
+      hits must match the arm's #new-token values plus decode M=4/60 and
+      8368 when served. A missing shape invalidates the arm: stop and fix,
+      do not judge on its metrics.
+    deployment_prereqs: >-
+      Verified absent 2026-12-11: the service tree model has only the old
+      plain candidate hook (SGLANG_OPT_MHC_PRE_CANDIDATE, quant_mode none);
+      SGLANG_OPT_MHC_PRE_BITWISE_EXT is not present and
+      .../layernorm/mhc_pre_ext.py does not exist. Before the E arm deploy
+      src/mhc_pre_ext.py there (with _note_hit and the LIB override), set
+      SGLANG_OPT_MHC_PRE_BITWISE_EXT_LIB to the built .so, apply the model
+      hook from docs/integration_proposal.md, and keep the plain-candidate
+      and idxmask envs OFF. Missing any -> arm invalid. Automated by
+      scripts/e2e_patch.py: --apply (while the service is stopped; refuses
+      if launch_server runs), --check must print READY
+      (hook/envbool/wrapper/.so/py_compile), --revert restores backups and
+      removes a wrapper created by the patch; the manifest records sha256
+      and the launch commands.
+  status_note_activation_policy12: >-
+    Policy 12 (2026-12-11) applied: added the activation plan + shape
+    coverage table to task.yaml, docs/gate3_request.md and
+    docs/gate3_window_checklist.md; added the env-gated per-shape hit counter
+    to src/mhc_pre_ext.py (MHC_EXT_HIT/MHC_FUSED_HIT, default OFF). The GSP
+    8K chunk is server-measured 8368 tokens (8192 request length). No GPU
+    run; Gate 3 windows (kda-qknorm/idxmask) continue without this session.
+  status_note_pid_hygiene: >-
+    Coordinator PID/zombie hygiene (2026-12-11, immediate): the deployment
+    entry /root/metax_sglang_start_0522.sh is patched to detect a Z pidfile
+    and remove the stale file; status reports the system zombie count (395
+    at 2026-12-11; PID 1 is sleep inf, no reaping). Window rules: status ->
+    stop -> start per arm; if the pidfile PID is Z, do not kill -0/kill,
+    just start; never kill a zombie and never restart the container (only
+    the coordinator may); after a crash, status (record zombie delta) ->
+    stop -> start; record zombie counts in docs/gate3_result.md. Applied to
+    docs/gate3_request.md, docs/gate3_window_checklist.md,
+    docs/gate3_result.md and task.yaml service_lifecycle; no GPU/service
+    action (S2 window continues).
+  status_note_subreaper_supervisor: >-
+    Lifecycle change 2026-12-11 11:30: the deployment entry defaults to
+    SGLANG_USE_SUBREAPER=1 (subreaper_exec.py); the pidfile now holds the
+    supervisor PID and the service is its child. Activation checks must use
+    the service child from pgrep -f 'python -m sglang.launch_server' for
+    /proc/<pid>/environ|maps; ACTION=status's pidfile line is the supervisor
+    and ps --ppid shows the service. Without the supervisor each stop leaked
+    ~19 zombies; with it +0 (single-test: no-supervisor +1, supervisor +0,
+    whole-group TERM +0). If start fails on the supervisor, fall back with
+    SGLANG_USE_SUBREAPER=0 and record it in gate3_result. Updated
+    gate3_request/checklist/result, e2e_patch.py launch commands and the pid
+    check; no service/GPU action (coordinator is validating start/stop).
+  status_note_deployment_recheck: >-
+    Read-only 2026-12-11 check of the service host for the E arm
+    (docs/gate3_request.md deployment prerequisites): the service tree has
+    only the old plain candidate hook (SGLANG_OPT_MHC_PRE_CANDIDATE,
+    quant_mode none); SGLANG_OPT_MHC_PRE_BITWISE_EXT and
+    sglang/kernels/ops/layernorm/mhc_pre_ext.py are absent. The 00:54 log's
+    #new-token distribution is 64/100/123/176/370/553/727/730/879/6505/...
+    (not only 8368); curl is absent; GPU1 60413/65536 MiB at 0% (service
+    running). No service/GPU action. Before E: deploy the wrapper with
+    _note_hit + LIB override, apply the model hook, verify the .so, and keep
+    the plain-candidate/idxmask envs OFF; otherwise the arm is invalid.
+  status_note_e2e_patch_readiness: >-
+    CPU-side e2e_patch.py ready (sha256 02c95304...). --apply deploys
+    src/mhc_pre_ext.py (sha256 32392424...) to .../layernorm/, adds the
+    SGLANG_OPT_MHC_PRE_BITWISE_EXT EnvBool and the env-gated model hook
+    (default OFF), backs up the model/environ, py_compiles, and writes a
+    manifest; --revert restores. Verified on a local copy of the service
+    files (apply READY -> revert NOT READY). Remote .so sha256 b5e0de11...;
+    current model f360f778...; environ 5bf8909b.... No remote change; the
+    idxmask service is untouched. Window start: apply -> check READY ->
+    baseline (env OFF, zero hits) -> A/A -> E.
+  status_note_kv_gate0: >-
+    Read-only Gate 0 on KV dequant/cast/copy fusion in the single-instance
+    prefill sparse path: docs/gate0_kv_dequant_fusion.md. CLOSED - no
+    opportunity. Independent quant-fusion audit (verified 2026-12-10):
+    main KV is BF16 (no int8 store/dequant); the only KV quant is the
+    already-fused FP4 fake-quant of compressed latents (88 calls /
+    0.32 ms). The trace confirms zero dequant/gather-requant/cast kernels
+    in both EXTEND windows; only _set_k_bf16 (0.099/0.370 ms/step) and the
+    indexer int8 path (0.306/5.582 ms/step, dequant fused in the MQA
+    logits kernel) exist. Do not start a candidate. No GPU run.
+  status_note_bitwise_closeout: >-
+    Switched back to the bitwise mHC pre INT8 epilogue as the primary
+    direction (docs/bitwise_epilogue.md 2.1/2.2/4.1). Vendor fused path is
+    non-bitwise: __float2int_rn (RNE), pre-BF16 amax, 1.1920929e-7 floor
+    vs deployed post-BF16 amax, 1e-10 floor, half-away int8 rounding;
+    measured 3.4-6.6% of int8 elements +/-1 LSB and 0.30-0.38% scale rel.
+    The task-workspace wrapper returns the model's 5/6-value contract and
+    bypasses the installed mcoplib 4-value quantized path. Gate 1
+    accounting: quant-only share 1.65-1.73% (vendor path ~1.15%,
+    non-bitwise) vs replaced-family share 8.32-8.58% (realized 2.45-2.54%
+    at S=1.33-1.46x). Candidate record updated; no new run needed.
+  status_note_official_contract: >-
+    docs/official_api_contract.md. Source tree mhc.py + include header:
+    quant_mode int8 = 5 returns, pack_int8 = 6 (via quant_scales,
+    output_rms, output_quant_int8). Installed native op signature
+    (0.4.15+g28d5782) ends at quant_scales - no output_rms/output_quant_int8
+    - so the installed wrapper returns 4; build/version gap, not a Python
+    bug; official 5/6 needs an mcoplib upgrade. 35-shape comparison on GPU1
+    (scripts/official_api_compare.py): official post/comb/pre_mix_out
+    bitwise; official int8 1.64-6.20% +/-1 LSB, pack 1.70-6.35%, scales
+    0.146-0.389% rel; workspace wrapper bitwise 35/35. Keep the wrapper;
+    the official quantized API cannot pass the precision gate.
+  status_note_mcflashinfer: >-
+    docs/hardware_utilization.md section 10: read-only McFlashInfer
+    comparison for the memory-bound mHC residual mix (b128 BSM/predicated
+    load-store, 8x128B permuted_smem swizzle, cp.async/prefetch, int8
+    vectorization, 64-lane norm caution, xcore1004 vs 1000/1500). The
+    features are already covered by the 16 B uint4 width or would trade the
+    SMEM-capacity-bound occupancy/bitwise mapping for no proven gain.
+    flashinfer not installed; source-level comparison only.
+  status_note_gate3: >-
+    Gate 3 request prepared: docs/gate3_request.md. Candidate env
+    SGLANG_OPT_MHC_PRE_BITWISE_EXT=1; deployed-config baseline; same-script
+    >=3 rounds baseline then candidate; expected TPOT -2.45/-2.54% at
+    bs=1/15, greedy QA byte-equal expected, GSM8K noise band/logprob drift;
+    rollback by unsetting the env. Coordinator runs the service; the util
+    floor is reported but no longer a veto (see the 23:05 acceptance update).
+  status_note_acceptance_2305: >-
+    User acceptance update (2026-12-10 23:05-23:15), supersedes the old
+    util-floor veto: (1) the >=70% roofline floor is relaxed, no longer a
+    standalone veto, but utilisation is still reported and improved where
+    possible; (2) stop after 90 minutes without an operator-level gain; a
+    candidate with e2e gain >=0.5% is a success (keep it, start the next
+    optimisation), otherwise record a negative result and change direction;
+    (3) e2e must be baseline = deployed start_0522.sh as-is with every
+    candidate env OFF vs candidate = exactly one operator/env ON, same
+    script; multiple switches need individual ablation plus an A/A noise
+    band; >=0.5% passes. docs/gate3_request.md rewritten with the A/A,
+    E, E+F matrix; the service is never started/stopped here.
+  status_note_post_next_pre_fusion: >-
+    docs/gate0_post_next_pre_fusion.md: fused post + next-layer
+    combine/RMSNorm/INT8 prototype (post+collapse kernel -> vendor
+    projection -> collapse-fed epilogue). 35/35 shapes torch.equal on every
+    verifiable output (evidence/graph/post_next_pre_final_tmpl.json). Same-run
+    three-arm device benchmark (bench_3arm_tmpl.json): family 17.66/23.30 us
+    at M=4/60 vs 20.10/26.11 (ext-only) and 27.39/32.77 (deployed); fused
+    family 1.30-1.55x vs deployed and 1.07-1.19x vs ext-only at M=4-4096.
+    Gate 1 estimate 3.33%/3.24% TPOT (bs=1/15), +0.83%/+0.96% over ext-only.
+    Post mapping: M<=60 128 threads/4 hidden (512 tile), M>60 128/8 (1024
+    tile); two epilogue instantiations keep the ext-only path's code.
+    Not integrated (needs the cross-layer post(L)->pre(L+1) call-site
+    change); proposed as candidate F after E's e2e result.
+  status_note_e2e_lessons: >-
+    2026-12-11 e2e lessons (binding, from the Gate 3 windows): (1) the GSP
+    decode/prefill chunk is m=8368, not 8192; candidate shape guards and
+    workload definitions must cover the actual 8368-token chunk (the operator
+    is validated M=1..16384). (2) Token-trajectory or speculative
+    acceptance-length differences can fabricate large throughput/TPOT
+    gains; judge only paired runs with the same seed and verify token
+    identity (or use output_len=1 / greedy token-identical) before accepting
+    a throughput delta, recording acceptance length and output token counts.
+    docs/gate3_request.md and docs/gate3_window_checklist.md updated.
+  close_reason: >-
+    Historical (superseded by the 23:05-23:15 acceptance update; kept for the
+    record). Binding operator acceptance previously required the 70% roofline
+    util floor; measured
+    46-49% at prefill and 14% at decode, with profiling showing an AP-side
+    throughput limit that the bitwise contract prevents removing (no
+    split-token reductions, no MMA collapse). Re-scope Gate 1 target was met
+    (2.45-2.54% > 1.93%), operator speedup 1.33-1.46x, all operator precision
+    gates bitwise. Model QA (>=100-prompt, GSM8K, logprob) blocked by the
+    stopped-service rule. Outcome: REVISE, keep env OFF, integration proposal
+    on file; no further candidate is justified without a service window or a
+    policy decision on the util floor.
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=1"
+  host: 10.140.158.130
+  host_port: 49152
+  note: >-
+    Continuous stop window open. Never start/stop/signal the 0.5.22 service.
+    GPU1 taskset 96-111; run only when mx-smi shows it free.
+  service_lifecycle:
+    entrypoint: "/root/metax_sglang_start_0522.sh (patched 2026-12-11; backup .bak-20261211-zombie)"
+    stale_copy: "/root/metax_sglang/start_0522.sh (old, no patch; do not use or edit in a window)"
+    per_arm: "ACTION=status (record pidfile/supervisor/port/health/zombies) -> ACTION=stop -> ACTION=start -> ACTION=status; then locate the service child with pgrep -f 'python -m sglang.launch_server'"
+    supervisor: >-
+      Default SGLANG_USE_SUBREAPER=1; /root/kda-tasks/tools/subreaper_exec.py
+      (PR_SET_CHILD_SUBREAPER) fork/execs the service and reaps orphaned
+      sglang::schedul. The pidfile holds the supervisor PID; the service is
+      its child. Find it with pgrep -f 'python -m sglang.launch_server' and
+      use that PID for /proc/<pid>/environ and /proc/<pid>/maps;
+      ACTION=status's pidfile line is the supervisor and
+      ps --ppid <pidfile-pid> shows the service. Without the supervisor a
+      stop leaked ~19 zombies (one per TP rank); with it the single-test was
+      +0 (no-supervisor +1, supervisor +0, whole-group TERM +0). If start
+      fails on the supervisor (exec/prctl), use
+      SGLANG_USE_SUBREAPER=0 ACTION=start and record the fallback.
+    zombie_pidfile: "if the pidfile PID is Z, do not kill -0/kill; ACTION=start removes the stale pidfile and continues"
+    zombies: "never kill a zombie; PID 1 is sleep inf and does not reap; only a container restart clears them, and KDA sessions must not restart the container"
+    crash_recovery: "ACTION=status (record zombie delta) -> ACTION=stop -> ACTION=start; an interrupted arm is invalid unless confirmed clean"
+    scale: "395 zombies at 2026-12-11 (0 CPU/0 RSS); escalate past ~5000 or frequent Z pidfile"
+    evidence: "docs/gate3_window_checklist.md; docs/gate3_request.md service lifecycle; docs/gate3_result.md"
+  memory_numa_hygiene:
+    rule: "no numactl --membind=<single node> for service or bench; CPU taskset is allowed; single-node cgroup memory limits must be relaxed before TP8"
+    pre_start: "numactl --hardware; cat /sys/fs/cgroup/memory.max; free -g; cat /proc/pressure/memory; 8 scheduler ranks need ~100+ GB each"
+    during: "numastat -m; numastat -p <service-child-pid>; stop adding load when a node's free margin <10%; on dmesg oom-kill stop the arm, keep logs, report"
+    oom_aftermath: "audit container restart (uptime/PID 1), 49300/0.5.21 read-only (do not operate 49300), zombies/GPU/port/tree; coordinator decides restart; KDA sessions never restart the container"
+    script_audit: "workspace scripts contain no numactl/membind; remote_graph.sh uses taskset -c 96-111 only (allowed)"
+    evidence: "runs/gate3 memory capture; docs/gate3_result.md; docs/gate3_window_checklist.md"
+  status_note_memory_numa_hygiene: >-
+    Policy 8 (2026-12-11, host OOM): single-NUMA numactl --membind caused
+    the host OOM (task kezengxiang-muxi-dsv41-flash-w4a8-8card5-worker-0
+    exhausted node2). No membind for service/bench; CPU taskset allowed.
+    Pre-start numactl --hardware/cgroup memory.max/free -g/pressure; during
+    numastat -m/-p; stop at <10% node margin; after host OOM audit
+    container/49300/zombies/GPU/tree; only the coordinator restarts.
+    Script audit: scripts/ has no numactl/membind; remote_graph.sh uses
+    taskset only. No remote action; paused until 49152 go.
+operator:
+  name: mhc_pre
+  language: triton_or_mctlass
+  model: DeepSeek-V4.1-Flash-W4A8-PerChannel
+  reference_workspace: /home/tk/work_new/data/kda-tasks/mhc-pre-c550
+  deployed_evidence: >-
+    env-off mcoplib path to be identified; candidate-env trace shows the
+    Triton candidate at _fuse_kernel 46.9 ms + _stats_kernel 15.5 ms / 20
+    steps = 3.1 ms/step. Delayed-pre candidate_034 rejected for model QA
+    divergence (report §10.7.1).
+gates:
+  gate0: docs/gate0.md
+  gate1: docs/gate1.md
+  policy: "report §11.4: roofline util floor 70%, 85%/70%+5% operator-level, dispatch/cutlass, model QA equivalence."
+stop_conditions:
+  time_budget_min: 240
+  no_operator_gain_stop_min: 90
+  e2e_pass_bar_pct: 0.5
+  on_blocker: "record in STATUS.md and stop; do not fabricate"
+  no_service_control: true

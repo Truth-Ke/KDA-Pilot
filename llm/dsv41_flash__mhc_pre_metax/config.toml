@@ -1,0 +1,26 @@
+[task]
+slug = "dsv41_flash__mhc_pre_metax"
+arch = "c550"
+target_gpu = "MetaX C550"
+platform = "metax"
+family = "resume"
+kernel_family = "mhc_pre"
+model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
+model_slug = "dsv41_flash"
+entry_points = ["see docs/handover.md"]
+candidate_route = "resume"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+
+[selection]
+method = "resume previous KDA task mhc-pre-plain-c550 from docs/handover.md"
+
+[benchmark]
+warmup_runs = 10
+num_trials = 7
+use_isolated_runner = true
+primary_metric = "wall_us"
+secondary_metric = "event_us"
+
+[integration]
+status = "pending"
+note = "keep the candidate env-gated default OFF until Gate 3 passes"
