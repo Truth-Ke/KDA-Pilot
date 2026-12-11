@@ -85,7 +85,7 @@ Production rows only (13 rows, 7272 production calls = 6552 decode + 720 prefill
 
 ## Document status
 
-The bundle's floor-0.98 verdict is current. The following artifacts are retained byte-untouched; the table records their status relative to the bundle, including one command-path mismatch inside the frozen report:
+The bundle's floor-0.98 verdict is current. The following artifacts are retained byte-untouched, except `docs/decision.md`, which this review updates; the table records their status relative to the bundle, including one command-path mismatch inside the frozen report and one repo-level index mismatch:
 
 | Artifact | Recorded state | Treatment |
 |---|---|---|
@@ -96,6 +96,7 @@ The bundle's floor-0.98 verdict is current. The following artifacts are retained
 | `docs/run_log.md` | Historical run record | Historical; unchanged |
 | `config.toml [promotion] standalone_status` | `pending` | Unchanged by this review; promotion-state changes are outside this review |
 | `docs/decision.md` | Previously PROVISIONAL | Updated by this review to the qualified standalone decision |
+| `llm/_INDEX_metax.md` (Review status, line 9) | Still lists this task as `Provisional, comparable repeat due`; `llm/README.md` points readers to this index as the current MetaX task list | Stale for this decision: `docs/decision.md` records `PROMOTE (standalone, qualified)`. The index lies outside this review's two-path tracked diff and is intentionally untouched; refresh it in a separate repo-level change |
 
 ## Commands and expected outcomes
 
