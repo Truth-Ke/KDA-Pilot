@@ -1,0 +1,158 @@
+task:
+  name: indexer-score-stream-c550
+  objective: >-
+    Gate 0/1 of the DSV4.1 prefill int8 indexer score path. Gate 0 verified
+    the int8_mqa_logits flow; Gate 1 executed P2 (schedule_meta): operator
+    negative (0.56-0.68x), accepted. P4 (score+top-k streaming fusion) was
+    Gate-0'd and recorded negative on the e2e upper bound (<0.5%; harness
+    authored, not run); the indexer_k direction was Gate-0'd CPU-side and is
+    a fast negative (the named V3.2 pair is not deployed; the V4.1 fused
+    kernel is 0.005-0.086% of step time).
+  status: indexer_k_gate0_negative_2026-12-11
+target:
+  platform: metax
+  chip: C550
+  device_visibility: "CUDA_VISIBLE_DEVICES=5"
+  host: 10.140.158.130
+  host_port: 49152
+  note: "Single-instance only. GPU5 taskset 160-175; mx-smi free check before every run. Service never start/stop. SSH port 49152 since 2026-12-11 16:15 (old 49459 deprecated)."
+gates: {gate0: docs/gate0.md, gate1: docs/gate1.md, p4_gate0: docs/gate0_p4.md, indexer_k_gate0: docs/gate0_indexer_k.md}
+stop_conditions: {time_budget_min: 120, on_blocker: "record in STATUS.md and stop", no_service_control: true}
+# Policy 12 (2026-12-11, m=8368 lesson): every candidate needs an activation
+# plan + measured-shape coverage table before the next e2e.  No candidate is
+# currently queued for e2e (P2 negative); the entries below are the plan for
+# the only candidate that could go (the row_starts consumer fix, correctness).
+deployment_activation:
+  enable_way: >-
+    A candidate is enabled by exactly one switch (env or the one call-site
+    change) and is OFF by default. The row_starts consumer fix has no env yet;
+    if queued it will be one call-site switch with the deployed path as the
+    fallback. Rollback = revert the switch/file.
+  activation_proof:
+    - "per-call counters: for the score path, count int8_mqa_logits calls whose tile has (row_starts != 0) or a P2/consumer marker; expected > 0 in candidate, == 0 in baseline"
+    - "or a marker line in the launch log (e.g. 'indexer consumer: row_starts=1') emitted once per process"
+    - "or /proc/<pid>/maps for a new .so if the candidate ships one (call-site patches do not)"
+  measured_shape_source: >-
+    Server-side launch log `#new-token: <n>` distribution of the latest
+    start_0522 log (uniq -c | sort -nr), cross-checked with the production
+    trace. Benchmark request length != server token count: a 8192 request is
+    8368 tokens at the server (+176, +2.1%, GSP chat-template drift).
+  coverage_table:
+    - shape: "prefill chunk m = server #new-token (including 8368)"
+      covered: "yes - the score GEMM and the consumer fix are shape-agnostic (no allowlist guard)"
+      fallback: "the deployed consumer path (row_starts omitted) with the switch OFF"
+      evidence: "candidate counter > 0 on the measured #new-token value; baseline counter == 0"
+    - shape: "decode buckets / verify-draft M"
+      covered: "not touched by this candidate (decode path unchanged)"
+      fallback: "n/a"
+      evidence: "no decode call site modified"
+  uncovered_fallback: >-
+    Any shape not listed falls back to the deployed path; the fallback hit
+    counter must be recorded. An allowlist-based guard is forbidden without
+    the measured shape set.
+  gate3_precheck: >-
+    Before each arm: /proc/<pid>/environ (baseline candidate envs OFF /
+    candidate ON), maps or counters for the candidate module/marker,
+    `#new-token` histogram from the launch log, and the candidate's own hit
+    counter. Baseline must show zero hits; candidate must show hits on the
+    expected shape. An unactivated arm is invalid: stop immediately, fix the
+    guard/enablement, and never use that arm's metrics.
+# Policy §7 (2026-12-11): test evidence contract for every Gate 3/e2e.
+e2e_evidence_contract:
+  freeze: >-
+    Per window record: metax_sglang release + `git rev-parse HEAD` + `git
+    status --porcelain` (cleanliness) or the full diff; candidate patch
+    manifest + sha256; start-script sha256; image/container version;
+    torch/MACA/mcoplib versions; model/tokenizer checkpoint + revision;
+    quantization (W4A8 per-channel); TP/EP/DP=8/1/1; cache strategy
+    (hicache ratio/mode/write policy, radix); CUDA-graph settings (prefill
+    disabled, decode max bs=15); DSpark config; client
+    (sglang.benchmark.serving path/version, prompt set/IDs/lengths, seed,
+    temperature, request count, concurrency/arrival, warmup). A different
+    machine/date/restart is a new experiment; never merge old JSON.
+  result_row: >-
+    One normalized row per arm besides the raw JSON: framework_version/
+    commit, candidate_id, model, status, measurement_kind,
+    hardware{gpu_model,gpu_count,visible_devices}, workload{scenario,
+    input/output len p50/p95, num_prompts, request_rate, max_concurrency,
+    endpoint}, sla{max_p50_ttft_ms,max_p50_tpot_ms,min_success_rate,passed},
+    metrics{output_token_throughput,p50/mean/p99 TTFT/TPOT/E2E,
+    success_rate}, spec_decode{enabled,algorithm,num_steps,num_draft_tokens,
+    mean_accept_length,source real/simulated,acceptance_rate},
+    cache{prefix_cache_enabled,hit_rate,kv_cache_tokens,utilization},
+    server_command, benchmark_command, artifacts{server_log,raw_result,
+    help snapshot}. Failed arms stay in the same file.
+  metrics: >-
+    Output throughput = generated output tokens / explicitly timed elapsed
+    seconds with the success policy stated; TPOT = median (p50);
+    interactivity = 1000 / p50 TPOT (never the reciprocal of the mean or a
+    server-log rate); spec decode records the real acceptance (draft-only
+    vs golden) and DSpark block size separately from concurrency; simulated
+    acceptance is for operator-cost experiments only; server-log windows,
+    streaming TPOT and whole-request throughput are not interchangeable.
+  post_timing_proof: >-
+    After timing, take the candidate kernel's dispatch count or a short
+    trace for each expected phase/backend to prove the candidate actually
+    ran during the measurement; a fallback-only run with similar perf does
+    not count. Top-k/selection equivalence uses selected sets and integer
+    metadata (tie order is not equivalence); fix the tolerance before
+    reading the error.
+  order_and_records: >-
+    OFF-ON-OFF alternating order or repeated fresh starts; report the median
+    and spread over >=3 fresh rounds plus the A/A band; save per-request
+    records including failures/truncations, not only the summary. Pass is
+    still >=0.5% e2e and above the A/A paired band; SLA fields are recorded
+    for comparison, not a new veto.
+# Policy §5 (2026-12-11, immediate): PID/zombie hygiene for service windows.
+window_pid_hygiene:
+  entry: >-
+    /root/metax_sglang_start_0522.sh (root deployment entry, patched
+    2026-12-11). Do NOT use the source-tree copy
+    /root/metax_sglang/start_0522.sh (old, unpatched) and do not edit it
+    during a window.
+  rules:
+    - "Before every ACTION=start: ACTION=stop first (even if status says not running)."
+    - "If the pidfile PID is a Z zombie: do not kill -0 / kill it; ACTION=start detects Z and removes the stale pidfile."
+    - "Never kill a zombie; PID 1 is `sleep inf` and reaps nothing. Existing zombies are cleared only by a container restart; KDA/window sessions must not restart the container."
+    - "After any crash/watchdog kill: ACTION=status (record the zombie delta) -> ACTION=stop -> ACTION=start."
+    - "Record zombie counts at arm start and end in docs/gate3_result.md; a large intra-arm jump must be reported."
+  subreaper:
+    default: "SGLANG_USE_SUBREAPER=1 (since 2026-12-11 11:30)"
+    pidfile: "the pidfile now holds the SUPERVISOR pid, not the service; the service is its child"
+    service_pid: "pgrep -f 'python -m sglang.launch_server' (the supervisor cmdline does not contain this string)"
+    proc_checks: "/proc/<pid>/environ and /proc/<pid>/maps for activation MUST use the service child pid, not the pidfile supervisor pid"
+    status: "ACTION=status '== pidfile ==' shows the supervisor; use `ps --ppid <pidfile-pid>` to see the service"
+    stop: "stop recognizes subreaper_exec.py and TERMs the whole group; the supervisor ignores TERM, reaps, and exits in seconds with zero new zombies"
+    fallback: "if start fails and the log points at the supervisor (exec/prctl), run SGLANG_USE_SUBREAPER=0 ACTION=start /root/metax_sglang_start_0522.sh and record the fallback in gate3_result"
+    measured: "each stop without the supervisor leaks ~19 zombies (one per TP rank); unit test 2026-12-11: no supervisor +1, supervisor +0, whole-group TERM +0"
+# Policy §8 (2026-12-11): memory/NUMA hygiene after the host OOM at ~3 AM
+# (a task with single-node membind blew up node2).
+host_memory_safety:
+  forbid: >-
+    No `numactl --membind=<single node>` for the service or the bench; CPU
+    `taskset` is allowed but never combined with single-node memory binding.
+    If pod/cgroup pins memory to one node, the coordinator/user must relax it
+    before a TP8 service is started. Our scripts must not add --membind.
+  pre_start_record:
+    - "numactl --hardware (nodes and per-node memory)"
+    - "cat /sys/fs/cgroup/memory.max and free -g"
+    - "cat /proc/pressure/memory (if present)"
+    - "8x scheduler ranks are ~100+ GB/rank resident; confirm cgroup/node headroom fits"
+  runtime_monitor: >-
+    `numastat -m` and `numastat -p <server_pid>`; stop adding load when a
+    single node's headroom is below ~10%; on dmesg oom-kill stop the arm,
+    keep logs and report; never keep stressing.
+  post_oom: >-
+    After a host OOM audit first: container uptime/PID 1, 0.5.21 impact
+    (read-only; never touch 49300), zombies/GPU/ports/tree; do not restart
+    the service directly.
+  record: >-
+    Record the NUMA binding mode in gate3_result; if the binding cannot be
+    relaxed, do not run the 8-card TP8 baseline in that environment.
+  our_audit_2026_12_11: >-
+    No numactl/membind/numastat anywhere in this task's scripts; run
+    commands use only `taskset -c 160-175` (CPU affinity) and
+    `CUDA_VISIBLE_DEVICES=5` for single-GPU microbenchmarks, not the TP8
+    service.
+
+
