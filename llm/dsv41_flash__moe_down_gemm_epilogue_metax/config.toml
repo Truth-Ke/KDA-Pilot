@@ -1,0 +1,25 @@
+[task]
+slug = "dsv41_flash__moe_down_gemm_epilogue_metax"
+arch = "c550"
+target_gpu = "MetaX C550"
+platform = "metax"
+family = "gemm"
+kernel_family = "moe_down_gemm_sum_epilogue"
+model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
+model_slug = "dsv41_flash"
+entry_points = ["srt/layers/moe/moe_runner/triton_utils/fused_moe.py (down GEMM epilogue + moe_sum_reduce)", "mcoplib moe_sum_reduce.cu (baseline reduce)"]
+candidate_route = "mctlass_ex_epilogue"
+shape_source_json = "docs/gap0.md"
+workloads_json = "docs/gap0.md"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+[selection]
+method = "new candidate from nv->metax gap audit GAP-MOE-01 (CPU-only Gate 0 first)"
+dataset = "M=176/2539/8368/16384 down-GEMM rows; prefill 2539 tokens/14 req"
+note = "Measured 1.17% prefill share (moe_sum_reduce 5.04 ms/step in the 20-step EXTEND window). Public mctlassEx currently exposes W4A16 only; Gate 0 must prove an epilogue/output-mode hook before any kernel work."
+[build]
+language = "mctlass_ex_or_mcotin"
+note = "No candidate until the vendor surface is confirmed; otherwise convert to a vendor/mcoplib integration request."
+[promotion]
+standalone_status = "not_started"
+[integration]
+status = "not_started"

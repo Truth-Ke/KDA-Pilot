@@ -1,0 +1,25 @@
+[task]
+slug = "dsv41_flash__indexer_consume_candidate_scan_metax"
+arch = "c550"
+target_gpu = "MetaX C550"
+platform = "metax"
+family = "attention"
+kernel_family = "prefill_consume_candidate_only_scoring"
+model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
+model_slug = "dsv41_flash"
+entry_points = ["srt/layers/attention/dsv4/v41_indexer/dense_blocks.py (_consume_prefill_blocks)", "v41_indexer/scoring.py (score_tiles)"]
+candidate_route = "mcTriton_or_mctlass_int8_scorer"
+shape_source_json = "docs/gap0.md"
+workloads_json = "docs/gap0.md"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+[selection]
+method = "new candidate from nv->metax gap audit GAP-IDX-01 (CPU-only Gate 0 first)"
+dataset = "128K single-request consume (lc>=32768 gate); 8K/15K are ineligible"
+note = "Estimated 2.8% of 128K prefill; must be replaced by a coordinator-run 128K trace/counter before building the int8 scorer. Does not modify topk_among_blocks/selection (owned by prefill_sparse_attn P1)."
+[build]
+language = "mcTriton_or_mctlass"
+note = "Gate 0 golden-formula work first; no GPU until the coordinator assigns a long1 trace slot."
+[promotion]
+standalone_status = "not_started"
+[integration]
+status = "not_started"

@@ -1,0 +1,13 @@
+task: dsv41_flash__moe_down_gemm_epilogue_metax
+platform: metax
+arch: c550
+mode: cpu_only_gate0_first
+policy:
+  gpu: only after coordinator assigns a single-GPU operator slot
+  service: forbidden (coordinator owns windows)
+  rules_doc: llm/docs/metax_kernel_optimization_rules.md
+  no_handwritten_cuda_candidate: true
+deliverables:
+  - docs/gap0.md (identity, call chain, golden formula, M grid, go/no-go)
+  - docs/plan_gate1_gate3.md
+  - docs/handoff.md
