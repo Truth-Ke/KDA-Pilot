@@ -1,0 +1,33 @@
+[task]
+slug = "dsv41_flash__nv_metax_gap_audit_metax"
+arch = "c550"
+target_gpu = "MetaX C550"
+platform = "metax"
+family = "audit"
+kernel_family = "nv_to_metax_migration_gap_audit"
+model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
+model_slug = "dsv41_flash"
+entry_points = ["cross-repo source diff: nv_sglang vs metax_sglang operator implementations"]
+candidate_route = "none_cpu_only"
+shape_source_json = "docs/gap_matrix.md"
+workloads_json = "docs/gap_matrix.md"
+rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
+
+[selection]
+method = "CPU-only audit; no GPU, no service, no candidate kernel in this task"
+dataset = "production trace shares from data/dsv41_flash_metax_v0522_report.md and the existing task evidence"
+note = "Produces ranked Gate 0 dossiers for unowned nv->metax gaps; hands candidates to existing task owners or new tasks. Never duplicates an owned direction."
+
+[build]
+language = "none"
+note = "CPU-only source audit; no build stage."
+
+[benchmark]
+note = "No benchmark in this task; evidence is source/trace based."
+
+[promotion]
+standalone_status = "n/a"
+
+[integration]
+status = "not_started"
+note = "This task does not integrate; it produces dossiers for owners."

@@ -1,0 +1,15 @@
+task: dsv41_flash__nv_metax_gap_audit_metax
+platform: metax
+arch: c550
+mode: cpu_only_source_audit
+policy:
+  gpu: forbidden
+  service: forbidden
+  ssh: read-only if a container is available; no rsync of task dirs
+  ai_infra_skills: read /home/tk/work_new/data/AI-Infra-Auto-Driven-SKILLS/README.md for evidence schema
+  rules_doc: llm/docs/metax_kernel_optimization_rules.md
+deliverables:
+  - docs/gap_matrix.md (ranked by production trace share; file:line both sides; portability verdict)
+  - docs/dossier_<gap>.md (Gate 0 dossier for the top 2 unowned gaps)
+  - docs/handoff.md (owner assignment proposal; no code integration)
+acceptance: every gap must be either unowned (no existing dsv41_flash__* task covers it) or explicitly handed off with the owner named.
