@@ -32,8 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "afb352f1481c3f3402fc9b3757c7569d38760720442986ac3d1603bca589dad1",
-  "current_head": "2113cf805343ef2ad7f46ba41b64465668cf83d0",
+  "content_sha256": "f06420c7ba9005fd77ededfe4008efcd5d490115a0267c79924047aaa8313224",
+  "current_head": "ebf0cfaff9fe6cbab300bac0899fe0b275546ff9",
+  "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
       "path": "bench/workloads.json",
@@ -47,23 +48,23 @@
     },
     {
       "path": "docs/evidence/classifier_dispatch_audit.md",
-      "sha256": "d5c3170e5f2aee13f6dfb74590e6b95967a7406b2b379cde9a9c1f01a2c1ff66",
-      "size": 3777
+      "sha256": "202aa621e08cbba710d602a17d62cb86166dcafcfd08d5f895197c020dac34d2",
+      "size": 5358
     },
     {
       "path": "docs/evidence/consistency_check_20261214.json",
-      "sha256": "df2a3e1230a88c1f2bb689d710d1e6018ed5a76740cde15c9c8b883b7b1dad94",
-      "size": 1177
+      "sha256": "a01b04d6057e1f95943ee08e47de6bfdd65ed4583541d33b529cf5f5f1d5a7e1",
+      "size": 1324
     },
     {
       "path": "docs/evidence/final_blocked_vendor_audit.md",
-      "sha256": "8cdc531cd16e7cc267b75d32c409337cca8307d4e10b41a0fc02f2f258cf85cf",
-      "size": 6451
+      "sha256": "74b2987e66029ab730a3094b24ed1efb399ed9825b89664a2c91af622e541f93",
+      "size": 6571
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
-      "sha256": "86bcabd0d5b31c1432edcec9ddcb95c2ab3204847b2ed6f6a36893ed234a3615",
-      "size": 13663
+      "sha256": "072e872547838b2046960cc6aa3f10327d21e7cf193f8d08030b37f2db78091a",
+      "size": 14241
     },
     {
       "path": "docs/evidence/oracle_contract_audit.md",
@@ -82,13 +83,13 @@
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "027720f9650cd604d6333d6b3413932e1979f893d58eebdab3907dda3e8f3f71",
-      "size": 49088
+      "sha256": "387d7707bcfc57cf71a9f4fa450057f072c41830fd6c1c6a577fabced03e86fe",
+      "size": 48296
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "a5986d2c4dd6831ac66d0a180ac0152bc033ca06f7c6d543e32371b7dab0d31a",
-      "size": 18075
+      "sha256": "83e6708c57c14941fb46de5b6df0dadd3db645e83c99712773f579d07f6c161f",
+      "size": 21965
     },
     {
       "path": "docs/evidence/wiki_queries_20261214.md",
@@ -107,13 +108,13 @@
     },
     {
       "path": "docs/gate2_harness_spec.md",
-      "sha256": "9ca7b8f014a8462b44488af01605d55423388bc6ac7b60cddcbe06932e1171cc",
-      "size": 12242
+      "sha256": "4c1f3cdf9951a4eb6b7cb89d231d1ba7cf010595684b666cb63603511a6bfd20",
+      "size": 12505
     },
     {
       "path": "docs/golden_oracle.md",
-      "sha256": "cec9a16d98ebefccb743cec45ce4d791f91a181a24799224ddbd5f7daef522c7",
-      "size": 7642
+      "sha256": "3853e1c7d0ef2f996ac68f244a35c500d96eec54cead6c75c44c0793da78b424",
+      "size": 8004
     },
     {
       "path": "docs/handoff.md",
@@ -127,8 +128,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "05d9e6fbed8c318a4ab0ed28296a0b66125840c6aad9034220eb6daa3e30e245",
-      "size": 23998
+      "sha256": "b5be6001bdfef91832731cae216f4496563de435819d65b5ae8a9fec527ed0d3",
+      "size": 28223
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -142,8 +143,8 @@
     },
     {
       "path": "docs/vendor_request_moe_down_gemm_epilogue.md",
-      "sha256": "b349a01f84e43ff60642d26af6d70aaea77688fe85c79107f08517e62f338a9a",
-      "size": 18036
+      "sha256": "557b79574c83cb96385bb1f70bcbff208abd57726d96284a5baa9282de29e806",
+      "size": 18367
     },
     {
       "path": "docs/workloads.md",
@@ -162,18 +163,18 @@
     },
     {
       "path": "tools/audit_no_gpu.py",
-      "sha256": "1acd72c672443248b8e6844523897cff87bd15315c1cb7834932913648a34421",
-      "size": 5653
+      "sha256": "99f5324ac93d129f173edfd66e020b932e5fbb29a04a46bac27041d7ac544574",
+      "size": 6567
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "993029bb826b6ef6c7db05c5758cb772c1f7f0c50aeb16d065f65e9ac87fbfc7",
-      "size": 6105
+      "sha256": "6e1579bfcb90a09ad303ea4a77beb8d4296258670c70809601be0d6a70974f82",
+      "size": 6477
     },
     {
       "path": "tools/check_consistency.py",
-      "sha256": "5a50e3f6fdd69df99a7c3523735d4aaff4e18462c9fa2c2e1c1c88c59bbcd7ea",
-      "size": 8608
+      "sha256": "13dc70969e1f0f1630e694738fffec07ce43b9d6bc2ecf93d564612e62f71968",
+      "size": 9630
     },
     {
       "path": "tools/classify_vendor_surface.py",
@@ -227,8 +228,8 @@
     },
     {
       "path": "tools/golden_oracle.py",
-      "sha256": "121140fa24916982a129137644ff3a4381bc67efb9b9e0bb905f2a4430a942f8",
-      "size": 17567
+      "sha256": "f2add64b0ca6c5923c99ef2e5ea92792c88efdd6a6cee5ce9acfaf076f5a11bf",
+      "size": 18434
     },
     {
       "path": "tools/golden_vectors.json",
@@ -237,13 +238,13 @@
     },
     {
       "path": "tools/test_audit_no_gpu.py",
-      "sha256": "178e9b9c69f1ef936a9c726acd942f42d40ea1adc42c6bd99c707d0db636305c",
-      "size": 4207
+      "sha256": "6e3477fe5b7ccb5f89356924c3e7de5e4b26ad11121f9b814949726420dc3106",
+      "size": 4408
     },
     {
       "path": "tools/test_check_consistency.py",
-      "sha256": "4ba4e9074a0b720a0ebd07ee90409fe21161a573f07a0fa7a9d6939274743e82",
-      "size": 3856
+      "sha256": "14f553a3abe99b275c3d4ff905801b918905a2fda8bacc1f64d1da2a439e11e6",
+      "size": 5336
     },
     {
       "path": "tools/test_classify_vendor_surface.py",
@@ -252,8 +253,8 @@
     },
     {
       "path": "tools/test_golden_oracle.py",
-      "sha256": "0145b47f39a71fd1cf76e1f83e28e9c61933204cb201ed355bdf5992e5437622",
-      "size": 20270
+      "sha256": "982fc020ea0e3fe19936ae1f215ab60ffd2a8a7083743336d3a434da9e31cee0",
+      "size": 22074
     },
     {
       "path": "tools/test_validate_workloads.py",
@@ -262,8 +263,8 @@
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
-      "sha256": "cac32fe7b2efd90efd7251b20edf082253e3073138426be7dc4e1f1c790a55dc",
-      "size": 11773
+      "sha256": "fbaf2b8066e03173487087f2e63bf5908703b3f1f67025ece931d82979cc5d9f",
+      "size": 17520
     },
     {
       "path": "tools/validate_workloads.py",
@@ -272,11 +273,11 @@
     },
     {
       "path": "tools/verify_gate0_evidence.py",
-      "sha256": "f322c74f4bc62fe7dc5c870d7912ac1a81cbda6a6587285b63e8abd7407cd0de",
-      "size": 35623
+      "sha256": "6f66bef79a5702448cdd3b1696281f1867e628b63bc2887b8190a01d0b6b6e98",
+      "size": 37115
     }
   ],
-  "generated_at": "2026-12-14T09:35:56.503407+00:00",
+  "generated_at": "2026-12-14T10:37:21.540551+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -305,6 +306,8 @@
   "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex logs retained for provenance. .humanize/ round state and ephemeral caches are excluded.",
   "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* values are reported external provenance, not Gate 1A measurements.",
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
-  "worktree_status": [],
+  "worktree_status": [
+    "M docs/evidence/artifact_manifest_20261214.json"
+  ],
   "worktree_status_note": "captured immediately before this manifest was written. All hashed package files were clean at that moment; the manifest excludes itself, so regenerating it does not appear as a modification in this recorded status."
 }
