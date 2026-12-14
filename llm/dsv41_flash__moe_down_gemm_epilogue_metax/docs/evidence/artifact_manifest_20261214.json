@@ -32,8 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "742ccd1755b62bcf985862ee703d62c7f494c423cbf931a7d055cbc48dcfca9b",
-  "current_head": "d774cb466b463c3806b94328caea73b00f848516",
+  "content_sha256": "ef12e3c50524e61cf8f87355534af44e5596f218d57b6dcc52d230a8c939158f",
+  "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusion lets the process log record the final aggregate without changing it.",
+  "current_head": "d01384045a1fc108313166b6917aa05e4853f5fd",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -163,18 +164,18 @@
     },
     {
       "path": "tools/audit_no_gpu.py",
-      "sha256": "99f5324ac93d129f173edfd66e020b932e5fbb29a04a46bac27041d7ac544574",
-      "size": 6567
+      "sha256": "ae2916236e658d194c7c2a708259e2c60e1c422a62d25d4c3ffcfb5a2c655a7a",
+      "size": 6871
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "6e1579bfcb90a09ad303ea4a77beb8d4296258670c70809601be0d6a70974f82",
-      "size": 6477
+      "sha256": "7aed50dce283aa858e7c9222a6146738440a4dde868bf6fa80f7d5e68c39fd1f",
+      "size": 7445
     },
     {
       "path": "tools/check_consistency.py",
-      "sha256": "13dc70969e1f0f1630e694738fffec07ce43b9d6bc2ecf93d564612e62f71968",
-      "size": 9630
+      "sha256": "ed94eadb1d8bfdc1df00ad2ce38b19352ef61ad8e62bb5074a06b67c0217794a",
+      "size": 9680
     },
     {
       "path": "tools/classify_vendor_surface.py",
@@ -238,13 +239,18 @@
     },
     {
       "path": "tools/test_audit_no_gpu.py",
-      "sha256": "6e3477fe5b7ccb5f89356924c3e7de5e4b26ad11121f9b814949726420dc3106",
-      "size": 4408
+      "sha256": "8ffeddb872c8f258cf9cd6aa94d64e5d0656b1801ea08da5d19777408a193cf5",
+      "size": 4599
+    },
+    {
+      "path": "tools/test_build_artifact_manifest.py",
+      "sha256": "ddae039786003d04713c12851cbe2c58fed2e2e053f65b2ab4c83efbacbff52f",
+      "size": 5211
     },
     {
       "path": "tools/test_check_consistency.py",
-      "sha256": "14f553a3abe99b275c3d4ff905801b918905a2fda8bacc1f64d1da2a439e11e6",
-      "size": 5336
+      "sha256": "d94a9b4ab7db88db2e53c7d6604ede25d7a6eae20505670ad48d1209166735e1",
+      "size": 5704
     },
     {
       "path": "tools/test_classify_vendor_surface.py",
@@ -263,8 +269,8 @@
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
-      "sha256": "fbaf2b8066e03173487087f2e63bf5908703b3f1f67025ece931d82979cc5d9f",
-      "size": 17520
+      "sha256": "54262d05f4ca61e264a7b6820bb9af82e9f5b1b03ba9fcf204c326109524978b",
+      "size": 17601
     },
     {
       "path": "tools/validate_workloads.py",
@@ -273,11 +279,11 @@
     },
     {
       "path": "tools/verify_gate0_evidence.py",
-      "sha256": "6f66bef79a5702448cdd3b1696281f1867e628b63bc2887b8190a01d0b6b6e98",
-      "size": 37115
+      "sha256": "88469666a3fb755cdff933ef9e957afa5d4cfdb17e905fb5e4bc0994f3873d9c",
+      "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T10:37:29.875203+00:00",
+  "generated_at": "2026-12-14T10:50:46.116432+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
