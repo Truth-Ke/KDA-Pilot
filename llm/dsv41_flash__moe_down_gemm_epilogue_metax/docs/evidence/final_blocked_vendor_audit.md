@@ -21,9 +21,10 @@ is addressed below.
 
 1. **Stale manifest / incomplete worktree status.** Rebuilt
    `docs/evidence/artifact_manifest_20261214.json` after all edits. It now
-   hashes every tracked package file and separately hashes the cited raw
-   `.humanize/kernel-agent/codex_*_audit.log` files (`cited_audit_logs`,
-   untracked by policy). The manifest records the live `worktree_status`.
+   hashes every tracked package file and separately hashes the raw Codex logs
+   retained for provenance (including the cited audit logs) in
+   `cited_audit_logs` (untracked by policy). The manifest records the live
+   `worktree_status`.
 2. **"SHA-256 of every deliverable" overclaim.** `docs/handoff.md` now states
    the exact scope: tracked Gate 1A deliverables under `tools/`, `bench/`,
    `docs/`, plus `prompt.md`, `task.yaml`, `config.toml`, plus the cited audit

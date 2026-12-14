@@ -58,10 +58,10 @@ Completed artifacts:
   gates.
 - `docs/evidence/artifact_manifest_20261214.json`: SHA-256 of every tracked
   Gate 1A deliverable under `tools/`, `bench/`, and `docs/`, plus
-  `prompt.md`, `task.yaml`, and `config.toml`, plus the cited raw
-  `.humanize/kernel-agent/codex_*_audit.log` files. It excludes itself (it
-  cannot hash its own bytes), the `.humanize/` round state, and ephemeral
-  caches.
+  `prompt.md`, `task.yaml`, and `config.toml`, plus the raw Codex logs
+  retained for provenance (including the cited audit logs). It excludes
+  itself (it cannot hash its own bytes), the local loop round state, and
+  ephemeral caches.
 - `docs/evidence/verify_gate0_local_20261214.json`,
   `docs/evidence/wiki_queries_20261214.md`,
   `docs/evidence/workloads_validation_20261214.json`.

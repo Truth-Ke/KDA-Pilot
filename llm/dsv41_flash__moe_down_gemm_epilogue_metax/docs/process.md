@@ -384,7 +384,7 @@ python3 tools/verify_gate0_evidence.py ...  -> overall PASS, exit 0
 python3 tools/validate_workloads.py ...     -> PASS (document arithmetic checked)
 python3 tools/audit_no_gpu.py ...           -> PASS, attempted 0, quoted 5,
                                                statement 7, historical 5
-python3 tools/build_artifact_manifest.py    -> 48 files + 3 cited audit logs
+python3 tools/build_artifact_manifest.py    -> 48 files + 4 raw Codex logs
 python3 tools/check_consistency.py ...      -> PASS
 ```
 
