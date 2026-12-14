@@ -520,7 +520,7 @@ Commands and results:
 
 ```text
 python3 -m unittest discover -s tools -p 'test_*.py'
-  -> Ran 117 tests ... OK
+  -> Ran 118 tests ... OK
 python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
   --json-out docs/evidence/verify_gate0_local_20261214.json \
   --md-out docs/evidence/verify_gate0_local_20261214.md
