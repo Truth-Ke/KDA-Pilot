@@ -16,6 +16,34 @@
   "historical_count": 5,
   "hits": [
     {
+      "classification": "quoted",
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/final_blocked_vendor_audit.md",
+      "line": 40,
+      "pattern": "\\bmx-smi\\b",
+      "text": "historical W1/W2a context, not Gate 1A evidence; its `mx-smi` pre-check and"
+    },
+    {
+      "classification": "statement",
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/probe_summary_49477_20261214.md",
+      "line": 8,
+      "pattern": "\\bdocker exec\\b",
+      "text": "command, no service action, no docker exec into other containers, no file"
+    },
+    {
+      "classification": "statement",
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/probe_summary_49477_20261214.md",
+      "line": 31,
+      "pattern": "\\bsglang\\.launch_server\\b",
+      "text": "sglang.launch_server --model-path"
+    },
+    {
+      "classification": "statement",
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/probe_summary_49477_20261214.md",
+      "line": 200,
+      "pattern": "\\bdocker exec\\b",
+      "text": "No GPU command, no service action, no docker exec into other containers, no"
+    },
+    {
       "classification": "statement",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md",
       "line": 4,
@@ -58,6 +86,13 @@
       "text": "- No service start/stop/signal, no docker exec into other containers."
     },
     {
+      "classification": "quoted",
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gate2_harness_spec.md",
+      "line": 23,
+      "pattern": "\\bmx-smi\\b",
+      "text": "`mx-smi`), with the deployed service stopped by the coordinator. No service"
+    },
+    {
       "classification": "statement",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md",
       "line": 6,
@@ -94,10 +129,10 @@
     },
     {
       "classification": "quoted",
-      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gate2_harness_spec.md",
-      "line": 23,
-      "pattern": "\\bmx-smi\\b",
-      "text": "`mx-smi`), with the deployed service stopped by the coordinator. No service"
+      "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/plan_gate1_gate3.md",
+      "line": 89,
+      "pattern": "\\bservice (start|stop|restart)\\b",
+      "text": "id + PCI bus id + UUID recorded per `RULES` \u00a76). No service start/stop."
     },
     {
       "classification": "historical",
@@ -148,7 +183,7 @@
     "\\bkill -",
     "\\bservice (start|stop|restart)\\b"
   ],
-  "quoted_count": 5,
+  "quoted_count": 7,
   "root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax",
   "scanned_executable_files": [
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/bench/workloads.json",
@@ -177,19 +212,25 @@
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/status_resume_20261214.md"
   ],
   "scanned_quoted_files": [
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/classifier_dispatch_audit.md",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/final_blocked_vendor_audit.md",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/oracle_contract_audit.md",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/probe_summary_20261213.md",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/probe_summary_49477_20261214.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/verify_gate0_local_20261214.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/evidence/wiki_queries_20261214.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gate2_harness_spec.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/golden_oracle.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/plan_gate1_gate3.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/process.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/reentry_checklist.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/vendor_request_moe_down_gemm_epilogue.md",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/workloads.md"
   ],
   "schema": "kda-no-gpu-audit-v2",
-  "scope_note": "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: the listed docs, split into quoted, statement, and historical hits. Excluded metadata files present in the tree: ['config.toml', 'task.yaml', 'prompt.md', 'launch.sh']; declared but absent: none. They are task metadata, not artifacts executed in this run. prompt.md states the CPU-only policy, which is a constraint, not an action. This is a scope check, not a package-wide proof.",
+  "scope_note": "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: every docs/**/*.md file plus any --quoted-file path, split into quoted and statement hits; the explicitly historical log is counted separately. Excluded metadata files present in the tree: ['config.toml', 'task.yaml', 'prompt.md', 'launch.sh']; declared but absent: none. They are task metadata, not artifacts executed in this run. prompt.md states the CPU-only policy, which is a constraint, not an action. This is a scope check, not a package-wide proof.",
   "statement": "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). No GPU slot was requested or used in Gate 1A. Prose mentions that are not quotations are counted as statements; the pre-Gate-1A status log is counted as historical context. This is a scope check, not a package-wide proof.",
-  "statement_count": 7
+  "statement_count": 10
 }
