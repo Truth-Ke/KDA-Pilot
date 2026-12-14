@@ -771,3 +771,30 @@ process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-120 — Round 10 review fix (generator output default)
+
+The Round 10 review found that `tools/generate_workloads.py` anchored the
+grid-source and validation-JSON defaults to the task root but left the
+`--output` default CWD-relative, so running from another directory wrote a
+stray manifest. Fix:
+
+- Added `DEFAULT_OUTPUT = TASK_ROOT / "bench" / "workloads.json"` and used it
+  as the `--output` default.
+- Added `tools/test_generate_workloads.py`:
+  `test_default_output_is_task_root_anchored` asserts the absolute
+  task-root path; `test_outside_cwd_run_reproduces_the_frozen_manifest` runs
+  the generator from a temporary cwd with an explicit output and verifies the
+  bytes equal the frozen manifest with no stray `bench/workloads.json`.
+
+Checks: 127 tests OK; verifier PASS; workload validator PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+The artifact bytes changed (generator, new test), so the stable manifest
+aggregate moves from `2fcd8e0e...` to
+`3d15c8812bbe240583e1a2c9ce9982b7159959b1ade970f12b5491ed0a8eb078`
+(52 files because the new test is hashed); its generation HEAD and first
+manifest commit are recorded after that commit.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.

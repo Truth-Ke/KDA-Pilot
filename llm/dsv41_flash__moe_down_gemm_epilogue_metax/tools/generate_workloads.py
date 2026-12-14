@@ -20,6 +20,7 @@ from pathlib import Path
 TASK_ROOT = Path(__file__).resolve().parent.parent
 GRID_SOURCE = TASK_ROOT / "bench" / "provenance" / "official_api_compare_shapes.txt"
 VALIDATION_JSON = TASK_ROOT / "bench" / "provenance" / "validate_full.json"
+DEFAULT_OUTPUT = TASK_ROOT / "bench" / "workloads.json"
 UPSTREAM_GRID_SOURCE = "dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py (external lineage, not read at runtime)"
 UPSTREAM_GRID_SOURCE_SHA256 = "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8"
 UPSTREAM_VALIDATION_JSON_SHA256 = "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4"
@@ -87,7 +88,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grid-source", type=Path, default=GRID_SOURCE)
     parser.add_argument("--validation-json", type=Path, default=VALIDATION_JSON)
-    parser.add_argument("--output", type=Path, default=Path("bench/workloads.json"))
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
 
     grid = parse_grid(args.grid_source)
