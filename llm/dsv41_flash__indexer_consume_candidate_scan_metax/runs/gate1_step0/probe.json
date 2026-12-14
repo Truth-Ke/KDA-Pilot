@@ -1,0 +1,61 @@
+{
+ "torch": "2.10.0+metax3.10.0.4.dsv41",
+ "triton": "3.6.0",
+ "device_count": 1,
+ "device_name": "MetaX C550-PL",
+ "device_capability": [
+  8,
+  0
+ ],
+ "device_props": {
+  "multi_processor_count": 104,
+  "total_memory": 68283269120
+ },
+ "cases": [
+  {
+   "case": "int8_kn_M64_N64_K128",
+   "ok": true,
+   "exact": 4096,
+   "total": 4096,
+   "max_abs": 0,
+   "out_dtype": "torch.int32"
+  },
+  {
+   "case": "int8_nk_trans_M64_N64_K128",
+   "ok": true,
+   "exact": 4096,
+   "total": 4096,
+   "max_abs": 0,
+   "out_dtype": "torch.int32"
+  },
+  {
+   "case": "int8_heads32_N64_K128",
+   "ok": true,
+   "exact": 2048,
+   "total": 2048,
+   "max_abs": 0,
+   "out_dtype": "torch.int32"
+  }
+ ],
+ "asm": {
+  "available": true,
+  "asm_keys": [
+   "llir",
+   "mcfatbin",
+   "mlir",
+   "source",
+   "ttgir",
+   "ttir"
+  ],
+  "ttgir": {
+   "has_i8_mma": true,
+   "has_lds_trans": false,
+   "has_mxc_mma": false
+  },
+  "llir": {
+   "has_i8_mma": true,
+   "has_lds_trans": false,
+   "has_mxc_mma": true
+  }
+ }
+}

@@ -1,0 +1,128 @@
+# Process log — dsv41_flash__indexer_consume_candidate_scan_metax
+
+Append-only log of commands, outputs, and decisions. Started 2026-12-14
+15:49 CST on resume from the KDA operator handover.
+
+**Mode: CPU-only.** No GPU work, no service start/stop/signal, no SSH/remote
+write, no shared-tree change. GPU gates stay BLOCKED until the coordinator
+confirms recovery from the container GPU queue-subsystem incident and assigns
+a physical single-GPU operator slot.
+
+## 1. Read order (as instructed)
+
+1. `prompt.md` — GAP-IDX-01 candidate-only prefill consume scoring; CPU-only
+   Gate 0 first; no GPU/service until coordinator; do not modify
+   `topk_among_blocks`/selection (P1); coordinate with `indexer_score_stream`.
+2. `docs/handover.md` — **does not exist**. The task's handover artifact is
+   `docs/handoff.md` (Gate 0 complete; resume checklist; coordinator actions).
+   Noted; used `docs/handoff.md` instead.
+3. `docs/process.md` — did not exist; created by this session (this file).
+4. `task.yaml` — `mode: cpu_only_gate0_first`; GPU only after coordinator slot;
+   service forbidden; deliverables `docs/gap0.md`, `docs/plan_gate1_gate3.md`,
+   `docs/handoff.md`; no hand-written CUDA candidate.
+5. Dossier/gap materials named by `prompt.md`:
+   - `.../dsv41_flash__nv_metax_gap_audit_metax/docs/dossier_prefill_consume_candidate_scan.md`
+   - same task's `docs/gap_matrix.md` (row GAP-IDX-01) and `docs/handoff.md`,
+     `docs/process.md`.
+6. Task artifacts: `docs/gap0.md` (898 lines), `docs/plan_gate1_gate3.md`
+   (468 lines), `docs/run_log.md`, `docs/baseline_source.md`,
+   `bench/workloads.json`, `solution/candidate_scores.py`,
+   `scripts/gate1_step0_probe.py`, `scripts/run_gpu7.sh`,
+   `scripts/resync_after_container.sh`, `runs/gate1_step0/probe.json`.
+7. `llm/docs/metax_kernel_optimization_rules.md`,
+   `llm/docs/standalone_llm_benchmark.md`,
+   `llm/docs/llm_correctness_contract.md`, `config.toml`.
+
+## 2. State found on resume
+
+- Gate 0 complete: deployed consume path is a second full-width int8 score
+  pass on ratio-1 consumer layers 24/28/32/36; candidate-only formula and
+  gate `lc >= 32,768` derived; 128K trace/counter still missing; conditional
+  GO.
+- Gate 1 Step 0 partial PASS (earlier window, GPU7): mcTriton int8 `tl.dot` is
+  bit-exact on xcore1004 for B `[K,N]` and `tl.trans(B [N,K])`; LLIR has the
+  integer MMA and no `lds_trans` (`runs/gate1_step0/probe.json`).
+- Container incident: service stopped; all 8 cards reported
+  `Not Available(Metaxlink AER UE...)`; MACA queue subsystem stuck
+  (`mxc_queue_acquire failed`). No service start attempted by this task.
+- `.humanize/kernel-agent/refined-plan.md` existed but was unfilled template +
+  raw draft from an interrupted run (placeholder scan found `<Plan Title>`,
+  `<First criterion>`, etc.). Archived to
+  `.humanize/kernel-agent/refined-plan.interrupted-template-residue.md`
+  (sha256 `7613b15abfe0d2476bf1a2b2bb8d59c9a4f444bc0724882135d68bf21685880b`)
+  before regeneration.
+
+## 3. Gen-plan execution (2026-12-14 15:31–15:49)
+
+1. `validate-gen-plan-io.sh --input .humanize/kernel-agent/draft.md --output
+   .humanize/kernel-agent/refined-plan.md --direct` → `VALIDATION_SUCCESS`
+   (exit 0).
+2. Relevance check via the `humanize:draft-relevance-checker` agent →
+   `RELEVANT` (draft matches this exact task/worktree; only minor note that
+   `llm/docs/metax_bench_common/` is absent).
+3. Codex first-pass analysis via `ask-codex.sh --codex-model
+   deepseek-v41-flash-1017:max --codex-timeout 2400` → exit 0, 552 s,
+   153-line structured analysis (CORE_RISKS / MISSING_REQUIREMENTS /
+   TECHNICAL_GAPS / ALTERNATIVE_DIRECTIONS / QUESTIONS_FOR_USER /
+   CANDIDATE_CRITERIA), saved at
+   `.humanize/skill/2026-12-14_15-36-44-277787-68915faa/output.md`
+   (sha256 `38fda7bc56b7f570702855d021f02c6aae5a2eb94765ea879581f6a61493bc27`).
+   - The script warned that merged config `codex_model=deepseek-v41-flash-1017`
+     lacks a `gpt-`/`o[0-9]` prefix and `effort=max` is outside its validation
+     list, but the explicit caller preset was used
+     (`model=deepseek-v41-flash-1017 effort=max`) and the call succeeded.
+     **No HTTP 400 / endpoint rejection occurred; no plain-text fallback was
+     needed.**
+   - The first attempt failed at shell level (background eval quoting,
+     `unexpected EOF`), not at the endpoint; retried with a scratch prompt
+     file `/tmp/codex_prompt_idx01.txt` (22,516 B) and it succeeded.
+4. Direct mode: no convergence rounds (per skill rules), status
+   `partially_converged`.
+5. Regenerated `.humanize/kernel-agent/refined-plan.md`: real Goal, AC-1..AC-10
+   with positive/negative tests, Path Boundaries, Milestones, Task Breakdown,
+   Claude-Codex Deliberation, Pending User Decisions, Implementation Notes.
+   Verified no template placeholders remain; the original draft is preserved
+   verbatim at the bottom (`--- Original Design Draft Start/End ---`).
+   Plan sha256 `c79434dd341b934b308e760162326ee265a7690b4d82eb280e36d686ec454539`;
+   draft sha256 `266c73467d0ab3707f7c32f879d8ce1b13cfc37ca63e146e77075b175520dc89`.
+
+## 4. Decisions taken (this session)
+
+- The draft's generic default policy ("proceed autonomously to an idle GPU,
+  pin GPU 0, keep polling") is overridden by the task prompt, `task.yaml`,
+  and `docs/handoff.md`: **no GPU work until the coordinator confirms recovery
+  and assigns a physical `KDA_GPU_ID`**. GPU 0/GPU 7 are not hardcoded.
+- The 128K `long1` trace/counter and Gate 3 stay separate coordinator-owned
+  gates; no e2e share is claimed before them.
+- The CPU lane proceeds now: oracle, kernel contract/legality/guard,
+  gather/mask semantics, frozen workloads, harness scaffold with
+  `measurement_status`, evidence log. GPU ACs are recorded BLOCKED with named
+  missing items (they are not failures).
+- No user question was raised for coordinator-dependent items; they are
+  recorded as PENDING decisions DEC-1..DEC-4 in the plan, per the task rule
+  "write BLOCKED and stop" for resources.
+- Selection (`topk_among_blocks`/`candidate_topk`), `scoring.py`, and the
+  score stream are untouched (P1 / `indexer_score_stream` ownership).
+
+## 5. Evidence hashes
+
+| artifact | sha256 |
+|---|---|
+| `.humanize/kernel-agent/draft.md` | `266c73467d0ab3707f7c32f879d8ce1b13cfc37ca63e146e77075b175520dc89` |
+| `.humanize/kernel-agent/refined-plan.md` | `c79434dd341b934b308e760162326ee265a7690b4d82eb280e36d686ec454539` |
+| `.humanize/kernel-agent/refined-plan.interrupted-template-residue.md` | `7613b15abfe0d2476bf1a2b2bb8d59c9a4f444bc0724882135d68bf21685880b` |
+| `.humanize/skill/2026-12-14_15-36-44-277787-68915faa/output.md` | `38fda7bc56b7f570702855d021f02c6aae5a2eb94765ea879581f6a61493bc27` |
+| `runs/gate1_step0/probe.json` | `5e08bf60bed69fd9d3ffa561431e327cce9bd13e9d47841f9252ca755b12b00f` |
+| `bench/workloads.json` | `9bef79663025e849ee04f85650ce252ee3211f1a1729c46dce2a5807c952d471` |
+| `solution/candidate_scores.py` | `ce42f076b221c42fac0802b49ef925ab3e0696c534c2e9f6e3a1ca5b34803952` |
+| `docs/gap0.md` | `453ab58f7aa997be95acc62a51b0793e4e2c573b7a9b55cc1f9c097e9f0322bc` |
+| `docs/plan_gate1_gate3.md` | `02e34cf9f86b5e0a371cb73dad8643262660df6db49f3755a1e8ca27daca3c96` |
+| `docs/handoff.md` | `54eb20e486ecd4ce1071b5c0cfc9b8ff75e57434e25382ab512ed0a1b9f16840` |
+
+## 6. Next action
+
+Start the RLCR loop from the regenerated plan with the coordinator-specified
+command (max 12 rounds, Codex `deepseek-v41-flash-1017:max`, timeout 5400 s,
+review base `kda-base/dsv41_flash__indexer_consume_candidate_scan_metax-20261213-234840-3116001`,
+`--yolo`), read its round-0 prompt, and execute CPU-only rounds. GPU work
+remains BLOCKED.

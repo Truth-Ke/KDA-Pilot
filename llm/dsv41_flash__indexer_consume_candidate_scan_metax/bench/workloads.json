@@ -1,0 +1,739 @@
+[
+ {
+  "id": "tail_lc131k_m1024_b512m",
+  "production": true,
+  "headline": true,
+  "function": "consume_score",
+  "geometry": "tail (all rows see 131,072)",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 1024,
+   "lc_min": 131072,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 8.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "baseline_budget_bytes": 536870912
+ },
+ {
+  "id": "tail_lc131k_m4096_b2g",
+  "production": true,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "tail, 2 GiB-budget tile",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 4096,
+   "lc_min": 131072,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 8.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "note": "budget variant: run only if the live trace shows the 2 GiB budget",
+  "baseline_budget_bytes": 2147483648
+ },
+ {
+  "id": "chunk_late_ramp_m1024",
+  "production": true,
+  "headline": true,
+  "function": "consume_score",
+  "geometry": "last 8,368-chunk of a 128K prefill",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 1024,
+   "lc_min": 122705,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 7.83
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "baseline_budget_bytes": 536870912
+ },
+ {
+  "id": "chunk_first_elig_ramp_m1024",
+  "production": true,
+  "headline": true,
+  "function": "consume_score",
+  "geometry": "first eligible 8,368-chunk",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 1024,
+   "lc_min": 25105,
+   "lc_max": 33472,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 33472,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 1.79
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "baseline_budget_bytes": 536870912
+ },
+ {
+  "id": "chunk_aggregate_8k",
+  "production": true,
+  "headline": true,
+  "function": "consume_aggregate",
+  "geometry": "16 chunks x 8,368 rows, gate per chunk",
+  "aggregate": true,
+  "fallback": false,
+  "shapes": {
+   "rows": 131072,
+   "lc_min": 1,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 4.19
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "note": "publish/full-topk calls are excluded; this row sums the 4 consume layers",
+  "baseline_budget_bytes": 536870912
+ },
+ {
+  "id": "boundary_lc32768_m4096",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "gate boundary",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 4096,
+   "lc_min": 32768,
+   "lc_max": 32768,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 32768,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 2.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "baseline_budget_bytes": 536870912
+ },
+ {
+  "id": "boundary_below_lc32767",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "gate boundary - 1 (must fall back)",
+  "aggregate": false,
+  "fallback": true,
+  "shapes": {
+   "rows": 4096,
+   "lc_min": 32767,
+   "lc_max": 32767,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 32767,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 1.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "fallback_lc15360",
+  "production": true,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "15,360-row production extrapolation",
+  "aggregate": false,
+  "fallback": true,
+  "shapes": {
+   "rows": 15360,
+   "lc_min": 15360,
+   "lc_max": 15360,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 1920,
+   "candidate_width": 15360
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    1920,
+    1
+   ],
+   "out": [
+    15360,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 15360,
+   "block_size": 8,
+   "candidate_width": 15360,
+   "reduction": 1.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "fallback_8k_tail_lc8384",
+  "production": true,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "8K-c15 tail step (2,539 rows, lc=8,384)",
+  "aggregate": false,
+  "fallback": true,
+  "shapes": {
+   "rows": 2539,
+   "lc_min": 8384,
+   "lc_max": 8384,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 1048,
+   "candidate_width": 8384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    1048,
+    1
+   ],
+   "out": [
+    8384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 8384,
+   "block_size": 8,
+   "candidate_width": 8384,
+   "reduction": 1.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "edge_m1_lc131k",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "single row",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 1,
+   "lc_min": 131072,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 8.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "edge_short_rows_lc131k",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "ramp with rows seeing 1..131,072",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 8368,
+   "lc_min": 1,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 8.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "edge_partial_newest_block",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "lc % 8 != 0, newest block partial",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 64,
+   "lc_min": 131069,
+   "lc_max": 131069,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131069,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 8.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset."
+ },
+ {
+  "id": "edge_padded_blocks",
+  "production": false,
+  "headline": false,
+  "function": "consume_score",
+  "geometry": "rows with < 2048 real blocks, -1 padded",
+  "aggregate": false,
+  "fallback": false,
+  "shapes": {
+   "rows": 64,
+   "lc_min": 4096,
+   "lc_max": 131072,
+   "heads": 32,
+   "dim": 128,
+   "topk_blocks": 2048,
+   "block_size": 8,
+   "n_blocks": 2048,
+   "candidate_width": 16384
+  },
+  "dtypes": {
+   "q": "int8",
+   "k": "int8",
+   "k_scale": "float32",
+   "weights": "float32",
+   "logits": "float32"
+  },
+  "strides": {
+   "q": [
+    4096,
+    128,
+    1
+   ],
+   "k": [
+    128,
+    1
+   ],
+   "blocks": [
+    2048,
+    1
+   ],
+   "out": [
+    16384,
+    1
+   ]
+  },
+  "scalars": {
+   "lc": 131072,
+   "block_size": 8,
+   "candidate_width": 16384,
+   "reduction": 1.0
+  },
+  "atol": 0.15,
+  "rtol": 0.001,
+  "seed": 0,
+  "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
+  "note": "exercises b<0 / pos>=lens / pos>=lc masking; only rows with lc>=32768 take the candidate path"
+ }
+]
