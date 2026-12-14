@@ -104,8 +104,8 @@ outputs before correctness; same inputs both arms.
 
 ### 3.3 Correctness gates
 
-1. `max_abs_diff`, ULP histogram, mismatch count vs Arm A. Prefer 0. A
-   one-ULP bound applies only when both arms consume the same bf16 `C` (the
+1. `max_abs_diff`, ULP histogram, mismatch count vs Arm A. Prefer 0. Exact
+   0-ULP parity applies only when both arms consume the same bf16 `C` (the
    skipped cast is then a no-op); an fp32-`C` or contract-B fast path is not
    ULP-bounded and requires a declared measured band plus the model QA gate.
 2. Graph capture + 10 replays: for a deterministic fast-staged or exact

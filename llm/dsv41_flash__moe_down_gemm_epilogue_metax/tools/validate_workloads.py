@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -77,8 +78,29 @@ def validate(
     for key, value in expected_fixed.items():
         if fixed.get(key) != value:
             errors.append(f"fixed.{key} must be {value!r}, got {fixed.get(key)!r}")
-    if "measured_production_step_us" not in fixed or "measured_reduce_us_per_step" not in fixed:
-        errors.append("fixed must record the measured provenance numbers")
+    measured_keys = (
+        "measured_production_step_us",
+        "measured_reduce_us_per_step",
+        "measured_reduce_share_pct",
+    )
+    measured_values = {}
+    for key in measured_keys:
+        value = fixed.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            errors.append(f"fixed.{key} must be a finite numeric provenance value, got {value!r}")
+        else:
+            measured_values[key] = value
+    if len(measured_values) == len(measured_keys):
+        step = measured_values["measured_production_step_us"]
+        reduce_us = measured_values["measured_reduce_us_per_step"]
+        share = measured_values["measured_reduce_share_pct"]
+        if step <= 0:
+            errors.append("fixed.measured_production_step_us must be positive")
+        elif abs(share - 100.0 * reduce_us / step) > 0.01:
+            errors.append(
+                "fixed.measured_reduce_share_pct must equal 100 * measured_reduce_us_per_step / "
+                "measured_production_step_us within 0.01"
+            )
     note = str(payload.get("note", "")).lower()
     if "reported external" not in note or "no raw trace is packaged" not in note:
         errors.append("note must state that the measured fields are reported external and that no raw trace is packaged")

@@ -63,7 +63,7 @@ the coordinator assigns a single-GPU operator slot.
 | Output shape/dtype/stride | `(M, 5120)` bf16, stride matches Arm A |
 | Poison-before-run | output buffer filled with NaN/sentinel before each arm; every written element must be non-poisoned |
 | Exact-mode comparison | `max_abs_diff == 0` and mismatch count 0 vs Arm A on every row |
-| Fast-mode comparison (same bf16 `C`) | at most one bf16 ULP per element (0 expected; the skipped per-contribution cast is a no-op); ULP histogram and mismatch count recorded; model-QA gate required |
+| Fast-mode comparison (same bf16 `C`) | 0 bf16 ULP per element (the skipped per-contribution cast is a no-op); ULP histogram and mismatch count recorded; model-QA gate required |
 | Fast-mode comparison (fp32 `C` or contract B) | no one-ULP pass criterion: cancellation can amplify the skipped cast by orders of magnitude; record `max_abs_diff`, the ULP histogram, and the mismatch count, and require a declared measured band plus the model-QA gate |
 | NaN/Inf policy | out-of-contract inputs are documented; no silent NaN propagation into the deployed path |
 | Sentinel rows | for Arm B (candidate combine), `token_id == -1` / padded rows contribute nothing and changing sentinel values leaves the output unchanged; for Arm A (deployed reducer), filtered slots must be zero in `C` because the reducer sums all `topk` slots |

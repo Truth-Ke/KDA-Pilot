@@ -926,3 +926,60 @@ because the process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-123 — Round 13 review fixes (Gate 2 0-ULP row, reproducible aggregate, override test, measured values)
+
+The Round 13 review found four issues:
+
+- `docs/gate2_harness_spec.md` still gave the same-bf16-`C` fast-mode pass
+  criterion as "at most one bf16 ULP (0 expected)", while
+  `docs/golden_oracle.md`, `docs/gap0.md`, and the vendor request require
+  0 ULP for that case. The row now requires 0 bf16 ULP per element (the
+  skipped per-contribution cast is a no-op); `docs/plan_gate1_gate3.md` now
+  says exact 0-ULP parity applies only when both arms consume the same bf16
+  `C`. The fp32-`C`/contract-B row keeps the measured band plus model QA.
+- `tools/build_artifact_manifest.py` included the untracked
+  `cited_audit_logs` (`codex_*.log`) in `content_sha256`, so a clean checkout
+  could not reproduce the aggregate and a log append silently moved it.
+  `aggregate_payload` now excludes `cited_audit_logs` (the logs remain hashed
+  in the manifest for provenance), and `content_sha256_note` says so. A new
+  test proves that changing or removing a cited log does not move the
+  aggregate while a tracked file still does.
+- `test_cli_task_root_and_repo_overrides_work` re-passed the spec defaults.
+  It now writes a spec whose `mx` repo path does not exist, passes a real
+  temp git repo via `--repo mx=<repo>` and a distinct `--task-root <repo>`,
+  and asserts the resolved `repo_root` and `task_head_commit` come from the
+  overrides (PASS would otherwise be a missing-repo failure).
+- `tools/validate_workloads.py` only checked that two `fixed.measured_*`
+  keys existed. It now requires finite numeric
+  `measured_production_step_us`, `measured_reduce_us_per_step`, and
+  `measured_reduce_share_pct`, and checks
+  `share == 100 * reduce / step` within 0.01; a test covers a string, a null,
+  and inconsistent numeric values.
+
+**Aggregate scheme change.** The aggregate recorded before this entry
+(`b71e6154...`) was computed with `cited_audit_logs` included. The R13 scheme
+excludes those untracked logs, so earlier aggregates remain historical
+records under the old definition and are not expected to recompute with the
+current builder; only the manifests committed from this round onward are
+reproducible from tracked files.
+
+Checks (CPU only):
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 134 tests ... OK
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0
+python3 tools/validate_workloads.py --json-out docs/evidence/workloads_validation_20261214.json
+  -> PASS
+python3 tools/audit_no_gpu.py --root . --json-out docs/evidence/no_gpu_audit_20261214.json
+  -> PASS, attempted 0
+python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency_check_20261214.json
+  -> PASS
+```
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.

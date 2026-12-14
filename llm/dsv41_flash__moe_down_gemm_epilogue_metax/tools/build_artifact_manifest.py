@@ -39,12 +39,13 @@ PROCESS_LOG_PATH = "docs/process.md"
 def aggregate_payload(payload: dict) -> dict:
     """Return the payload the content hash covers.
 
-    The process log and volatile generation fields are excluded from the
-    aggregate (but the process log stays in `files`) so the log can record the
-    final aggregate without invalidating it. Every artifact hash still
-    contributes to the aggregate.
+    The process log, the untracked cited audit logs, and the volatile
+    generation fields are excluded from the aggregate (but the logs stay
+    hashed in the manifest) so the aggregate is reproducible from tracked
+    files and the log can record the final aggregate without invalidating it.
+    Every tracked artifact hash still contributes to the aggregate.
     """
-    excluded = {"generated_at", "content_sha256", "current_head", "worktree_status"}
+    excluded = {"generated_at", "content_sha256", "current_head", "worktree_status", "cited_audit_logs"}
     content = {key: value for key, value in payload.items() if key not in excluded}
     files = payload.get("files")
     if isinstance(files, list):
@@ -138,9 +139,11 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "content_sha256_note": (
             "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, "
-            "worktree_status, and the docs/process.md entry in files. Every file, including "
-            "docs/process.md, remains individually hashed in files. The exclusions let the process "
-            "log record the final aggregate and the generation state without changing it."
+            "worktree_status, the docs/process.md entry in files, and cited_audit_logs (untracked raw "
+            "Codex logs, hashed for provenance but not part of the tracked package). Every file, "
+            "including docs/process.md, remains individually hashed in files; cited_audit_logs remains "
+            "hashed separately. The exclusions let a clean checkout reproduce the aggregate and the "
+            "process log record it without changing it."
         ),
         "initial_state": {
             "docs_tracked_at_base": bool(docs_at_base),

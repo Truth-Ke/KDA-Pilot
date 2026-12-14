@@ -333,21 +333,22 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
             self.assertIn("provenance_text_missing", completed.stdout)
 
-    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_cli_task_root_and_repo_overrides_work(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
+            repo, commit, digest = make_temp_git_repo(Path(tmp))
+            spec = single_source_spec(repo, commit, digest)
+            spec["repos"]["mx"] = str(Path(tmp) / "spec-recorded-mx-that-does-not-exist")
+            spec_path = write_spec(spec, Path(tmp), "override.json")
+            out = Path(tmp) / "result.json"
             completed = run_verifier(
-                SPEC,
-                [
-                    "--task-root",
-                    str(TASK_ROOT),
-                    "--repo",
-                    f"mx={Path('/home/tk/work_new/metax_sglang')}",
-                    "--repo",
-                    f"mcoplib={Path('/home/tk/work_new/mcoplib-0.4.15')}",
-                ],
+                spec_path,
+                ["--task-root", str(repo), "--repo", f"mx={repo}", "--json-out", str(out)],
             )
             self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            result = json.loads(out.read_text(encoding="utf-8"))
+            row = result["rows"][0]
+            self.assertEqual(row["repo_root"], str(repo.resolve()))
+            self.assertEqual(row["task_head_commit"], commit)
 
     def test_verifier_does_not_import_gpu_or_framework_modules(self) -> None:
         tree = ast.parse(VERIFIER.read_text(encoding="utf-8"))

@@ -69,6 +69,20 @@ class AggregatePayloadTests(unittest.TestCase):
         changed["worktree_status"] = []
         self.assertEqual(before, builder.aggregate_payload(changed))
 
+    def test_cited_audit_logs_do_not_move_the_aggregate(self) -> None:
+        payload = synthetic_payload()
+        payload["cited_audit_logs"] = [
+            {"path": ".humanize/kernel-agent/codex_1.log", "sha256": "e" * 64, "size": 5}
+        ]
+        before = builder.aggregate_payload(payload)
+        self.assertNotIn("cited_audit_logs", before)
+        changed = copy.deepcopy(payload)
+        changed["cited_audit_logs"][0]["sha256"] = "f" * 64
+        self.assertEqual(before, builder.aggregate_payload(changed))
+        removed = copy.deepcopy(payload)
+        removed.pop("cited_audit_logs")
+        self.assertEqual(before, builder.aggregate_payload(removed))
+
 
 class BuilderIntegrationTests(unittest.TestCase):
     def test_rebuild_keeps_aggregate_when_process_log_changes(self) -> None:

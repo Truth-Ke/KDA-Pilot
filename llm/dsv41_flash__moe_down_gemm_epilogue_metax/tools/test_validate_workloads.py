@@ -84,6 +84,21 @@ class WorkloadValidatorTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2)
             self.assertIn("n must be 5120", completed.stdout)
 
+    def test_bad_measured_values_fail(self) -> None:
+        cases = (
+            ("measured_production_step_us", "432100"),
+            ("measured_reduce_us_per_step", None),
+            ("measured_reduce_share_pct", 999),
+            ("measured_reduce_share_pct", 1.5),
+        )
+        for key, value in cases:
+            payload = load()
+            payload["fixed"][key] = value
+            with tempfile.TemporaryDirectory() as tmp:
+                completed = run_validator(write(payload, Path(tmp), "bad_measured.json"))
+                self.assertEqual(completed.returncode, 2, f"{key}={value!r}")
+                self.assertIn(f"fixed.{key}", completed.stdout, f"{key}={value!r}")
+
     def test_wrong_row_dtype_fails(self) -> None:
         for key, bad in (
             ("output_dtype", "fp16"),
