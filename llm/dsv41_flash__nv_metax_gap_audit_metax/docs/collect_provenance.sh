@@ -158,7 +158,7 @@ emit_manifest() {
       hash=$(git -C "$NV_ROOT" show "$NV_PIN:$f" | sha256sum | cut -d' ' -f1)
       bytes=$(git -C "$NV_ROOT" cat-file -s "$NV_PIN:$f")
       cmd="git -C $NV_ROOT show $NV_PIN:$f | sha256sum"
-      printf '| NV | `%s` | `%s` | %s | `%s` |\n' "$f" "$hash" "$bytes" "$cmd"
+      printf '| NV | `%s` | `%s` | %s | `%s` |\n' "$f" "$hash" "$bytes" "${cmd//|/\\|}"
     else
       missing=$((missing + 1))
       printf '| NV | `%s` | MISSING | - | `git -C %s cat-file -e %s:%s` |\n' \
@@ -170,7 +170,7 @@ emit_manifest() {
       hash=$(git -C "$MX_ROOT" show "$MX_SNAPSHOT:$f" | sha256sum | cut -d' ' -f1)
       bytes=$(git -C "$MX_ROOT" cat-file -s "$MX_SNAPSHOT:$f")
       cmd="git -C $MX_ROOT show $MX_SNAPSHOT:$f | sha256sum"
-      printf '| MX | `%s` | `%s` | %s | `%s` |\n' "$f" "$hash" "$bytes" "$cmd"
+      printf '| MX | `%s` | `%s` | %s | `%s` |\n' "$f" "$hash" "$bytes" "${cmd//|/\\|}"
     else
       missing=$((missing + 1))
       printf '| MX | `%s` | MISSING | - | `git -C %s cat-file -e %s:%s` |\n' \

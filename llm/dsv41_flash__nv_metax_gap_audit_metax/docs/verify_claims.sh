@@ -161,9 +161,13 @@ ckcount() {
 ckdiff() {
   N=$((N + 1))
   local label="$1" rel="$2" want="$3" note="${4:-}"
-  local verdict cmd
-  cmd="diff -q <(git -C $NV show $NV_PIN:$rel) <(git -C $MX show $MX_SNAPSHOT:$rel)"
-  if diff -q <(git -C "$NV" show "$NV_PIN:$rel") \
+  local verdict cmd nv_ok=0 mx_ok=0
+  cmd="git -C $NV cat-file -e $NV_PIN:$rel && git -C $MX cat-file -e $MX_SNAPSHOT:$rel && diff -q <(git -C $NV show $NV_PIN:$rel) <(git -C $MX show $MX_SNAPSHOT:$rel)"
+  if git -C "$NV" cat-file -e "$NV_PIN:$rel" 2>/dev/null; then nv_ok=1; fi
+  if git -C "$MX" cat-file -e "$MX_SNAPSHOT:$rel" 2>/dev/null; then mx_ok=1; fi
+  if [[ "$nv_ok" -ne 1 || "$mx_ok" -ne 1 ]]; then
+    verdict="FAIL: missing file (NV=$nv_ok MX=$mx_ok)"; FAIL=$((FAIL + 1))
+  elif diff -q <(git -C "$NV" show "$NV_PIN:$rel") \
        <(git -C "$MX" show "$MX_SNAPSHOT:$rel") >/dev/null 2>&1; then
     if [[ "$want" == "SAME" ]]; then verdict="PASS: SAME"
     else verdict="FAIL: expected DIFF, got SAME"; FAIL=$((FAIL + 1)); fi

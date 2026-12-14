@@ -648,3 +648,28 @@ One P2 and two P3 review findings; all fixed.
   matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
   mutated pattern all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 12 review reconciliation (2026-12-14, append-only)
+
+One P1 and one P2 review finding; both fixed.
+
+- **P1 — unescaped `|` in the hash manifest.** `emit_manifest()`
+  interpolated `git ... show ... | sha256sum` into the manifest's command
+  cell; 103 of 104 rows parsed as 6 cells and the command column rendered
+  truncated. Escaped the pipe in the NV/MX command cells
+  (`${cmd//|/\\|}`), regenerated `docs/evidence_index.md`, and verified all
+  104 manifest rows now parse as exactly 5 cells with an escape-aware split.
+  `--check` remains `PROVENANCE_CHECK_OK`; hashes/bytes are unchanged.
+- **P2 — `ckdiff` both-missing false PASS.** `diff -q` over two failing
+  process substitutions exits 0, so a path absent from both trees printed
+  `PASS: SAME`. Added `git cat-file -e` guards for both sides; an
+  either-side missing path now yields `FAIL: missing file (NV=... MX=...)`
+  and a nonzero script exit. Regenerated `docs/verification_log.md`: 167/0;
+  the eight `SAME` rows now show the cat-file guards in their command
+  column. Temp-copy negative test: change the `gate_topk.py` ckdiff path to
+  `gate_topk_XYZ.py` → `FAIL: missing file (NV=0 MX=0)`, `Failures: 1`,
+  exit 1.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
+  pattern, MX/NV typo) all exit 1.
+- No GPU, service action, remote write, or benchmark.
