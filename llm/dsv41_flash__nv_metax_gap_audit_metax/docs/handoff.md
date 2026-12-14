@@ -26,12 +26,18 @@ absent from 3.10.1.11: `MaskedGroupedGEMMCombine` /
 `/opt/maca-3.10.0/include/mctlassEx/mctlassEx.h:444-469`; Python wrapper
 `/opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py`).
 Hashed on 49477 (10-hex prefixes; full sha256 not captured): `libmctlassEx.so`
-`35bb2c9725...` (554,477,760 B; `gap0.md:60,197`), `mctlassEx.h`
-`6809b894...` (473 lines; `gap0.md:61,155`), `FusedMoeGEMM.py` `55043afb...`
-(8,652 B / 175 lines; `gap0.md:64,142`), `MaskedGroupedGEMMCombine.py`
-`772bb7e5...` (8,847 B / 199 lines; `gap0.md:65,173`). **This audit run did
-not re-probe the deployment or the mctlassEx surface; these are prior
-evidence from the 49477 follow-up, recorded for provenance only.**
+`35bb2c9725...` (554,477,760 B; `gap0.md@b4fceaa:60,197`), `mctlassEx.h`
+`6809b894...` (473 lines; `gap0.md@b4fceaa:61,155`), `FusedMoeGEMM.py`
+`55043afb...` (8,652 B / 175 lines; `gap0.md@b4fceaa:64,142`),
+`MaskedGroupedGEMMCombine.py` `772bb7e5...` (8,847 B / 199 lines;
+`gap0.md@b4fceaa:65,173`). **This audit run did not re-probe the deployment
+or the mctlassEx surface; these are prior evidence from the 49477 follow-up,
+recorded for provenance only.** The `gap0.md` line citations are pinned to
+commit `b4fceaa89a35e19cff97491ad607ebbf8e4cecfb` of the follow-up task; the
+live worktree listed below has moved, so reproduce them with
+`git -C <follow-up task dir> show b4fceaa89a35e19cff97491ad607ebbf8e4cecfb:llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md`.
+The inline hash prefixes and sizes are the primary provenance; the pinned
+commit is the navigation baseline.
 
 **Status: RE-OPENED / vendor feasibility pending (C550 per-channel combine);
 conditional NO-GO for immediate deployment.** The only instantiated combine
@@ -55,6 +61,9 @@ coordinator/vendor thread):
 - `/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/vendor_request_moe_down_gemm_epilogue.md`
 - `/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/plan_gate1_gate3.md`
 - `/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md`
+
+These are live worktree paths; the audit's line citations are pinned to
+`b4fceaa89a35e19cff97491ad607ebbf8e4cecfb` of this task, not the live tip.
 
 Boundary unchanged: the fused TP all-reduce part of NV's
 `FUSE_SUM_ALL_REDUCE` stays **comm_overlap C7**, separate; it is not part of

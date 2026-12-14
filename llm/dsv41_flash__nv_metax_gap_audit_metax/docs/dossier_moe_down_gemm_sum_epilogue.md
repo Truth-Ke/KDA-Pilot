@@ -28,15 +28,24 @@ root@10.140.158.130` — SGLang 0.5.22, `sgl_kernel` 0.4.9, MACA
 
 | artifact | sha256 (recorded prefix) | size / lines | prior-evidence source |
 |---|---|---|---|
-| `libmctlassEx.so` | `35bb2c9725...` | 554,477,760 B | `dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md:60,197,377` |
-| `mctlassEx.h` | `6809b894...` | 473 lines | same `gap0.md:61,155,379` |
-| `mctlassEx/FusedMoeGEMM.py` | `55043afb...` | 8,652 B / 175 lines | same `gap0.md:64,142,379` |
-| `mctlassEx/MaskedGroupedGEMMCombine.py` | `772bb7e5...` | 8,847 B / 199 lines | same `gap0.md:65,173,380` |
+| `libmctlassEx.so` | `35bb2c9725...` | 554,477,760 B | `dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md@b4fceaa:60,197,377` |
+| `mctlassEx.h` | `6809b894...` | 473 lines | same `gap0.md@b4fceaa:61,155,379` |
+| `mctlassEx/FusedMoeGEMM.py` | `55043afb...` | 8,652 B / 175 lines | same `gap0.md@b4fceaa:64,142,379` |
+| `mctlassEx/MaskedGroupedGEMMCombine.py` | `772bb7e5...` | 8,847 B / 199 lines | same `gap0.md@b4fceaa:65,173,380` |
 
 Only 10-hex-character prefixes were recorded in the prior evidence; full
 sha256 values are not available in this audit. **This audit run did not
 re-probe the deployment or the mctlassEx surface; these hashes are prior
 evidence from the 49477 follow-up, recorded for provenance only.**
+
+The line citations are pinned to commit
+`b4fceaa89a35e19cff97491ad607ebbf8e4cecfb` of the sibling task; the live
+worktree tip has moved, so the bare line numbers do not resolve there. To
+reproduce a cited line, run
+`git -C <sibling-worktree> show b4fceaa89a35e19cff97491ad607ebbf8e4cecfb:llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md`
+and read the cited line (the sibling worktree path is in `docs/handoff.md`
+§0). The inline hash prefixes and sizes above remain the primary provenance;
+the pinned commit is the navigation baseline.
 
 Tree / evidence tags follow `docs/gap_matrix.md` §0. `NV` =
 `/home/tk/work_new/data/nv_sglang` @`03f956ea`; `MX` =

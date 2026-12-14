@@ -560,3 +560,25 @@ Two P3 review findings; both fixed.
   matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
   mutated pattern all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 9 review reconciliation (2026-12-14, append-only)
+
+One P2 review finding; fixed.
+
+- **P2 — prior-evidence `gap0.md` line citations went stale.** The sibling
+  `dsv41_flash__moe_down_gemm_epilogue_metax` live tip is `a60cc80` at audit
+  time, where the cited lines 60/64/197 are blank or unrelated. The citations
+  match commit `b4fceaa89a35e19cff97491ad607ebbf8e4cecfb` ("llm: add
+  GAP-MOE-01 Gate 0 docs and Gate 1A plan baseline"). Pinned every `gap0.md`
+  line citation in the GAP-MOE-01 dossier §0.1 and `handoff.md` §0 to
+  `@b4fceaa:...`, and added the reproduction command
+  `git -C <follow-up task dir> show b4fceaa89a35e19cff97491ad607ebbf8e4cecfb:llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md`
+  plus a note that the inline hash prefixes/sizes are the primary provenance.
+  Verified all 11 cited lines at the pin (60, 61, 64, 65, 142, 155, 173, 197,
+  377, 379, 380) with read-only sibling `git show`; each line carries the
+  claimed artifact and hash prefix.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
+  mutated pattern all exit 1.
+- No GPU, service action, remote write, or benchmark. The sibling worktree was
+  read-only (`git show`); no file there was modified.
