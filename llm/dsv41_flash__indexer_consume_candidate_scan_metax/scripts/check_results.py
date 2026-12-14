@@ -199,7 +199,7 @@ def _lint_result(record: dict) -> list[str]:
     if fallback is True and headline is True:
         problems.append("fallback row must not be headline")
     if status == "PASSED":
-        for key in ("baseline", "candidate"):
+        for key in ("baseline", "candidate", "baseline_wall", "candidate_wall"):
             value = record.get(key)
             if not isinstance(value, dict) or not _is_number(
                 value.get("median_us")
@@ -208,9 +208,29 @@ def _lint_result(record: dict) -> list[str]:
         speedup = record.get("speedup")
         if not _is_number(speedup) or speedup <= 0:
             problems.append("PASSED result needs a finite positive speedup")
+        wall_speedup = record.get("wall_speedup")
+        if not _is_number(wall_speedup) or wall_speedup <= 0:
+            problems.append(
+                "PASSED result needs a finite positive wall_speedup"
+            )
         schedule = record.get("schedule_median_us")
         effective = record.get("candidate_effective_median_us")
-        if schedule is not None or effective is not None:
+        effective_wall = record.get("candidate_effective_wall_us")
+        fill_us = record.get("candidate_fill_us")
+        if fill_us is not None:
+            if not _is_number(fill_us) or fill_us < 0:
+                problems.append(
+                    "PASSED result needs a finite non-negative candidate_fill_us"
+                )
+            elif fallback is True and fill_us != 0:
+                problems.append(
+                    "fallback result must not charge a candidate fill cost"
+                )
+        if (
+            schedule is not None
+            or effective is not None
+            or effective_wall is not None
+        ):
             if not _is_number(schedule) or schedule < 0:
                 problems.append(
                     "PASSED result needs a finite non-negative schedule_median_us"
@@ -218,6 +238,10 @@ def _lint_result(record: dict) -> list[str]:
             if not _is_number(effective) or effective <= 0:
                 problems.append(
                     "PASSED result needs a positive candidate_effective_median_us"
+                )
+            if not _is_number(effective_wall) or effective_wall <= 0:
+                problems.append(
+                    "PASSED result needs a positive candidate_effective_wall_us"
                 )
             if _is_number(schedule) and _is_number(effective):
                 candidate_stats = record.get("candidate")
@@ -249,6 +273,38 @@ def _lint_result(record: dict) -> list[str]:
                         problems.append(
                             "PASSED result speedup != baseline.median_us / "
                             "candidate_effective_median_us"
+                        )
+            if _is_number(schedule) and _is_number(effective_wall):
+                wall_candidate = record.get("candidate_wall")
+                wall_baseline = record.get("baseline_wall")
+                wall_kernel = (
+                    wall_candidate.get("median_us")
+                    if isinstance(wall_candidate, dict)
+                    else None
+                )
+                wall_base = (
+                    wall_baseline.get("median_us")
+                    if isinstance(wall_baseline, dict)
+                    else None
+                )
+                if _is_number(wall_kernel):
+                    expected_wall = wall_kernel + schedule
+                    if abs(effective_wall - expected_wall) > max(
+                        1e-6, 1e-6 * abs(expected_wall)
+                    ):
+                        problems.append(
+                            "candidate_effective_wall_us != "
+                            "candidate_wall.median_us + schedule_median_us"
+                        )
+                if _is_number(wall_base) and _is_number(wall_speedup):
+                    expected_wall_speedup = wall_base / effective_wall
+                    if abs(wall_speedup - expected_wall_speedup) > max(
+                        1e-6, 1e-6 * abs(expected_wall_speedup)
+                    ):
+                        problems.append(
+                            "PASSED result wall_speedup != "
+                            "baseline_wall.median_us / "
+                            "candidate_effective_wall_us"
                         )
             if fallback is True and _is_number(schedule) and schedule != 0:
                 problems.append(
@@ -600,7 +656,14 @@ def _valid_gpu() -> dict:
         "fallback": False,
         "baseline": {"median_us": 100.0},
         "candidate": {"median_us": 50.0},
+        "baseline_wall": {"median_us": 110.0},
+        "candidate_wall": {"median_us": 55.0},
+        "schedule_median_us": 0.0,
+        "candidate_fill_us": 1.0,
+        "candidate_effective_median_us": 50.0,
+        "candidate_effective_wall_us": 55.0,
         "speedup": 2.0,
+        "wall_speedup": 2.0,
         "correctness": {"ok": True, "max_abs": 0.0},
     }
 
@@ -779,7 +842,9 @@ def self_test() -> int:
     scheduled_gpu.update(
         schedule_median_us=10.0,
         candidate_effective_median_us=60.0,
+        candidate_effective_wall_us=65.0,
         speedup=100.0 / 60.0,
+        wall_speedup=110.0 / 65.0,
     )
     check("valid_result_with_schedule", not lint_record(scheduled_gpu))
     fallback_gpu = copy.deepcopy(gpu)
@@ -787,7 +852,12 @@ def self_test() -> int:
         fallback=True,
         headline=False,
         candidate={"median_us": 100.0},
+        candidate_wall={"median_us": 110.0},
+        candidate_fill_us=0.0,
+        candidate_effective_median_us=100.0,
+        candidate_effective_wall_us=110.0,
         speedup=1.0,
+        wall_speedup=1.0,
     )
     check("valid_fallback_result", not lint_record(fallback_gpu))
     add(
@@ -823,6 +893,21 @@ def self_test() -> int:
             candidate_effective_median_us=105.0,
             speedup=100.0 / 105.0,
         ),
+    )
+    add(
+        "result_missing_wall_stats",
+        gpu,
+        lambda r: r.pop("candidate_wall"),
+    )
+    add(
+        "result_wall_speedup_mismatch",
+        gpu,
+        lambda r: r.update(wall_speedup=2.2),
+    )
+    add(
+        "result_effective_wall_mismatch",
+        gpu,
+        lambda r: r.update(candidate_effective_wall_us=50.0),
     )
 
     add("summary_missing_idle_after", summary, lambda r: r.pop("idle_after"))

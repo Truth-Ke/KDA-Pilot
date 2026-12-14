@@ -311,6 +311,11 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "candidate_bm": int(result.get("candidate_bm", 0)),
         "candidate_bn": int(result.get("candidate_bn", 0)),
         "candidate_schedule": str(result.get("candidate_schedule", "none")),
+        "candidate_row_tile": int(result.get("candidate_row_tile", 0)),
+        "candidate_dot_m": int(result.get("candidate_dot_m", 0)),
+        "candidate_fill_us": float(result.get("candidate_fill_us", 0.0)),
+        "candidate_entries": int(result.get("candidate_entries", 0)),
+        "candidate_segments": int(result.get("candidate_segments", 0)),
         "speedup": float(result["speedup"]),
         "baseline_wall_median_us": statistics.median(
             float(value) for value in baseline_wall
@@ -450,6 +455,17 @@ def run_plan(
     }
     work_model["target"] = TARGET_AGGREGATE_SPEEDUP
     work_model["measured_chunk_count"] = len(measurements)
+    total_entries = sum(m["candidate_entries"] for m in measurements)
+    total_segments = sum(m["candidate_segments"] for m in measurements)
+    work_model["block_major_traffic"] = {
+        "entries": total_entries,
+        "segments": total_segments,
+        "q_bytes_total": total_entries * 32 * 128,
+        "k_bytes_total": total_segments * 8 * 128,
+        "store_bytes_total": total_entries * 8 * 4,
+        "modeled_from_schedule": True,
+    }
+    work_model["l2_bytes"] = 8 * 1024 * 1024
 
     provenance = measurements[0]["provenance"]
     provenance = {key: value for key, value in provenance.items() if key != "event"}

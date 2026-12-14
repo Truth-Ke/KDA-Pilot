@@ -633,6 +633,19 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         schedule_us = float(_case_get_optional(case, "schedule_us") or 0.0)
         candidate_bm = int(_case_get_optional(case, "candidate_bm") or 0)
         candidate_bn = int(_case_get_optional(case, "candidate_bn") or 0)
+        candidate_row_tile = int(
+            _case_get_optional(case, "candidate_row_tile") or 0
+        )
+        candidate_dot_m = int(_case_get_optional(case, "candidate_dot_m") or 0)
+        candidate_fill_us = float(
+            _case_get_optional(case, "candidate_fill_us") or 0.0
+        )
+        candidate_entries = int(
+            _case_get_optional(case, "candidate_entries") or 0
+        )
+        candidate_segments = int(
+            _case_get_optional(case, "candidate_segments") or 0
+        )
         candidate_schedule = str(
             _case_get_optional(case, "candidate_schedule") or "none"
         )
@@ -762,6 +775,8 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
 
     baseline = _stats(baseline_samples, baseline_inner)
     candidate = _stats(candidate_samples, candidate_inner)
+    baseline_wall = _stats(baseline_wall_samples, baseline_inner)
+    candidate_wall = _stats(candidate_wall_samples, candidate_inner)
     schedule_median_us = (
         statistics.median(schedule_samples) if schedule_samples else 0.0
     )
@@ -769,6 +784,12 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     speedup = (
         baseline.median_us / candidate_effective_median_us
         if candidate_effective_median_us > 0
+        else math.inf
+    )
+    candidate_effective_wall_us = candidate_wall.median_us + schedule_median_us
+    wall_speedup = (
+        baseline_wall.median_us / candidate_effective_wall_us
+        if candidate_effective_wall_us > 0
         else math.inf
     )
     return {
@@ -780,9 +801,12 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "workload": result_schema.public_workload(workload),
         "baseline": _stats_dict(baseline),
         "candidate": _stats_dict(candidate),
+        "baseline_wall": _stats_dict(baseline_wall),
+        "candidate_wall": _stats_dict(candidate_wall),
         "baseline_wall_us": baseline_wall_samples,
         "candidate_wall_us": candidate_wall_samples,
         "speedup": speedup,
+        "wall_speedup": wall_speedup,
         "correctness": correctness,
         "correctness_rows": compare_rows,
         "correctness_policy": correctness_policy,
@@ -790,9 +814,15 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "schedule_median_us": schedule_median_us,
         "candidate_kernel_median_us": candidate.median_us,
         "candidate_effective_median_us": candidate_effective_median_us,
+        "candidate_effective_wall_us": candidate_effective_wall_us,
         "candidate_bm": candidate_bm,
         "candidate_bn": candidate_bn,
         "candidate_schedule": candidate_schedule,
+        "candidate_row_tile": candidate_row_tile,
+        "candidate_dot_m": candidate_dot_m,
+        "candidate_fill_us": candidate_fill_us,
+        "candidate_entries": candidate_entries,
+        "candidate_segments": candidate_segments,
         "rows": total_rows,
     }
 

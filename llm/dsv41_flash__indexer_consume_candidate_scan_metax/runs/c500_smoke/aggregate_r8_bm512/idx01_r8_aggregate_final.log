@@ -1,0 +1,2 @@
+PLAN /tmp/idx01_r8_plan_final.json chunks=16 rows=131072 eligible=13 sha256=e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f
+AGGREGATE chunks=16 event_speedup=0.1235 wall_speedup=0.1240 target=1.5 meets=False evidence=non_deploy gpu_arch=C500 out=/tmp/idx01_r8_aggregate_final.jsonl

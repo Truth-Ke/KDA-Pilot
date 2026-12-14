@@ -264,6 +264,169 @@ def test_sorted_block_padding_is_invalid() -> None:
     )
 
 
+def test_block_major_groups_unsorted_blocks() -> None:
+    schedule = index.block_major_schedule(
+        [[3, -1, 1, 0], [1, 2, 3, 0]], row_tile=1024
+    )
+    records = index.block_major_records(
+        [[3, -1, 1, 0], [1, 2, 3, 0]], row_tile=1024
+    )
+    _require(schedule["entries"] == 7, f"entry count {schedule['entries']}")
+    _require(
+        [record["key"] for record in records]
+        == sorted(record["key"] for record in records),
+        "CSR entries are not sorted by segment key",
+    )
+    _require(
+        [record["block"] for record in records] == [0, 0, 1, 1, 2, 3, 3],
+        "block order changed",
+    )
+
+
+def test_block_major_duplicates_all_entries() -> None:
+    blocks_rows = [[3, 3, -1, 3], [3, -1, 3, 3]]
+    schedule = index.block_major_schedule(blocks_rows, row_tile=2)
+    _require(schedule["entries"] == 6, f"duplicate entries {schedule['entries']}")
+    records = index.block_major_records(blocks_rows, row_tile=2)
+    per_row = {}
+    for record in records:
+        per_row.setdefault(record["row"], []).append(record["col"])
+    _require(
+        all(cols == sorted(cols) for cols in per_row.values()),
+        "duplicate block columns are not preserved in row-major order",
+    )
+    _require(
+        sorted((record["row"], record["col"]) for record in records)
+        == sorted(
+            (row, col)
+            for row, blocks_row in enumerate(blocks_rows)
+            for col, block in enumerate(blocks_row)
+            if block >= 0
+        ),
+        "duplicate block-column pairs lost",
+    )
+
+
+def test_block_major_padding_has_no_entry() -> None:
+    blocks_rows = [[-1, 2, -1, 5, 1, -1], [-1, -1, -1, -1, -1, -1]]
+    schedule = index.block_major_schedule(blocks_rows, row_tile=1)
+    real = sum(1 for row in blocks_rows for block in row if block >= 0)
+    _require(schedule["entries"] == real, "padding produced entries")
+    _require(
+        all(block >= 0 for block in schedule["entry_block"]),
+        "padding block reached the schedule",
+    )
+    _require(
+        schedule["offsets"][-1] == real,
+        "offsets do not terminate at the entry count",
+    )
+
+
+def test_block_major_short_rows_partial_newest() -> None:
+    # The CSR is built from block ids only; row length and the partial newest
+    # block are kernel-side masks, so both rows contribute every real column.
+    blocks_rows = [[7, 0], [7, 1]]
+    schedule = index.block_major_schedule(blocks_rows, row_tile=1)
+    _require(schedule["entries"] == 4, "short row lost a block entry")
+    newest = [record for record in index.block_major_records(blocks_rows, 1)
+              if record["block"] == 7]
+    _require(len(newest) == 2, "partial newest block was dropped")
+
+
+def test_block_major_rows_not_divisible_by_tile() -> None:
+    rows = 5
+    blocks_rows = [[row % 3, 1] for row in range(rows)]
+    schedule = index.block_major_schedule(blocks_rows, row_tile=2)
+    _require(schedule["n_tiles"] == 3, f"n_tiles {schedule['n_tiles']}")
+    records = index.block_major_records(blocks_rows, row_tile=2)
+    expected = sorted(
+        (row // 2, row, col, block)
+        for row, blocks_row in enumerate(blocks_rows)
+        for col, block in enumerate(blocks_row)
+        if block >= 0
+    )
+    got = sorted(
+        (record["tile"], record["row"], record["col"], record["block"])
+        for record in records
+    )
+    _require(got == expected, "partial last tile entries lost or reordered")
+    last_tile_rows = {record["row"] for record in records if record["tile"] == 2}
+    _require(last_tile_rows == {4}, f"last tile rows {last_tile_rows}")
+
+
+def test_block_major_segment_offsets_are_exact() -> None:
+    blocks_rows = [[2, -1, 1], [1, 2, 0], [-1, 0, 2], [0, 1, -1]]
+    row_tile = 2
+    schedule = index.block_major_schedule(blocks_rows, row_tile=row_tile)
+    records = index.block_major_records(blocks_rows, row_tile=row_tile)
+    offsets = schedule["offsets"]
+    n_segments = schedule["n_segments"]
+    _require(len(offsets) == n_segments + 1, "offset size")
+    _require(offsets[0] == 0 and offsets[-1] == schedule["entries"], "offset ends")
+    _require(all(a <= b for a, b in zip(offsets, offsets[1:])), "offset not monotone")
+    for key in range(n_segments):
+        segment = records[offsets[key]:offsets[key + 1]]
+        expected_block = schedule["seg_block"][key]
+        expected_tile = schedule["seg_tile"][key]
+        _require(
+            all(record["block"] == expected_block for record in segment),
+            f"segment {key} mixed blocks",
+        )
+        _require(
+            all(record["tile"] == expected_tile for record in segment),
+            f"segment {key} mixed tiles",
+        )
+        _require(
+            [record["index"] for record in segment]
+            == list(range(offsets[key], offsets[key + 1])),
+            f"segment {key} index gap",
+        )
+        _require(
+            all(record["key"] == expected_block * schedule["n_tiles"] + expected_tile
+                for record in segment),
+            f"segment {key} key mismatch",
+        )
+
+
+def test_block_major_same_block_different_tiles() -> None:
+    blocks_rows = [[3, 3], [3, 3], [3, 3]]
+    schedule = index.block_major_schedule(blocks_rows, row_tile=1)
+    records = index.block_major_records(blocks_rows, row_tile=1)
+    tiles = [record["tile"] for record in records]
+    _require(schedule["n_tiles"] == 3, "tile count")
+    _require(tiles == [0, 0, 1, 1, 2, 2], f"tile order {tiles}")
+    _require(
+        len({record["key"] for record in records}) == 3,
+        "same block across tiles did not split into three segments",
+    )
+
+
+def test_block_major_stable_row_major_within_segment() -> None:
+    blocks_rows = [[1, 2, 1], [1, 1, 2], [2, 1, 2]]
+    records = index.block_major_records(blocks_rows, row_tile=3)
+    for key in {record["key"] for record in records}:
+        segment = [record for record in records if record["key"] == key]
+        _require(
+            [(record["row"], record["col"]) for record in segment]
+            == sorted((record["row"], record["col"]) for record in segment),
+            f"segment {key} is not stable row-major",
+        )
+
+
+def test_block_major_rejections() -> None:
+    for row_tile in (0, -1, True, 1.5):
+        try:
+            index.block_major_schedule([[0]], row_tile=row_tile)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted row_tile={row_tile!r}")
+    try:
+        index.block_major_schedule([[0, 1], [2]], row_tile=1)
+    except ValueError:
+        return
+    raise AssertionError("accepted ragged block rows")
+
+
 TESTS = [
     test_slot_mapping,
     test_unsorted_blocks_preserve_slot_order,
@@ -278,6 +441,15 @@ TESTS = [
     test_sorted_block_scatter_matches_direct_slots,
     test_sorted_block_duplicates_keep_offsets,
     test_sorted_block_padding_is_invalid,
+    test_block_major_groups_unsorted_blocks,
+    test_block_major_duplicates_all_entries,
+    test_block_major_padding_has_no_entry,
+    test_block_major_short_rows_partial_newest,
+    test_block_major_rows_not_divisible_by_tile,
+    test_block_major_segment_offsets_are_exact,
+    test_block_major_same_block_different_tiles,
+    test_block_major_stable_row_major_within_segment,
+    test_block_major_rejections,
     test_duplicate_blocks_are_valid,
     test_align_up,
     test_window_vectors_single_row,

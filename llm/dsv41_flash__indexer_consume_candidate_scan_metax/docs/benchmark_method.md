@@ -3,8 +3,11 @@
 Status: **CPU lane complete; formal C550 GPU lane BLOCKED; C500 NON-DEPLOY
 functional smoke PASSED after the route/oracle correction (2026-12-14), and
 the round-7 production-geometry performance run measured the best correct tail
-at 1.5695x against the 2.0x target and the corrected 16-chunk aggregate wall
-at 1.2458 against 1.5x. The roofline-backed NO-GO is recorded below; no C550
+at 1.5680 wall / 1.5695 event against the 2.0x target and the corrected
+16-chunk aggregate wall
+at 1.2458 against 1.5x. Round 8 implemented and measured the row-tiled
+block-major CSR; it is correct but loses at 0.1570 wall because it reloads q
+per entry. The roofline-backed NO-GO is recorded below; no C550
 claim is made.** The
 coordinator opened the shared C500 test host `10.201.6.8` / container
 `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
@@ -83,9 +86,9 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 | event | payload |
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
-| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both `Stats`, raw event/wall samples, `speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`, `rows`; a `PASSED` row must carry both sides and a positive speedup, and a fallback row may not be headline. `speedup = baseline.median_us / (candidate_kernel_median_us + schedule_median_us)`; a fallback row's schedule cost is zero |
+| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both event `Stats` (`baseline`/`candidate`) **and both wall `Stats` (`baseline_wall`/`candidate_wall`)**, raw event/wall samples, `speedup`, `wall_speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_effective_wall_us`, `candidate_fill_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`/`candidate_row_tile`/`candidate_dot_m`/`candidate_entries`/`candidate_segments`, `rows`; a `PASSED` row must carry both sides and positive event/wall speedups, and a fallback row may not be headline. `speedup = baseline.median_us / candidate_effective_median_us` and `wall_speedup = baseline_wall.median_us / candidate_effective_wall_us`, where the effective values add `schedule_median_us` to the kernel/wall sample; a fallback row's schedule and fill costs are zero. The block-major closure prefills `OUT` with `-inf` inside the timed call, so `candidate_fill_us` is diagnostic and is **not** added a second time |
 | `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_total`/`selected_workload_ids` + `workloads_path`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count == workloads_total`, the selected ids equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a positive geomean, no skipped composite row, and a workload hash matching the readable `workloads_path`; otherwise PARTIAL. A full 13-row single-call suite is therefore always PARTIAL (the composite is skipped); a deploy PASS needs a full 12-row non-composite file plus the separate aggregate record |
-| `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` + `plan` |
+| `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` (including `block_major_traffic` and the 8 MiB `l2_bytes`) + `plan` |
 
 Common fields are `measurement_status`, `gate_status`, task, host, command, and
 `versions`. Measured `versions` carries python, torch, torch_cuda, triton,
@@ -115,6 +118,50 @@ which drops every `_`-prefixed key (including the adapter's
 isolated runner reads the result queue **before** joining the worker and
 terminates it on `queue.Empty`, so a large or unserializable payload cannot
 deadlock the parent.
+
+## Candidate schedules (round 8)
+
+The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
+
+- `per_row` (default) uses `KDA_CANDIDATE_SORTED` (`0` default, `1` stable
+  sorted blocks), `KDA_CANDIDATE_BM` (4), and `KDA_CANDIDATE_BN` (256). The
+  identity schedule is the measured best correct configuration: original block
+  order, no sort and no slot scatter, so each row writes its candidate columns
+  contiguously. The identity `SIDX` tensor is a harness convenience
+  (`rows*n_blocks*4` bytes, 8 MiB at the 1,024-row tail and 68 MiB at an
+  8,368-row chunk); it is allocated once outside the timed path and the
+  recorded schedule cost is zero. Production needs no such tensor because
+  `slot == rank`.
+- `block_major` builds the row-tiled block-major CSR and uses
+  `KDA_CANDIDATE_ROW_TILE` (512/1024/2048) and `KDA_CANDIDATE_DOT_M` (16).
+  `blocks[row, col]` holds a **KV block id** (0 .. lc/8-1), not a candidate
+  column index. A dense `(n_blocks, n_tiles)` table is therefore not the key
+  space: `n_blocks` is the number of candidate columns (2,048), while the KV
+  block id ranges to 16,384. The builder enumerates valid `(row, block-column)`
+  pairs, stable-sorts `key = block * n_tiles + row // row_tile`, and emits a
+  **compressed active-key CSR**: `seg_block[p]`/`seg_tile[p]` identify segment
+  `p`, `offsets[p] .. offsets[p+1]` bound its entries, and `entry_row`/
+  `entry_col` scatter each result back to its original candidate slot. The
+  literal `offsets[n_blocks*n_tiles+1]` shape in the round contract assumed
+  block ids were column indices; it is impossible for this data and would
+  allocate 16,384 x n_tiles segments. The compressed CSR preserves the
+  intended `(block, row_tile)` grouping with `n_segments + 1` offsets and a
+  `(n_segments,)` grid.
+- The block-major timed closure prefills `OUT` with `-inf`, then launches one
+  program per active segment. The K tile `[DOT_M=16, D]` is loaded once outside
+  the entry loop; each entry loads q/W/lens, computes the exact pinned fold,
+  applies the K scale, and stores to `int64(row)*width + col*BLOCK + off`.
+  `schedule_median_us` is the CSR build; the fill is inside the kernel sample
+  and `candidate_fill_us` is diagnostic only.
+
+The block-major traffic model is derived from the schedule because MACA
+exposes no hardware counters: `q_bytes_total = entries * 32 * 128`,
+`k_bytes_total = segments * 8 * 128`, and `store_bytes_total = entries * 8 * 4`.
+The model makes the design tradeoff explicit: per-row order reuses q and
+streams the candidate K payload once per row, while block-major reuses K but
+loads a 4 KiB q row per entry. The active q table is `rows*32*128` bytes and
+the unique K payload is `width*128` bytes; both are compared with the 8 MiB L2
+working set in the roofline record.
 
 ## Frozen workloads
 
@@ -193,10 +240,11 @@ The candidate kernel (`solution/candidate_scores.py`) implements the pinned
 resident fold with exact `tl.fma` chains, two separate sequential adds per
 quad, and a reshape/split head extractor (no per-head `tl.sum`). The frozen
 `0.15 / 1e-3` envelope passes on two eligible C500 rows (max abs 0.0625 and
-0.125, zero tolerance/multiset failures). With the split-tree extractor the
-C500 NON-DEPLOY speedups are **1.169** (64-row edge, 7 trials) and **1.017**
-(1,024-row tail, 3 trials); these are functional NON-DEPLOY numbers, not a
-C550 A/B claim. The tolerance remains provisional for the C550 deployment
+0.125, zero tolerance/multiset failures). The best correct per-row tail is
+**1.5680 wall / 1.5695 event** (7 trials, BN=256/BM=4, original order); the
+optional block-major CSR is correct but only **0.1570 wall** because it
+reloads q per entry. These are functional/performance NON-DEPLOY numbers, not
+a C550 A/B claim. The tolerance remains provisional for the C550 deployment
 wheel, where `E_baseline_oracle` must be repeated.
 
 ## Workload contract and re-freeze protocol
@@ -300,6 +348,24 @@ over 3 calls (2,490.7 us/call). The earlier 2 GiB copy screen measured
 1,436.3 GB/s. MACA has no hardware counters; these are measured copy,
 load-only, and profiler device times.
 
+The round-8 roofline artifact (`runs/c500_smoke/roofline_r8/`) repeats the
+copy/load-only/profiler measurements on the frozen final code and adds the
+block-major kernel plus its modeled traffic. It asserts `REMOTE_GPU_ID`
+against the single visible device before timing and records run id, task code
+hash, physical GPU id, PCI bus id, UUID, hostname, idle state before/after,
+command, and python/torch/torch_cuda/triton/deep_gemm/MACA/driver/mx-smi
+versions. The block-major section reports `entries*32*128` q bytes,
+`segments*8*128` K bytes, and the 8 MiB L2 comparison; the q/K counts are
+modeled from the schedule because MACA exposes no counters, while copy and
+profiler times are measured. Measured values: copy 784.1 us (1,369.3 GB/s),
+stable sort 394.2 us, CSR build 2,220.3 us, K-load-only 1,210.5 us, best
+per-row kernel 2,500.7 us (1.6041), block-major kernel 23,540.2 us
+(effective 25,760.5, 0.1557), `_block_major_kernel` 23,421.6 us/call; L2
+8 MiB holds the 4 MiB q table but not the 16 MiB unique K. The committed
+artifact is `runs/c500_smoke/roofline_r8/idx01_r8_roofline.json`, sha256
+`e6a51c2c8a42683c6eaacad4ad1dcef33da1ff69d42860140ff0c5d3cbac925e`, with
+`no_go=true`.
+
 
 The candidate is not faster at production chunk geometry: the per-chunk
 speedup crosses 1.0 only around `lc >= 92k`, and the 8,368-row eligible chunks
@@ -362,13 +428,14 @@ separate, NON-DEPLOY harness environment; its records cannot satisfy those
 missing items. `scripts/run_gpu7.sh` is a manual environment fallback from the
 earlier single-GPU probe, not a replacement for the official platform probe.
 
-Gate 1 also still needs the **block-major K-reuse design**: BS-17 is fixed and
-the corrected production-geometry aggregate is 1.2458 wall, but the best
-correct tail is 1.5695, so the 2.0x/1.5x A/B gate is not met. The C500
-roofline shows the per-row sorted/BM schedule cannot create cross-row reuse on
-independent synthetic block tables (BM=4 union saves ~10%). A block-major
-sparse schedule (BS-18) is the next design; the C500 number is NON-DEPLOY
-evidence only.
+Gate 1 also still needs a viable performance design: BS-17 is fixed and the
+corrected production-geometry aggregate is 1.2458 wall, but the best correct
+tail is 1.5680 wall, so the 2.0x/1.5x A/B gate is not met. Round 8 implemented
+and measured the block-major sparse schedule (BS-18): it reuses K but reloads
+q per entry (8.0 GiB modeled q traffic vs 32 MiB K on the 1,024-row tail), and
+its 23.5 ms kernel is ~6x the deployed call. One-dimensional block-major is
+rejected; a two-dimensional q/K tile with sparse membership (or production
+block tables) is a new design. The C500 number is NON-DEPLOY evidence only.
 
 ## Commands (CPU-only, current phase)
 

@@ -156,5 +156,15 @@ evidence is preserved and must not be cleaned or re-run:
 `runs/gate1_step0/probe.json` (local + remote), this log, and the remote task
 dir. The failing service log is left untouched at the path above.
 
+## 2026-12-14 17:30 onward — C500 test host (NON-DEPLOY)
+
+The coordinator opened `10.201.6.8` / container `kezengxiang_sglang` (8x MetaX
+C500, MACA 3.10.1.11, driver 2.15.9). Rounds 5-8 staged the task to
+`/mnt2/kezengxiang/kda-tasks/dsv41_flash__indexer_consume_candidate_scan_metax`
+and ran on idle GPU 5 with the six-key identity contract. **This log is not
+updated per measurement after 05:57; `docs/process.md` is the authoritative
+round log and carries the exact commands, ids, and artifact hashes.** C500
+evidence is `non_deploy` only; it is not a C550 Gate 1 result.
+
 
 

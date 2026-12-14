@@ -16,10 +16,15 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
+import os
 import platform
 import statistics
+import subprocess
 import sys
+import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 BENCH_DIR = Path(__file__).resolve().parent.parent / "bench"
@@ -32,13 +37,65 @@ import triton  # noqa: E402
 import triton.language as tl  # noqa: E402
 
 import adapter  # noqa: E402
+import metax_gate  # noqa: E402
+import result_schema  # noqa: E402
 from candidate_scores import (  # noqa: E402
+    build_block_major_schedule,
+    build_block_major_schedule_with_timing,
     build_candidate_schedule,
     build_schedule_with_timing,
     make_candidate_launcher,
 )
 
 DEFAULT_WORKLOAD = "tail_lc131k_m1024_b512m"
+BLOCK_MAJOR_ROW_TILE = 512
+BLOCK_MAJOR_DOT_M = 16
+L2_BYTES = 8 * 1024 * 1024
+
+
+def _pkg_version(name: str) -> str:
+    try:
+        return version(name)
+    except (PackageNotFoundError, ValueError, OSError):
+        return "unavailable"
+
+
+def _smi_versions() -> dict[str, str]:
+    try:
+        output = subprocess.check_output(
+            ["mx-smi"], text=True, stderr=subprocess.STDOUT, timeout=15
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"maca": f"unavailable: {exc}", "driver": "unavailable"}
+    found = {}
+    import re
+
+    for key, pattern in (
+        ("maca", r"MACA Version:\s*(\S+)"),
+        ("driver", r"Kernel Mode Driver Version:\s*(\S+)"),
+        ("mx_smi", r"MX-SMI\s+(\d+(?:\.\d+)*)"),
+    ):
+        match = re.search(pattern, output)
+        found[key] = match.group(1) if match else "unavailable"
+    return found
+
+
+def _pci_bus_id(physical_id: int) -> str:
+    listing = subprocess.check_output(
+        ["mx-smi", "-L"], text=True, stderr=subprocess.STDOUT, timeout=15
+    )
+    return result_schema.pci_bus_id_from_listing(listing, physical_id)
+
+
+def _gpu_uuid(physical_id: int) -> str:
+    props = torch.cuda.get_device_properties(0)
+    text = str(getattr(props, "uuid", ""))
+    if result_schema.UUID_RE.match(text):
+        return text
+    listing = subprocess.check_output(
+        ["mx-smi", "-L"], text=True, stderr=subprocess.STDOUT, timeout=15
+    )
+    return result_schema.uuid_from_listing(listing, physical_id)
 
 
 @triton.jit
@@ -130,6 +187,11 @@ def main(argv=None) -> int:
     parser.add_argument("--device", default="cuda:0")
     args = parser.parse_args(argv)
 
+    physical_id = metax_gate.assert_device_identity()
+    run_identity_info = metax_gate.run_identity(TASK_DIR)
+    idle_before = metax_gate.assert_idle(physical_id, "before")
+    listing_pci = _pci_bus_id(physical_id)
+    listing_uuid = _gpu_uuid(physical_id)
     device = torch.device(args.device)
     torch.cuda.set_device(device)
     torch.set_grad_enabled(False)
@@ -143,7 +205,9 @@ def main(argv=None) -> int:
     case = adapter.make_case(workload, device=device, seed=1234)
     inputs = case["inputs"]
     rows, n_blocks = inputs["blocks"].shape
-    width = n_blocks * int(workload["shapes"]["block_size"])
+    candidate_width = n_blocks * int(workload["shapes"]["block_size"])
+    k_columns = int(inputs["k_payload"].shape[0])
+    width = candidate_width
     identity = torch.arange(
         n_blocks, device=device, dtype=torch.int32
     ).expand(rows, n_blocks).contiguous()
@@ -158,11 +222,48 @@ def main(argv=None) -> int:
         lambda: build_candidate_schedule(inputs["blocks"]), inner=1, reps=5
     )
 
+    block_schedule, block_schedule_us = build_block_major_schedule_with_timing(
+        inputs["blocks"], BLOCK_MAJOR_ROW_TILE
+    )
+    block_entries = int(block_schedule["entries"])
+    block_segments = int(block_schedule["n_segments"])
+    block_launch = make_candidate_launcher(
+        inputs["q"],
+        inputs["w"],
+        inputs["k_payload"],
+        inputs["k_scale"],
+        inputs["blocks"],
+        inputs["lens"],
+        inputs["lc"],
+        case["candidate_outputs"],
+        schedule_mode="block_major",
+        block_schedule=block_schedule,
+        row_tile=BLOCK_MAJOR_ROW_TILE,
+        dot_m=BLOCK_MAJOR_DOT_M,
+    )
+    block_kernel_us = _time_us(block_launch, inner=2, reps=3)
+    block_profiler = _profiler_summary(block_launch)
+    block_traffic = {
+        "entries": block_entries,
+        "segments": block_segments,
+        "q_bytes_per_entry": 32 * 128,
+        "q_bytes_total": block_entries * 32 * 128,
+        "k_bytes_per_segment": 8 * 128,
+        "k_bytes_total": block_segments * 8 * 128,
+        "store_bytes_total": block_entries * 8 * 4,
+        "prefill_bytes_total": rows * width * 4,
+        "entry_index_bytes_total": block_entries * 2 * 4,
+    }
+
     copy_us, copy_gbps = _copy_bandwidth_us(1024 * 1024 * 1024)
     baseline_fn = lambda: adapter.call_baseline(
         workload, inputs, case["baseline_outputs"]
     )
     baseline_us = _time_us(baseline_fn, inner=1, reps=5)
+    block_effective_us = block_kernel_us + block_schedule_us
+    block_speedup = (
+        baseline_us / block_effective_us if block_effective_us > 0 else float("inf")
+    )
 
     kernel_rows = []
     for label, schedule, schedule_cost_us in (
@@ -283,22 +384,65 @@ def main(argv=None) -> int:
         except Exception as exc:  # noqa: BLE001 - profiler is diagnostic
             profiler_error = f"{type(exc).__name__}: {exc}"
 
+    # Drop every large live tensor before the post-run idle probe. The
+    # profiler and the baseline/kernel cases hold several GiB of outputs; the
+    # probe must see the device as the next caller will, not our retained
+    # measurement buffers.
+    del block_launch, block_schedule, baseline_fn, inputs, case
+    if best is not None:
+        del launch
+    gc.collect()
+    torch.cuda.synchronize()
+    torch.cuda.empty_cache()
+    time.sleep(2.0)
+    idle_after = metax_gate.assert_idle(physical_id, "after")
+
+    command = " ".join(sys.argv)
+    env_prefix = " ".join(
+        f"{key}={os.environ.get(key, '')}"
+        for key in (
+            "KDA_GPU_SLOT_ASSIGNED",
+            "KDA_GPU_ID",
+            "REMOTE_GPU_ID",
+            "CUDA_VISIBLE_DEVICES",
+            "MACA_VISIBLE_DEVICES",
+            "KDA_EVIDENCE_CLASS",
+        )
+    )
     report = {
         "event": "perf_roofline",
         "measurement_status": "gpu_measured",
         "gate_status": "PARTIAL",
         "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
-        "evidence_class": "non_deploy",
+        "evidence_class": os.environ.get("KDA_EVIDENCE_CLASS", "non_deploy"),
         "gpu_arch": "C500",
         "workload": args.only,
         "gpu": torch.cuda.get_device_name(device),
         "host": platform.node(),
+        "hostname": platform.node(),
+        "command": f"{env_prefix} {command}".strip(),
+        "run_id": run_identity_info.get("run_id"),
+        "task_code_sha256": run_identity_info.get("task_code_sha256"),
+        "physical_gpu_id": physical_id,
+        "pci_bus_id": listing_pci,
+        "gpu_uuid": listing_uuid,
+        "idle_before": idle_before,
+        "idle_after": idle_after,
         "versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,
+            "torch_cuda": torch.version.cuda,
             "triton": triton.__version__,
+            "deep_gemm": _pkg_version("deep_gemm"),
+            **_smi_versions(),
+            "task_code_sha256": run_identity_info.get("task_code_sha256"),
         },
-        "shape": {"rows": rows, "n_blocks": n_blocks, "width": width},
+        "shape": {
+            "rows": rows,
+            "n_blocks": n_blocks,
+            "candidate_width": candidate_width,
+            "k_columns": k_columns,
+        },
         "copy_bandwidth": {
             "bytes_per_direction": 1024 * 1024 * 1024,
             "copy_us": copy_us,
@@ -307,16 +451,40 @@ def main(argv=None) -> int:
         "schedule": {
             "stable_sort_us": schedule_median,
             "one_shot_us": schedule_us,
+            "block_major_us": block_schedule_us,
         },
         "baseline_us": baseline_us,
         "load_only_us": load_only_us,
+        "block_major": {
+            "row_tile": BLOCK_MAJOR_ROW_TILE,
+            "dot_m": BLOCK_MAJOR_DOT_M,
+            "schedule_us": block_schedule_us,
+            "kernel_us": block_kernel_us,
+            "effective_us": block_effective_us,
+            "speedup_vs_baseline": block_speedup,
+            "traffic_modeled_from_schedule": block_traffic,
+            "profiler": block_profiler,
+            "measured_on": "C500 NON-DEPLOY; modeled counts, no hardware counters",
+        },
+        "l2_working_set": {
+            "l2_bytes": L2_BYTES,
+            "q_table_bytes": rows * 32 * 128,
+            "k_unique_bytes": k_columns * 128,
+            "q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
+            "k_unique_fits_l2": k_columns * 128 <= L2_BYTES,
+        },
         "kernels": kernel_rows,
         "best": best,
         "profiler": profiler,
         "profiler_error": profiler_error,
-        "no_go": bool(best is not None and best["speedup_vs_baseline"] < 2.0),
+        "target_speedup": 2.0,
+        "no_go": bool(
+            (best is not None and best["speedup_vs_baseline"] < 2.0)
+            or block_speedup < 2.0
+        ),
         "note": (
-            "copy bandwidth and torch.profiler are measured; MACA exposes no "
+            "copy bandwidth and torch.profiler are measured; schedule traffic "
+            "counts are modeled from entries/segments because MACA exposes no "
             "hardware counters. This is NON-DEPLOY C500 diagnostic evidence."
         ),
     }

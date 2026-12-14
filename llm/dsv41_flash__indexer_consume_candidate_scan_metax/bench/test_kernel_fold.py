@@ -165,7 +165,7 @@ def main() -> int:
     check("fold_helper_no_grouped_pair", "p0 + p1" not in fold_source)
     check(
         "fold_branch_calls_pinned_helper",
-        "total = _resident_fold(relu, W, row, H, BN)" in source,
+        "total = _resident_fold(relu, W, wrow, H, BN)" in source,
     )
     check(
         "dot_orientation_bn_h",

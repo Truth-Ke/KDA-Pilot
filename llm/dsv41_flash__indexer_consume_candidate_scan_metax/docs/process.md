@@ -1116,3 +1116,181 @@ No C550 claim; all C500 records remain `evidence_class=non_deploy`,
 `gpu_arch=C500`. The aggregate record is `PARTIAL` by evidence class; the
 performance verdict in the docs is a C500 NON-DEPLOY NO-GO, not a C550
 promotion decision.
+
+---
+
+# Round 8 (2026-12-14 21:40–23:xx) — block-major CSR, wall evidence, BS-20/21
+
+Round contract: `.humanize/rlcr/2026-12-14_15-50-07/round-8-contract.md`.
+Mainline BS-18 (row-tiled block-major sparse K reuse); blocking BS-19 (wall
+Stats/`wall_speedup` + final-code 7-trial edge), BS-20 (W-load OOB), BS-21
+(roofline provenance). C500 NON-DEPLOY only; no C550 claim.
+
+## BS-20 — W row clamp
+
+- `solution/candidate_scores.py`: `_candidate_kernel` computes
+  `wrow = tl.minimum(row, rows - 1)` and uses it for both `_resident_fold` and
+  the non-fold `W` load. `_block_major_kernel` has the same clamp.
+- `bench/test_block_major.py` statically rejects `W + row * H` and checks the
+  clamped fold/non-fold calls.
+- C500 row-count probe (5/6/7 rows, `lc=131072`, all rows compared):
+  per-row identity PASSED with `max_abs 0.0625`, zero tolerance/multiset
+  failures; block-major `ROW_TILE=4` also PASSED for 5/6/7 rows. Evidence:
+  `runs/c500_smoke/rows_r8/` (JSONL/log/workloads + `SHA256SUMS`).
+
+## BS-18 — block-major CSR: implementation and the q-traffic result
+
+The round contract's `offsets[n_blocks*n_tiles+1]` assumed `blocks[row,col]`
+is a candidate column index. It is a **KV block id** in `0..lc/8-1`; with
+`n_blocks=2,048` candidate columns and `lc/8=16,384` KV blocks, a dense
+`(n_blocks, n_tiles)` table has the wrong key space. The implemented builder
+enumerates valid `(row, block-column)` pairs, stable-sorts
+`key = block*n_tiles + row//row_tile`, and compresses the active keys:
+
+- `offsets[n_segments+1]`, `seg_block[p]`, `seg_tile[p]` (int32);
+- `entry_row`/`entry_col` (int32) scatter results to original candidate slots;
+- `_block_major_kernel` grid `(n_segments,)`, K tile loaded once per segment,
+  `-inf` prefill inside the timed closure, exact pinned fold, int64 output
+  address.
+
+`bench/candidate_index.py` adds the stdlib CSR reference;
+`bench/test_candidate_index.py` (27/27) covers unsorted blocks, duplicates,
+`-1`, short rows, partial newest, rows not divisible by the tile, segment
+boundaries, same block across tiles, stable row-major order, and rejections.
+`bench/test_block_major.py` (60/60) statically checks the CSR, kernel,
+launcher, W clamp, and roofline provenance. `bench/test_timed_path.py`
+(37/37) covers both launcher closures. `bench/test_kernel_fold.py` (16/16)
+retains the exact-fold/split-tree checks.
+
+### C500 block-major measurements (GPU 5, NON-DEPLOY)
+
+Tail `tail_lc131k_m1024_b512m`, 7 trials, 256 stratified rows, PASSED:
+
+```
+ROW_TILE 512 : event 0.1557 wall 0.1570  sched 2149.9 us fill 57.9 us
+               kernel 23574.3 us  baseline 4004.1 us  effective 25724.2 us
+ROW_TILE 1024: event 0.1487 wall 0.1501  (1 trial screen)
+ROW_TILE 2048: event 0.1487 wall 0.1501  (1 trial screen)
+DOT_M 8      : event 0.1479 wall 0.1493  (1 trial screen)
+```
+
+The 64-row block-major edge (1 trial) is correct but 0.1157 event / 0.1201
+wall; the sort/CSR build alone is ~0.9 ms and the kernel ~1.64 ms.
+
+Why block-major loses: on this tail the schedule has 2,097,152 entries and
+~32,768 active `(block,row_tile)` segments at `ROW_TILE=512`. The modeled
+traffic is `entries*32*128 = 8.0 GiB` of q loads (each entry reloads a 4 KiB
+q row) and `segments*8*128 = 32 MiB` of K loads. Per-row order instead reads
+a 4 MiB q table once and streams the 2.0 GiB candidate K payload per call.
+The 8 MiB L2 holds the 4 MiB q table but not the 16 MiB unique K payload; the
+block-major kernel is dominated by q/L2 traffic and a tiny `DOT_M=16` MMA
+shape, not K reuse. The measured kernel is 23.5 ms vs the per-row 2.5 ms and
+the deployed 3.98 ms. This is a design-level NO-GO for the one-dimensional
+block-major schedule, not a tuning miss.
+
+## BS-19 — wall Stats and final-code edge
+
+- Result records now carry `baseline_wall`/`candidate_wall` Stats,
+  `candidate_effective_wall_us`, and `wall_speedup`; the linter checks their
+  ratio and the fill/fallback rules (`scripts/check_results.py` 77/77).
+- Final-code edge `edge_partial_newest_block`, 7 trials, all 64 rows compared,
+  per-row identity BN=256/BM=4: PASSED event 1.6819 / wall 1.6541; kernel
+  172.0 us, baseline 289.3 us. Evidence:
+  `runs/c500_smoke/edge_r8_final/`.
+- The round-7 tail headline is corrected to wall 1.5680 (event 1.5695 is
+  explanatory); wall is the AC-9 judging metric.
+
+## BS-21 — roofline provenance
+
+`scripts/perf_roofline.py` now asserts device identity before timing and
+records `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`,
+`gpu_uuid`, `hostname`, `idle_before`/`idle_after`, the exact command, and
+python/torch/torch_cuda/triton/deep_gemm/MACA/driver/mx-smi versions. It adds
+the block-major kernel/traffic section and the 8 MiB L2 working-set comparison.
+`bench/test_block_major.py` statically checks these fields. The C500 rerun
+(`runs/c500_smoke/roofline_r8/`, JSON sha256
+`e6a51c2c8a42683c6eaacad4ad1dcef33da1ff69d42860140ff0c5d3cbac925e`)
+asserts GPU 5 (PCI `0000:38:00.0`, UUID
+`GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13`) and records idle 0% / 866 MiB
+before and 0% / 1,441 MiB after. It measures copy 784.1 us (1,369.3 GB/s),
+stable sort 394.2 us, block-major CSR build 2,220.3 us, K-load-only 1,210.5 us,
+best per-row kernel 2,500.7 us (1.6041), block-major kernel 23,540.2 us
+(effective 25,760.5, 0.1557), and `_block_major_kernel` 70,264.8 us / 3 calls
+(23,421.6 us/call). L2 8 MiB: q table 4 MiB fits; unique K 16 MiB does not.
+`no_go=true`; this is the quantitative block-major design result.
+
+## C500 aggregate
+
+The 16-chunk aggregate is run with `KDA_CANDIDATE_SCHEDULE=block_major`,
+`ROW_TILE=512`, `DOT_M=16`, 7 trials, 256 stratified correctness rows. The
+first attempt was stopped after chunk 1 when the new traffic fields were
+added to the adapter; the second was stopped after chunk 3 to rerun on the
+frozen final code (including the block-major `pos0 < kcols` K-load mask). The
+final run writes `runs/c500_smoke/aggregate_r8_bm512/`; its chunk provenance
+task hash is `dabd3e4da03c63fcc5322040149d64462744de9eb98217551a9e2e2709851069`,
+matching the local worktree. Results are recorded in `docs/results.md` and the
+round-8 summary; the verdict is a design-complete C500 NON-DEPLOY performance
+NO-GO with the q/K traffic and 8 MiB L2 working set.
+
+Final aggregate result (all 16 chunks PASSED, PARTIAL by evidence class):
+
+```
+event_speedup 0.12354395565191925
+wall_speedup  0.12403619671105623
+target 1.5, meets False, gate PARTIAL, evidence non_deploy, gpu_arch C500
+chunks 16, eligible 13, production True, trials 7, correctness 256 stratified
+block_major traffic entries 204076194, segments 2107568
+  q 835896090624 B (~778.5 GiB), K 2158149632 B (~2.01 GiB)
+  stores 6530438208 B, L2 8388608 B
+chunk8k_c03: event 0.0631 / wall 0.0638, kernel 179.8 ms, schedule 11.9 ms
+```
+
+The aggregate is 10x below the per-row 1.2458 and 12x below the 1.5 target;
+the one-dimensional block-major design is rejected by measurement.
+
+Command shape (local workstation; the container receives a bash script over
+stdin, so no interactive shell and no service action):
+
+```bash
+ssh -F /dev/null -i ~/.ssh/win_id_rsa -o BatchMode=yes ailab@10.201.6.8 \
+  'docker exec -i kezengxiang_sglang bash -s' <<'EOF'
+cd /mnt2/kezengxiang/kda-tasks/dsv41_flash__indexer_consume_candidate_scan_metax
+KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=5 REMOTE_GPU_ID=5 \
+CUDA_VISIBLE_DEVICES=5 MACA_VISIBLE_DEVICES=5 \
+KDA_CANDIDATE_SCHEDULE=block_major KDA_CANDIDATE_ROW_TILE=512 \
+KDA_CANDIDATE_DOT_M=16 TRITON_ENABLE_PERSISTENT_AUTOTUNE_CONFIGS=0 \
+/opt/conda/bin/python -I bench/aggregate_consume.py --plan /tmp/idx01_r8_plan_final.json \
+  --run --out /tmp/idx01_r8_aggregate_final.jsonl --num-trials 7 \
+  --correctness-rows 256 --correctness-stratified
+EOF
+```
+
+The tail/edge/row probes use the same SSH shape with `bench/benchmark.py
+--only ... --out /tmp/...`; the roofline uses `scripts/perf_roofline.py --out
+/tmp/...`. Every copied evidence file is content-addressed with `sha256sum` in
+the local `runs/c500_smoke/*/SHA256SUMS` manifest. Stopping an interrupted run
+is done by verified PID + `/proc/<pid>/cwd` only; no `pkill`/`killall` and no
+service/container action.
+
+## Verification (round 8)
+
+Local workstation and the C500 container (`/opt/conda/bin/python -I`):
+
+```text
+bench/correctness.py                          -> 22/22
+bench/test_contract.py                        ->  9/9
+bench/test_candidate_index.py                 -> 27/27
+bench/test_block_major.py                     -> 60/60
+bench/test_kernel_fold.py                     -> 16/16
+bench/test_timed_path.py                      -> 37/37
+bench/test_result_schema.py                   -> 36/36
+bench/test_aggregate_run.py                   -> 13/13
+bench/aggregate_consume.py --self-test        -> 28/28
+scripts/check_results.py --self-test          -> 77/77
+scripts/candidate_route_audit.py --self-test  -> 18/18
+bench/benchmark.py --dry-run                  -> exit 0; lint PASS
+```
+
+All C500 records are `evidence_class=non_deploy`, `gpu_arch=C500`; the
+aggregate is `PARTIAL` by evidence class. The performance verdict is a C500
+NON-DEPLOY NO-GO, not a C550 promotion decision.

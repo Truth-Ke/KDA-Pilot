@@ -150,3 +150,94 @@ def sorted_block_records(
             }
         )
     return records
+
+
+def _ceil_div(value: int, divisor: int) -> int:
+    return (value + divisor - 1) // divisor
+
+
+def block_major_schedule(
+    blocks_rows: list[list[int]],
+    row_tile: int = 1024,
+) -> dict:
+    """Row-tiled block-major CSR reference for the sparse score.
+
+    Only valid ``(row, block-column)`` pairs become entries. A pair's segment
+    key is ``block * n_tiles + row // row_tile``; a stable ascending sort of
+    that key groups every entry that reuses the same K block for the same row
+    tile. ``blocks_rows`` holds *KV block ids* (0 .. lc/8-1), not candidate
+    column indices, so the schedule compresses the active keys instead of
+    allocating one segment per possible KV block: ``seg_block[p]`` is the KV
+    block id of segment ``p`` and ``seg_tile[p]`` its row tile. ``offsets`` has
+    ``n_segments + 1`` positions; segment ``p`` spans
+    ``[offsets[p], offsets[p+1])``. ``entry_row``/``entry_col`` are the
+    original row and block-column, so the kernel writes each result back to
+    its own candidate slot.
+    """
+    if not isinstance(row_tile, int) or isinstance(row_tile, bool) or row_tile <= 0:
+        raise ValueError(f"row_tile must be a positive int, got {row_tile!r}")
+    rows = len(blocks_rows)
+    n_blocks = len(blocks_rows[0]) if rows else 0
+    if any(len(row) != n_blocks for row in blocks_rows):
+        raise ValueError("all block rows must have the same length")
+    n_tiles = _ceil_div(rows, row_tile)
+    entries = []
+    for row, blocks_row in enumerate(blocks_rows):
+        tile = row // row_tile
+        for col, block in enumerate(blocks_row):
+            if block >= 0:
+                entries.append((block * n_tiles + tile, row, col, block))
+    entries.sort(key=lambda entry: entry[0])
+    offsets = [0]
+    seg_block = []
+    seg_tile = []
+    for index, (key, _row, _col, block) in enumerate(entries):
+        if index == 0:
+            seg_block.append(block)
+            seg_tile.append(key % n_tiles)
+        elif key != entries[index - 1][0]:
+            offsets.append(index)
+            seg_block.append(block)
+            seg_tile.append(key % n_tiles)
+    offsets.append(len(entries))
+    return {
+        "offsets": offsets,
+        "entry_row": [entry[1] for entry in entries],
+        "entry_col": [entry[2] for entry in entries],
+        "entry_block": [entry[3] for entry in entries],
+        "seg_block": seg_block,
+        "seg_tile": seg_tile,
+        "n_blocks": n_blocks,
+        "n_tiles": n_tiles,
+        "row_tile": row_tile,
+        "n_segments": len(seg_block),
+        "entries": len(entries),
+    }
+
+
+def block_major_records(
+    blocks_rows: list[list[int]],
+    row_tile: int = 1024,
+) -> list[dict]:
+    """Per-entry rows in global CSR order, annotated with their segment."""
+    schedule = block_major_schedule(blocks_rows, row_tile)
+    records = []
+    n_tiles = schedule["n_tiles"]
+    for index, (row, col, block) in enumerate(
+        zip(
+            schedule["entry_row"],
+            schedule["entry_col"],
+            schedule["entry_block"],
+        )
+    ):
+        records.append(
+            {
+                "index": index,
+                "row": row,
+                "col": col,
+                "block": block,
+                "tile": row // row_tile,
+                "key": block * n_tiles + row // row_tile,
+            }
+        )
+    return records

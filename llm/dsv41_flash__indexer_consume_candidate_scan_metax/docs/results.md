@@ -2,9 +2,11 @@
 
 Status: **CPU lane complete; C500 NON-DEPLOY functional smoke PASSED after the
 route/oracle correction. Round 7 fixed the fallback timed path, measured the
-best correct tail at 1.5695x against the 2.0x target, and recorded a
-roofline-backed C500 performance NO-GO; the corrected aggregate is recorded
-below. Formal C550 Gate 1/2/3 remain BLOCKED.** The only GPU measurements are
+best correct tail at 1.5680 wall / 1.5695 event against the 2.0x target, and
+recorded a roofline-backed C500 performance NO-GO; round 8 implemented and
+measured the row-tiled block-major CSR, which is correct but loses at 0.1570
+wall because it reloads q per entry. Formal C550 Gate 1/2/3 remain BLOCKED.**
+The only GPU measurements are
 from the coordinator's C500 test host and are labelled
 `evidence_class = non_deploy`, `gpu_arch = C500`, MACA 3.10.1.11, driver
 2.15.9, torch 2.10.0+metax3.10.1.3. They are **not** C550 Gate 1 evidence or a
@@ -20,7 +22,7 @@ gate.
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
 | Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables, and the C550 `E_baseline_oracle`/tolerance. The C550 target wheel is not installed on the C500 host |
-| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order): **1.5695x** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. The corrected 16-chunk aggregate is recorded in the round-7 section; both it and the tail miss the 2.0/1.5 targets. Roofline: copy 1,436 GB/s, K-load-only floor 1.22–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
+| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 8 row-tiled block-major CSR is correct but **0.1570 wall** (q reload per entry, 8.0 GiB modeled q traffic vs 32 MiB K); its 16-chunk aggregate is event 0.1235 / wall 0.1240 (PARTIAL, non-deploy), recorded in the round-8 section. Both the per-row and block-major designs miss the 2.0/1.5 targets. Roofline: copy 1,436 GB/s, K-load-only floor 1.22–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
@@ -259,12 +261,37 @@ the sorted control `idx01_r7_tail_sorted7.jsonl` sha256
 BM=1/2/4/8 screening records in the same directory with a `SHA256SUMS`
 manifest (`d163d1fefb82a4d251775a4dd8d17fd4f90f24ddded047ed76da66c92feef379`).
 
+Round-8 evidence:
+
+- `runs/c500_smoke/tail_r8_bm512/idx01_r8_tail_bm512_final.jsonl` sha256
+  `b9642f6c4e4eff3beb56ffbf9f13523ea854950c77ff643cba8f6e5920c8f67b`;
+  log `d9d801dc162d8eff1e5e858b36ba5d319e5c9a9d00854d8adede3c37a6b2d038`;
+  manifest `f2640cb208dc7f64eb20bf0b1e9ffd6f3187d965c92f1740ca9e784cc961787a`.
+- `runs/c500_smoke/edge_r8_final/idx01_r8_edge_final_7_v2.jsonl` sha256
+  `64976f4fd5a41d1bf33b974ec2e3006c46a29f621274a0d03e10dd90ee9f3208`;
+  log `788c497c6503f01a7d95880578f018aee6d05f25a90acf47b66cdb12cdee0f2f`;
+  manifest `fe7c3cb4e3c117d37ac45941e8d98f5e50cfd9c052a3d6abb1b9d0653f2b6c18`.
+- `runs/c500_smoke/rows_r8/` per-row and block-major 5/6/7-row probes; manifest
+  `9550e1781eefd8c596e9a4f0137cea9c1b2bde5a043efe260978d1fdae3e989d`.
+- `runs/c500_smoke/aggregate_r8_bm512/idx01_r8_aggregate_final.jsonl` sha256
+  `64abe774a94d2cef1dc98657bfecbdf6ba980f2fd07329168834cc1bc4564a05`;
+  log `a36261f7a45feacd3c1b14dad7be87be541d17a3ea4e3f2621b337a9977fc895`;
+  plan `e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f`;
+  manifest `b6b3de498f1e71f0be89ed244b1f62503c454b486afde92802a8a98718cf9edd`.
+- `runs/c500_smoke/roofline_r8/idx01_r8_roofline.json` sha256
+  `e6a51c2c8a42683c6eaacad4ad1dcef33da1ff69d42860140ff0c5d3cbac925e`;
+  log `ede24b24b27cc138d17579b9592b9d140982a52ec3b67b86e4ab085c8e68642d`;
+  manifest `6796914f213af43b158ba5490aefc35547bda3199a714ca818e6337fb403ac40`.
+
 
 The performance verdict against the plan targets is therefore **NO-GO**
-(tail 1.5695 < 2.0; aggregate below 1.5). This is a C500 NON-DEPLOY diagnostic;
-the formal C550 Gate 1/2/3 remain blocked. A block-major sparse schedule that
-groups rows by candidate block is the next design, but it needs production
-block tables to evaluate realistic cross-row overlap.
+(tail 1.5680 wall / 1.5695 event < 2.0; aggregate below 1.5). This is a C500
+NON-DEPLOY diagnostic; the formal C550 Gate 1/2/3 remain blocked. Round 8
+implemented and measured the row-tiled block-major CSR: it is correct but
+loses at 0.1570 wall because it reloads q per entry (8.0 GiB modeled q
+traffic vs 32 MiB K) and uses a tiny `DOT_M=16` MMA shape. One-dimensional
+block-major is rejected; a two-dimensional q/K tile with sparse membership
+(or production block tables) would be a new design.
 
 ### Round-6 evidence
 
@@ -305,13 +332,13 @@ python3 -I bench/benchmark.py --dry-run --out bench/results.jsonl
 ```
 
 The record (`bench/results.jsonl`, one JSONL line, sha256
-`afd628cbfbe5b4d2a65d26bf5537e1ac12abb976f153bc78d182eba8435c1938`) has
+`ff176850b2f835e52fd3197fb412a3957813939d01f005f967017eab5b43fdff`) has
 `event = dry_run`, `measurement_status = cpu_only`, `gate_status = BLOCKED`,
 `missing_item = "coordinator GPU recovery and physical slot; 128K long1
 trace/counter"`, `workload_count = 13`, a validated workload hash, artifact
 hashes, versions, the dispatch table below, and an `adapter_window_contract`
 block for all 13 workloads. It has no timing or speedup field. The linter
-accepts it; the linter self-test passes 74/74.
+accepts it; the linter self-test passes 77/77.
 
 A non-dry-run invocation without the assigned-slot environment writes a
 `blocked` record and exits 2 before importing torch. The preflight enforces
@@ -352,39 +379,41 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
 - `bench/epilogue_contracts.py`:
   `a3bae1dd50c2b6c0b0cc715cad0a7f4d3a467e85de16db7e4ba25e31c8f94db9`
 - `bench/adapter.py`:
-  `6fc0ac59f8dd348bbe18f63c599397036b1fff87848e94acce4a574d42cabfc2`
+  `97378f762d0d54c604b39655db735eac541673a006acf3a66e2e70e85dfb183c`
 - `bench/candidate_launch.py` (correctness vs timed fallback factories):
   `21831b73845c7f3b52e395282fb71339708adbecde04024dfd8472408cc0e064`
-- `bench/candidate_index.py` (sorted-block scatter reference):
-  `e1001418ade43b2e71d062da2c93568683ca9009c89c70218c9b865a3a665f1b`
+- `bench/candidate_index.py` (sorted-block + block-major CSR reference):
+  `077fad08665742336e0bdc0b2268b46bf73a6a552045a71b2acc605c478649d7`
 - `bench/result_schema.py`:
-  `c9fa1c80dc760b2b8988d3436072c4dfdb6f498f617ec70b54732ca65f463df4`
+  `964815f48ab89ab731559543aca91bb2c29b2bf4b2f6b86ef46289c8db132d90`
 - `bench/aggregate_consume.py`:
-  `91da814f4213b81af9130e4e2967c3540c4c3d67e98272a51a5bfa2765b71866`
+  `6d417a2f2a5f8825a714cb7a0b9099854e525433fa1b65257d448f9d30ee1200`
 - `bench/benchmark.py`:
-  `c241958fa585650e1580ddccf71b0bcf45bec73fbb624c70569d0b7dc775d7e5`
+  `0a07727bfc41ae1dae455c875e794681fc700958acdff00c8e0e2d88ba3e43e9`
 - `bench/test_result_schema.py`:
   `37e8f1d64c06c63d8258b1233bc8cf5d3d8c542ef5440dea1d4d7de4ede83aa7`
 - `bench/test_timed_path.py`:
-  `8035fe9d6388e73873421595085739e686ee2f218f00e17b207f15d4f939db30`
+  `767af48d6e8e61b52667bdee337c47b0c4855043a851f006454116d5f7772885`
 - `bench/test_aggregate_run.py`:
   `4272cfd0d1fe298caede0e3b03e480408543ad08d5e4ed8420af3fdbc919f75a`
 - `bench/test_kernel_fold.py`:
-  `671982418e44cddb27600143eb0e276eeba7119ff96381a6788be7d2cd741a37`
+  `e15b7120bd13c8bbc4fd5f916848e27e0fc78316cfbcbd29a7ba94631e951511`
 - `bench/test_candidate_index.py`:
-  `b9dc1b44bd903cd05e6584fa2f578780eb8398881f0783922b37846d9734991d`
-- `solution/candidate_scores.py` (pinned fold + BM schedule kernel):
-  `58f94de0ca48a8d646457c73642fa675868a4aa3d2a8ed4c1aac017b7a9ab45c`
+  `0bf13274b6e2de84a803203acc33028f9df09ed9ae4cdd0e3062aec8d4f3d8a7`
+- `bench/test_block_major.py` (block-major static checks):
+  `2ed6650a08a87a2578bacd271dda7e75cdee08523012c4ec8eda07e5060ffbcb`
+- `solution/candidate_scores.py` (pinned fold + per-row/block-major kernels):
+  `cd5bf16ab6cb901ea26d670e3cda9014ec910503a9f14f20a181db79957daa16`
 - `solution/contract.py`:
   `b20e42539401fc16ec3e1e3a2faaa5b35e83fadb392d8eea0e7c1cb1e9b67c3a`
 - `scripts/check_results.py`:
-  `a1db345cdbd6b83f90a32ef275b9f367c7a7fbe5b85a2ddf2f8e141088cf3afe`
+  `6dde29232498e6b1156bd761ab888ac4f727c1e1902bc146b410e883475aab8b`
 - `scripts/epilogue_probe.py`:
   `92eda30fc9bb8337186f261a71106c211ac974e8efb7f986835c6d93a89f86be`
 - `scripts/perf_roofline.py`:
-  `84fd3cd90d1de023b13999a9444ea0e3c7631eafec696b7184b03ad0bf92f0c8`
+  `794585ea7fe86f29bc657ecab812eeb7dbad2d52a627e7665ba8890f462d5012`
 - `bench/results.jsonl`:
-  `afd628cbfbe5b4d2a65d26bf5537e1ac12abb976f153bc78d182eba8435c1938`
+  `ff176850b2f835e52fd3197fb412a3957813939d01f005f967017eab5b43fdff`
 
 ## Round-6 harness and correctness changes (CPU-verified)
 
@@ -451,6 +480,135 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
   aggregate wall 1.2458 < 1.5. This is a C500 NON-DEPLOY NO-GO; the formal
   C550 assets remain blocked.
 
+## Round-8 harness and kernel changes (CPU-verified + C500 NON-DEPLOY)
+
+- **BS-20**: the per-row `_candidate_kernel` computes
+  `wrow = tl.minimum(row, rows - 1)` and uses it for the fold and non-fold W
+  loads; the block kernel does the same. `bench/test_block_major.py` rejects a
+  raw `W + row * H` load. The C500 row-count probe compares all rows at
+  `rows=5/6/7` against the deployed oracle; both per-row and block-major
+  PASSED with `max_abs 0.0625`, zero invalid/tolerance/multiset failures
+  (`runs/c500_smoke/rows_r8/`).
+- **BS-18 block-major CSR**: `build_block_major_schedule(blocks, row_tile)`
+  enumerates valid `(row, block-column)` pairs, stable-sorts
+  `block*n_tiles + row//row_tile`, and emits a compressed active-key CSR
+  (`offsets[n_segments+1]`, `seg_block`, `seg_tile`, `entry_row`,
+  `entry_col`). The literal `n_blocks*n_tiles+1` shape in the contract was
+  wrong because `blocks` stores KV block ids (0..lc/8-1), not candidate column
+  indices; a dense table would allocate 16,384 x n_tiles segments. The
+  `_block_major_kernel` grid is `(n_segments,)`; it loads the K tile once per
+  segment, prefills `OUT` with `-inf` inside the timed closure, applies the
+  exact pinned fold/scale, and stores with an int64 address to the original
+  candidate slot. CPU reference/tests: `test_candidate_index.py` 27/27,
+  `test_block_major.py` 60/60, `test_timed_path.py` 37/37,
+  `test_kernel_fold.py` 16/16.
+- **BS-19 wall evidence**: result records carry `baseline_wall`/
+  `candidate_wall` Stats, `candidate_effective_wall_us`, and `wall_speedup`;
+  the linter checks the wall ratio, fill, and fallback-zero rules
+  (77/77). The final-code 64-row edge with all rows compared is PASSED at
+  event 1.6819 / wall 1.6541 (`runs/c500_smoke/edge_r8_final/`).
+
+### Block-major performance (C500 NON-DEPLOY, GPU 5)
+
+Tail `tail_lc131k_m1024_b512m`, 7 trials, 256 stratified rows:
+
+```text
+ROW_TILE 512 : PASSED event 0.1557 / wall 0.1570
+               schedule 2149.9 us, fill 57.9 us, kernel 23574.3 us
+               baseline 4004.1 us (event), 4054.2 us (wall)
+ROW_TILE 1024: 0.1487 / 0.1501 (1-trial screen)
+ROW_TILE 2048: 0.1487 / 0.1501 (1-trial screen)
+DOT_M 8      : 0.1479 / 0.1493 (1-trial screen)
+```
+
+The block-major schedule is not a tuning miss. On this tail the CSR has
+2,097,152 entries and ~32,768 active `(block,row_tile)` segments at
+`ROW_TILE=512`; the modeled traffic is 8.0 GiB of q loads (4 KiB per entry)
+plus 32 MiB of K loads (1 KiB per segment). Per-row order instead reads a
+4 MiB q table and streams the 2.0 GiB candidate K payload. The 8 MiB L2 holds
+q (4 MiB) but not the unique K payload (16 MiB), so the block-major kernel is
+dominated by q/L2 traffic and a tiny `DOT_M=16` MMA shape. The measured
+23.5 ms kernel is ~9x the per-row 2.5 ms and ~5.9x the deployed 4.00 ms; the
+64-row block-major edge is correct but 0.1157/0.1201. The one-dimensional
+block-major schedule is rejected by measurement.
+
+### C500 16-chunk aggregate
+
+The block-major aggregate (`ROW_TILE=512`, 7 trials, 256 stratified rows) is
+recorded in `runs/c500_smoke/aggregate_r8_bm512/`:
+
+```text
+event_speedup 0.12354395565191925
+wall_speedup  0.12403619671105623
+target 1.5, meets False, gate PARTIAL, evidence non_deploy, gpu_arch C500
+chunks 16, eligible 13, production True
+correctness_rows 256, policy stratified_first_last, trials 7
+block-major traffic: entries 204,076,194; segments 2,107,568
+  q 835,896,090,624 B (~778.5 GiB); K 2,158,149,632 B (~2.01 GiB)
+  stores 6,530,438,208 B; L2 8,388,608 B
+```
+
+The first eligible chunk (`chunk8k_c03_lc33472`) is representative: event
+0.0631 / wall 0.0638, kernel 179.8 ms, schedule 11.9 ms, 14,998,358 entries /
+63,096 segments vs a 12.1 ms deployed baseline. The aggregate is 10x below
+the per-row 1.2458 and 12x below the 1.5 target; this is the measured
+one-dimensional block-major design failure, not a tuning gap. The verdict is
+a design-complete C500 NON-DEPLOY NO-GO; no C550 claim.
+
+### Roofline/profile (round 8)
+
+`runs/c500_smoke/roofline_r8/idx01_r8_roofline.json` asserts GPU 5 identity
+before timing and records idle 0% / 866 MiB before and 0% / 1,441 MiB after;
+it has `no_go=true`:
+
+```text
+copy 1 GiB: 784.1 us -> 1369.3 GB/s (read+write)
+stable sort 394.2 us (one-shot 400.4); block-major CSR build 2220.3 us
+K-load-only 1210.5 us; baseline 4011.5 us
+best per-row kernel 2500.7 us (1.6041 vs baseline)
+block-major kernel 23540.2 us; effective 25760.5 us; 0.1557 vs baseline
+torch.profiler _block_major_kernel 70264.8 us / 3 calls = 23421.6 us/call
+L2 8 MiB: q table 4 MiB fits; unique K 16 MiB does not fit
+```
+
+This is the quantitative design result: the 4 MiB candidate q table is
+reloaded once per entry (8.0 GiB on the tail), while the 32 MiB K segment set
+is reused; the tiny `DOT_M=16` MMA shape and q/L2 traffic dominate. Copy,
+load-only, and profiler times are measured; q/K counts are modeled from the
+schedule because MACA exposes no hardware counters.
+
+
+
+## Verification (round 8)
+
+Local workstation (Python 3.12.3, stdlib only) and the C500 container
+(`/opt/conda/bin/python -I`):
+
+```text
+bench/correctness.py                          -> 22/22
+bench/test_contract.py                        ->  9/9
+bench/test_candidate_index.py                 -> 27/27
+bench/test_block_major.py                     -> 60/60
+bench/l2_working_set.py --self-test           -> 19/19
+bench/validate_workloads.py --self-test       -> 15/15
+bench/compare_selected.py --self-test         ->  7/7
+bench/aggregate_consume.py --self-test        -> 28/28
+bench/test_result_schema.py                   -> 36/36
+bench/test_timed_path.py                      -> 37/37
+bench/epilogue_contracts.py                   -> 16/16
+bench/test_aggregate_run.py                   -> 13/13
+bench/test_kernel_fold.py                     -> 16/16
+scripts/candidate_route_audit.py --self-test  -> 18/18
+scripts/candidate_route_audit.py --path solution -> PASS
+scripts/check_results.py --self-test          -> 77/77
+```
+
+The new C500 records lint clean:
+`runs/c500_smoke/tail_r8_bm512/idx01_r8_tail_bm512_7.jsonl`,
+`runs/c500_smoke/edge_r8_final/idx01_r8_edge_final_7.jsonl`, and
+`runs/c500_smoke/rows_r8/*.jsonl`. All are `evidence_class=non_deploy`,
+`gpu_arch=C500`; no C550 claim.
+
 ## Verification (round 7)
 
 Local workstation (Python 3.12.3, stdlib only) and the C500 container
@@ -482,12 +640,16 @@ scripts/check_results.py bench/results.jsonl  -> PASS
   128K trace/counter, operator-category decision, production block tables, and
   the C550 `E_baseline_oracle`/tolerance are missing. The C500 records are
   NON-DEPLOY only.
-- **Performance verdict (C500 NON-DEPLOY)**: the corrected aggregate wall is
-  1.2458 and the best correct tail is 1.5695, below the 1.5/2.0 targets. The
-  copy/load-only roofline shows the candidate-only per-row K-streaming design
-  cannot close the gap on independent synthetic block tables. A **block-major
-  sparse schedule** (group rows by candidate block) is the deferred next
-  design; it needs production block tables to evaluate realistic cross-row
-  overlap and a new kernel. The Gate 1 A/B speedup cannot pass before it.
+- **Performance verdict (C500 NON-DEPLOY)**: the corrected per-row aggregate
+  wall is 1.2458 and the best correct tail is 1.5680 wall / 1.5695 event,
+  below the 1.5/2.0 targets. The round-8 row-tiled block-major CSR was
+  implemented and measured: it reuses K but reloads a 4 KiB q row per entry
+  (8.0 GiB modeled q traffic on the 1,024-row tail), and the tiny `DOT_M=16`
+  MMA shape makes it 23.5 ms vs the per-row 2.5 ms; tail wall 0.1570. The
+  one-dimensional block-major design is rejected by measurement. The copy/
+  load-only roofline still shows the per-row candidate-only design cannot
+  close the gap on independent synthetic block tables; a two-dimensional
+  q/K tiling with sparse membership or production block tables would be a new
+  design, not a tuning change. The Gate 1 A/B speedup cannot pass before it.
   This is not a C550 promotion decision; the C550 assets remain blocked.
 - Gate 0.5 and Gate 2/3 remain BLOCKED as listed in the gate ledger.

@@ -36,8 +36,10 @@ import compare_selected  # noqa: E402
 from candidate_launch import make_correctness_launch, make_timed_launch  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
 from candidate_scores import (  # noqa: E402
+    build_block_major_schedule_with_timing,
     build_schedule_with_timing,
     make_candidate_launcher,
+    measure_fill_with_timing,
 )
 
 GENERATED_KEY = "_generated_case"
@@ -209,32 +211,73 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     bn = 0
     schedule_us = 0.0
     schedule_mode = "none"
+    row_tile = 0
+    dot_m = 0
+    fill_us = 0.0
+    block_entries = 0
+    block_segments = 0
+    block_schedule = None
     if eligible:
-        schedule_mode = os.environ.get("KDA_CANDIDATE_SORTED", "1").strip()
-        if schedule_mode == "0":
-            rows, n_blocks = blocks.shape
-            identity = torch.arange(
-                n_blocks, device=blocks.device, dtype=torch.int32
-            ).expand(rows, n_blocks).contiguous()
-            schedule = (blocks.to(torch.int32).contiguous(), identity)
-            schedule_us = 0.0
+        schedule_mode = os.environ.get(
+            "KDA_CANDIDATE_SCHEDULE", "per_row"
+        ).strip().lower()
+        if schedule_mode == "block_major":
+            row_tile = int(os.environ.get("KDA_CANDIDATE_ROW_TILE", "1024"))
+            dot_m = int(os.environ.get("KDA_CANDIDATE_DOT_M", "16"))
+            block_schedule, schedule_us = build_block_major_schedule_with_timing(
+                blocks, row_tile
+            )
+            block_entries = int(block_schedule["entries"])
+            block_segments = int(block_schedule["n_segments"])
+            kernel_launch = make_candidate_launcher(
+                q,
+                w,
+                k_payload,
+                k_scale,
+                blocks,
+                lens,
+                lc_max,
+                candidate_outputs,
+                schedule_mode="block_major",
+                block_schedule=block_schedule,
+                row_tile=row_tile,
+                dot_m=dot_m,
+            )
+            fill_us = measure_fill_with_timing(candidate_outputs)
+        elif schedule_mode == "per_row":
+            sorted_env = os.environ.get("KDA_CANDIDATE_SORTED", "0").strip()
+            if sorted_env == "0":
+                rows, n_blocks = blocks.shape
+                identity = torch.arange(
+                    n_blocks, device=blocks.device, dtype=torch.int32
+                ).expand(rows, n_blocks).contiguous()
+                schedule = (blocks.to(torch.int32).contiguous(), identity)
+                schedule_us = 0.0
+                schedule_mode = "per_row_identity"
+            else:
+                schedule, schedule_us = build_schedule_with_timing(blocks)
+                schedule_mode = "per_row_sorted"
+            bm = int(os.environ.get("KDA_CANDIDATE_BM", "4"))
+            bn = int(os.environ.get("KDA_CANDIDATE_BN", "256"))
+            kernel_launch = make_candidate_launcher(
+                q,
+                w,
+                k_payload,
+                k_scale,
+                blocks,
+                lens,
+                lc_max,
+                candidate_outputs,
+                schedule=schedule,
+                schedule_mode="per_row",
+                bm=bm,
+                bn=bn,
+            )
         else:
-            schedule, schedule_us = build_schedule_with_timing(blocks)
-        bm = int(os.environ.get("KDA_CANDIDATE_BM", "4"))
-        bn = int(os.environ.get("KDA_CANDIDATE_BN", "64"))
-        kernel_launch = make_candidate_launcher(
-            q,
-            w,
-            k_payload,
-            k_scale,
-            blocks,
-            lens,
-            lc_max,
-            candidate_outputs,
-            schedule=schedule,
-            bm=bm,
-            bn=bn,
-        )
+            raise ValueError(
+                "KDA_CANDIDATE_SCHEDULE must be per_row or block_major, got "
+                f"{schedule_mode!r}"
+            )
 
         def _count_eligible() -> None:
             _CALL_COUNTS["eligible"] += 1
@@ -275,6 +318,11 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "candidate_bm": bm,
         "candidate_bn": bn,
         "candidate_schedule": schedule_mode,
+        "candidate_row_tile": row_tile,
+        "candidate_dot_m": dot_m,
+        "candidate_fill_us": fill_us,
+        "candidate_entries": block_entries,
+        "candidate_segments": block_segments,
         "tolerance": {
             "atol": float(workload.get("atol", 0.15)),
             "rtol": float(workload.get("rtol", 1e-3)),
