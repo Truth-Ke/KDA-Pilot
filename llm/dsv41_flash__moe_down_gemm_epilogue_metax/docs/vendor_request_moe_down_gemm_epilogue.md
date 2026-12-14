@@ -3,7 +3,9 @@
 Request ID: `GAP-MOE-01` / `mctlassEx-combine`
 Date: 2026-12-14
 Owner: `dsv41_flash__moe_down_gemm_epilogue_metax` (KDA-Pilot)
-Status: **re-opened by the deployment surface; request for scoping.** The
+Status: **BLOCKED-VENDOR.** Gate 1A is complete as a CPU-only package; **no
+usable C500/C550 (`xcore1000`) per-channel int8xint4 combine surface is
+currently available.** The request below remains the narrow scoping ask. The
 deployment is `ssh -p 49477 root@10.140.158.130` (host
 `kezengxiang-muxi-dsv41-flash-w4a8-8card6-worker-0`): SGLang 0.5.22,
 sgl_kernel 0.4.9, MACA 3.10.0.10.dsv41, mcoplib 0.4.15. No code was changed;
@@ -150,7 +152,10 @@ the sum, one RNE cast (`:99-129`). Measured symbol
 | `fast` | fp32 atomic/staging, order not fixed, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability |
 
 bf16 atomics are not acceptable as the default (rounding at every add).
-Prefer fp32 staging + final cast or a deterministic counter-based reduction.
+Prefer a per-token serialized fp32 accumulator or a deterministic
+counter-based reduction. If the design stages every route in fp32, the full
+cost is `M*topk*N*4` bytes (312.0 MB at M = 2,539), not `M*N*4`; that is
+unlikely to win and must be accounted for in the vendor's repro.
 
 ### 5.3 Acceptance
 
@@ -175,6 +180,12 @@ Prefer fp32 staging + final cast or a deterministic counter-based reduction.
 Plus the 35-shape mHC/MoE grid and report §11.4 serving shapes. Fixed:
 `N=5120`, `K=288` (TP8), `topk=6`, `E=384` local, bf16 C, int8 A per-token,
 int4 B per-channel.
+
+Full fp32 top-k staging, if the design writes every route, is `M*topk*N*4`:
+21.6 MB at M=176, 312.0 MB at M=2,539, 1,028.3 MB at M=8,368, and 2,013.3 MB
+at M=16,384. The request expects the vendor repro to account for this traffic
+and to prefer a per-token serialized accumulator or deterministic finalize
+over a full top-k staging buffer.
 
 ## 7. Performance target
 
@@ -230,3 +241,79 @@ int4 B per-channel.
 The per-surface hash comparison against the non-deployment container is in
 `docs/gap0.md` §1.2. The non-deployment evidence is contrast only and is not
 used for the go/no-go.
+
+## 12. Gate 1A contract package (2026-12-14)
+
+This section is the acceptance package for a future wheel. It is CPU-only and
+does not assert that a vendor implementation exists.
+
+### 12.1 Numerical oracle
+
+The reference contract is:
+
+```text
+C[t*topk + k, n] = bf16_rne( acc_fp32(t,k,n) * a_scale[t] * b_scale[e,n] * w[t,k] )
+out[t, n]        = bf16_rne( ( sum_{k=0..5} float(C[t*topk + k, n]) ) * 1.5 )
+```
+
+- `exact` mode: each per-expert contribution is rounded to bf16 RNE before the
+  fp32 k-ascending accumulation; the scale is applied after the sum; one final
+  bf16 RNE cast. This is the only mode that can be bitwise identical to the
+  deployed reducer.
+- `fast` mode: fp32 accumulation without the per-contribution bf16 rounding,
+  scale after the sum, one cast; at most one bf16 ULP, plus the model-QA gate.
+- Contract A (preferred for exactness): the deployed GEMM keeps
+  `mul_routed_weight=True`, so the weight is already inside `C`; the combine
+  must not multiply by `topk_weights` again.
+- Contract B (fast only): the candidate GEMM uses `mul_routed_weight=False`;
+  the combine applies `topk_weights` before the sum. This cannot be bitwise
+  exact against the deployed path.
+- The output is zero-initialized before the combine; sentinel rows
+  (`token_id == -1` or padded) contribute nothing; the scale and weight are
+  applied exactly once; route order is ascending `k`.
+
+Reference implementation and frozen vectors:
+`tools/golden_oracle.py`, `tools/golden_vectors.json`, tested by
+`tools/test_golden_oracle.py` (SHA-256 values are in
+`docs/evidence/artifact_manifest_20261214.json`). The oracle is a contract
+reference, not a validation of the deployed binary or the vendor kernel.
+
+### 12.2 ABI and dataflow requested
+
+The vendor response must specify:
+
+- the exact function or output-mode signature, descriptor/enum layout, and
+  default-off selection;
+- input and output dtypes and layouts (int8 A per-token, int4 B per-channel,
+  bf16 C, bf16 token-major output);
+- the per-channel scale tensor shape/layout and where the scale is applied;
+- the `topk_weights` shape and application point (contract A or B);
+- the `token_ids`/`sorted_token_ids`/`expert_ids`/`num_tokens_post_padded`
+  mapping, or the explicit adapter for EP `packed_recv_*`;
+- `-1`/filtered-expert semantics, routed-scaling placement, workspace, stream,
+  symmetric-memory requirements, graph-capture rules, and deterministic-order
+  guarantees;
+- a standalone repro at M = 176 / 2,539 / 8,368 / 16,384 with sentinel rows and
+  graph replay, using the `bench/workloads.json` grid.
+
+### 12.3 Wheel re-check list
+
+Before accepting a wheel: record the wheel version, `libmctlassEx.so` SHA-256,
+header SHA-256, and wrapper SHA-256; run
+`tools/classify_vendor_surface.py` on the six-axis record; re-run
+`tools/verify_gate0_evidence.py` with the new hashes; and do not trust a
+vendor summary or a symbol string. The re-entry commands are in
+`docs/reentry_checklist.md`.
+
+### 12.4 Rejection rule
+
+A launch-fused reduce that still writes and reads `C` does not remove the
+materialization and must be rejected. The request is for an output-combine
+path, not a reducer launch fusion.
+
+### 12.5 Boundary
+
+This request is additive to `kda-tasks/moe-gemm-c550` (input-side silu+quant
+and the vendor W4A8 grouped GEMM surface). The fused TP all-reduce remains
+comm_overlap C7 and is not part of this request. No hand-written CUDA/mcTriton
+candidate is proposed; no vendor binary is patched.

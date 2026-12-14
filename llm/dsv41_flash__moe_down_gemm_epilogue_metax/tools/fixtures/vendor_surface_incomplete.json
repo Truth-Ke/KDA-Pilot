@@ -1,0 +1,29 @@
+{
+  "id": "incomplete_missing_arch",
+  "wheel": {
+    "version": "unknown",
+    "libmctlassEx_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "expected_wheel_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "api": {
+    "header_present": true,
+    "python_wrapper_present": true,
+    "combine_symbol": true
+  },
+  "scale": {
+    "per_channel_supported": true,
+    "is_blockwise": false
+  },
+  "routing": {
+    "standard_token_ids": true,
+    "ep_packed_recv": false
+  },
+  "reachability": {
+    "sglang_references": 1
+  },
+  "abi": {
+    "dist_info": "mctlassEx 9.9.9",
+    "header_line_count": 500,
+    "pybind_exports": ["mctlass_per_channel_combine"]
+  }
+}

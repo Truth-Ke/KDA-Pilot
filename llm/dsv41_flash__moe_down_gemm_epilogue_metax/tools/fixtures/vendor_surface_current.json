@@ -1,0 +1,44 @@
+{
+  "id": "deployment_49477_current",
+  "wheel": {
+    "version": "MACA 3.10.0.10.dsv41",
+    "libmctlassEx_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+    "expected_wheel_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf"
+  },
+  "api": {
+    "header_present": true,
+    "python_wrapper_present": true,
+    "combine_symbol": true,
+    "signature_note": "mctlassExMaskedGroupGemmCombine exists; FusedMoeGEMM has no combine output mode"
+  },
+  "arch": {
+    "instantiated_arches": ["arch3"],
+    "xcore1000_combine_kernel": false,
+    "xcore1000_kernels": ["Mck_int8_masked_group_gemm_*"],
+    "c600u_combine_kernels": [
+      "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
+      "Mck_mctlass_c600u_fp8_blockwise_1d2d_masked_group_gemm_combine_tn_bsall_wave2_n256_256t_topk"
+    ]
+  },
+  "scale": {
+    "per_channel_supported": false,
+    "is_blockwise": true,
+    "note": "the Python wrapper is gated on is_blockwise=True; the deployed model is per-channel"
+  },
+  "routing": {
+    "standard_token_ids": false,
+    "ep_packed_recv": true,
+    "note": "the combine surface requires packed_recv_src_info/packed_recv_layout_range and symmetric signals"
+  },
+  "reachability": {
+    "sglang_references": 0
+  },
+  "abi": {
+    "dist_info": "mctlassEx 3.10.0.10",
+    "header_line_count": 473,
+    "pybind_exports": ["mctlass_blockwise_masked_group_combine_gemm"]
+  },
+  "repro": {
+    "standalone_repro_path": null
+  }
+}

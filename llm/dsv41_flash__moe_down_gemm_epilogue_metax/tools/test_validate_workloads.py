@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Tests for the frozen workload-manifest validator."""
+
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOLS_DIR = Path(__file__).resolve().parent
+TASK_ROOT = TOOLS_DIR.parent
+VALIDATOR = TOOLS_DIR / "validate_workloads.py"
+WORKLOADS = TASK_ROOT / "bench" / "workloads.json"
+
+
+def run_validator(workloads: Path, config: Path | None = None) -> subprocess.CompletedProcess:
+    command = [sys.executable, str(VALIDATOR), "--workloads", str(workloads)]
+    if config is not None:
+        command.extend(["--config", str(config)])
+    return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def load() -> dict:
+    return json.loads(WORKLOADS.read_text(encoding="utf-8"))
+
+
+def write(payload: dict, directory: Path, name: str) -> Path:
+    path = directory / name
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+class WorkloadValidatorTests(unittest.TestCase):
+    def test_real_manifest_passes(self) -> None:
+        completed = run_validator(WORKLOADS)
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn('"overall": "PASS"', completed.stdout)
+
+    def test_missing_primary_m_fails(self) -> None:
+        payload = load()
+        payload["rows"] = [row for row in payload["rows"] if row["id"] != "production_m_8368"]
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "missing_primary.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("production rows", completed.stdout)
+
+    def test_wrong_k_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["k"] = 512
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "wrong_k.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("k must be 288", completed.stdout)
+
+    def test_wrong_n_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["n"] = 4096
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "wrong_n.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("n must be 5120", completed.stdout)
+
+    def test_wrong_topk_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["topk"] = 8
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "wrong_topk.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("topk must be 6", completed.stdout)
+
+    def test_undeclared_duplicate_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["m"] = 176
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "duplicate.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("unique M", completed.stdout)
+
+    def test_fake_latency_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["latency_us"] = 12.3
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "fake_latency.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("latency_us", completed.stdout)
+
+    def test_provenance_hash_mismatch_fails(self) -> None:
+        payload = load()
+        payload["provenance"]["grid_source_sha256"] = "0" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "bad_provenance.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("grid_source_sha256", completed.stdout)
+
+    def test_bad_traffic_formula_fails(self) -> None:
+        payload = load()
+        payload["rows"][0]["reduce_traffic_bytes"] += 1
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "bad_traffic.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("reduce_traffic_bytes", completed.stdout)
+
+    def test_config_pointers_required(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.toml"
+            config.write_text('[task]\nslug = "x"\n', encoding="utf-8")
+            completed = run_validator(WORKLOADS, config)
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("shape_source_json", completed.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

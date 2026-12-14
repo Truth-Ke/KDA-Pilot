@@ -12,6 +12,50 @@ SGLang 0.5.22, sgl_kernel 0.4.9, MACA 3.10.0.10.dsv41, mcoplib 0.4.15). The
 earlier 10.201.6.8 probe (SGLang 0.5.19, MACA 3.10.1.11) is **non-deployment**
 and is used only as a surface contrast; it is not used for any verdict.
 
+## 0.1 Gate 1A completion (2026-12-14): BLOCKED-VENDOR
+
+Gate 1A is complete as a CPU-only package. The task is **BLOCKED-VENDOR**:
+**no usable C500/C550 (`xcore1000`) per-channel int8xint4 combine surface is
+currently available.** A combine API exists, but the deployable surface for
+this target does not.
+
+| axis | result | evidence |
+|---|---|---|
+| API/header presence | PASS (the API exists) | `docs/evidence/verify_gate0_local_20261214.json` |
+| arch instantiation | FAIL — only arch3/c600u combine kernels | recorded `libmctlassEx.so` `35bb2c97...` |
+| xcore1000 combine kernel | FAIL — only `Mck_int8_masked_group_gemm_*` | recorded xcore1000 fatbin inventory |
+| per-channel scale | FAIL — the wrapper is blockwise-only | recorded `MaskedGroupedGEMMCombine.py` `772bb7e5...` |
+| routing contract | FAIL — EP `packed_recv_*` only | recorded wrapper and header |
+| Python reachability | FAIL — zero deployed SGLang references | Gate 0 grep |
+
+Completed artifacts:
+
+- `tools/verify_gate0_evidence.py` + `tools/gate0_citations.json` + tests:
+  the citation-recheck manifest (9 source rows, 12 recorded artifacts, 6
+  provenance facts), including the dirty-worktree and mcoplib skew exceptions.
+- `tools/golden_oracle.py` + `tools/golden_vectors.json` + tests:
+  stdlib-only bf16 RNE, exact/fast combine modes, contract A/B, sentinel,
+  zero-init, strided buffers.
+- `bench/workloads.json` + `tools/validate_workloads.py`: 39 declared rows,
+  36 unique M values, the 35-row grid, the four production rows.
+- `tools/classify_vendor_surface.py` + fixtures + `docs/reentry_checklist.md`:
+  six-axis, fail-closed vendor-surface classification.
+- `docs/gate2_harness_spec.md`: Arm A/B, correctness, dispatch/fallback,
+  performance model (corrected `M*topk*N*4` staging), operator-chain and e2e
+  gates.
+- `docs/evidence/artifact_manifest_20261214.json`: SHA-256 of every
+  deliverable.
+- `docs/evidence/verify_gate0_local_20261214.json`,
+  `docs/evidence/wiki_queries_20261214.md`,
+  `docs/evidence/workloads_validation_20261214.json`.
+
+No GPU command, service action, vendor contact, kernel candidate, benchmark,
+or fabricated evidence was used. No GPU slot is requested. The coordinator
+action is unchanged: forward
+`docs/vendor_request_moe_down_gemm_epilogue.md` to the mctlassEx owner and copy
+the `moe-gemm-c550` escalation owner. Gate 2 starts only after a C550/per-channel
+combine with a standalone repro lands.
+
 ## 1. Status
 
 | item | state |
@@ -22,6 +66,7 @@ and is used only as a surface contrast; it is not used for any verdict.
 | Task verdict | **RE-OPENED as a vendor-extension feasibility**; the request is narrowed to extending the existing combine to C500/C550 + per-channel (or a `FusedMoeGEMM` combine output mode). |
 | Deliverable | `docs/vendor_request_moe_down_gemm_epilogue.md` |
 | Next gate | Gate 1A vendor feasibility (CPU only) — `docs/plan_gate1_gate3.md` |
+| Gate 1A (2026-12-14) | **complete — BLOCKED-VENDOR**; the CPU-only package is verified; no usable C550/xcore1000 per-channel int8xint4 combine surface is currently available; no GPU slot requested |
 | Deployed path | unchanged; fusion flag OFF; `--enable-fused-moe-sum-all-reduce` must stay OFF on C550 |
 
 The measured prize is unchanged: `moe_sum_reduce_kernel<1,6>` is

@@ -1,0 +1,14 @@
+{
+  "id": "strings_and_signature_only",
+  "wheel": {
+    "version": "unknown",
+    "libmctlassEx_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "expected_wheel_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "api": {
+    "header_present": true,
+    "python_wrapper_present": true,
+    "combine_symbol": true,
+    "signature_note": "strings and a Python signature only"
+  }
+}

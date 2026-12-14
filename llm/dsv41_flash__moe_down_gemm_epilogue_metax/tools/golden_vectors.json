@@ -1,0 +1,278 @@
+{
+  "content_sha256": "bc1274126ce56906004a4aa66ad37be9a7ee6fd641da8e6ef7d82eb80e9912e5",
+  "generated_by": "tools/generate_golden_vectors.py",
+  "note": "Frozen vectors for the CPU contract oracle; not hardware evidence.",
+  "schema": "kda-golden-vectors-v1",
+  "vectors": [
+    {
+      "contributions": [
+        "0x3f000000",
+        "0x3f000000",
+        "0x3b800000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "expected": [
+        "0x3f80"
+      ],
+      "id": "tie_even_to_even",
+      "kind": "combine_exact",
+      "note": "The scaled sum is exactly the midpoint between 1.0 and 1+2^-7; ties-to-even selects 1.0.",
+      "scale": "0x3f800000",
+      "sha256": "d5be9e5da1eb6fc7c3e47c6492cb874d9bbaaf4d47ce2b4cb2b7342c30d4c8b5"
+    },
+    {
+      "accumulator": "0x4c400000",
+      "contributions": [
+        "0x4b800000",
+        "0x3f800000",
+        "0x3f800000",
+        "0x3f800000",
+        "0x3f800000",
+        "0x3f800000"
+      ],
+      "expected": [
+        "0x4c40"
+      ],
+      "id": "scale_after_sum_fp32",
+      "kind": "combine_exact",
+      "note": "Scaling before the sum loses low bits; the contract scales after the k-sum.",
+      "scale": "0x40400000",
+      "sha256": "100a211fe62d427754dd73c10a1696522ecc24c61dc13284599e2b70dd466e79"
+    },
+    {
+      "accumulator": "0x41100000",
+      "contributions": [
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000"
+      ],
+      "expected": [
+        "0x4110"
+      ],
+      "id": "fast_vs_exact_rounding_exact",
+      "kind": "combine_exact",
+      "scale": "0x3fc00000",
+      "sha256": "4726619eaef85e7f0159b026444ccdcbbcfd9d015a05eea58a507d3e7101d652"
+    },
+    {
+      "accumulator": "0x41109000",
+      "contributions": [
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000",
+        "0x3f808000"
+      ],
+      "expected": [
+        "0x4111"
+      ],
+      "id": "fast_vs_exact_rounding_fast",
+      "kind": "combine_fast",
+      "note": "Exact mode rounds each contribution to bf16 first; fast mode does not.",
+      "scale": "0x3fc00000",
+      "sha256": "0942d545991e48fb9949879d36e0c2899c4792aa91bfde04a4d6b8506257e87e"
+    },
+    {
+      "contributions": [
+        "0x3f000000",
+        "0x3e800000",
+        "0x3e000000",
+        "0x3d800000",
+        "0x3d000000",
+        "0x3c800000"
+      ],
+      "expected": [
+        "0x3fbd"
+      ],
+      "id": "contract_a_weight_inside_c",
+      "kind": "combine_exact",
+      "note": "Contract A: the routed weight is already inside each contribution.",
+      "scale": "0x3fc00000",
+      "sha256": "ca403019068bbfde0435c88b99a71cf212fdf889fafe4be725eefe3cc21b9a2c"
+    },
+    {
+      "contributions": [
+        "0x3f800000",
+        "0x40000000",
+        "0x40400000",
+        "0x40800000",
+        "0x40a00000",
+        "0x40c00000"
+      ],
+      "expected": [
+        "0x415a"
+      ],
+      "id": "contract_b_weights",
+      "kind": "contract_b",
+      "mode": "fast",
+      "note": "Contract B is fast-mode only; exact mode would not match the deployed rounding point.",
+      "scale": "0x3fc00000",
+      "sha256": "716c3724826eeeaf82471af235f7c46047ab2bfa9016ee772cf7897c569f1f6d",
+      "weights": [
+        "0x3dcccccd",
+        "0x3e4ccccd",
+        "0x3e99999a",
+        "0x3ecccccd",
+        "0x3f000000",
+        "0x3f19999a"
+      ]
+    },
+    {
+      "contributions": [
+        "0x80000000",
+        "0x00000000",
+        "0x80000000",
+        "0x00000000",
+        "0x80000000",
+        "0x00000000"
+      ],
+      "expected": [
+        "0x0000"
+      ],
+      "id": "negative_zero",
+      "kind": "combine_exact",
+      "note": "Signed zero is preserved by the bf16 rounder and the fp32 add.",
+      "scale": "0x3fc00000",
+      "sha256": "eb44e9685051c37808a1d83d57ab82d9e545d042708540c0783f6cdad8917818"
+    },
+    {
+      "contributions": [
+        "0x00010000",
+        "0x00010000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "expected": [
+        "0x0002"
+      ],
+      "id": "subnormal",
+      "kind": "combine_exact",
+      "note": "The smallest bf16 subnormal contributes; the sum stays in the subnormal range.",
+      "scale": "0x3f800000",
+      "sha256": "238cf38bf1592026e145a22ff6697ae308594abfd30ade35a3f06be81dc16099"
+    },
+    {
+      "contributions": [
+        "0x7f61b1e6",
+        "0x7f61b1e6",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "expected": [
+        "0x7f80"
+      ],
+      "id": "overflow_to_inf",
+      "kind": "combine_fast",
+      "note": "The rounded result exceeds the bf16 finite range and becomes infinity.",
+      "scale": "0x3fc00000",
+      "sha256": "8b76b5c13b3bb9978eed5d45157aac709f3ced18e9b7cc471b1e6046965423c6"
+    },
+    {
+      "expected": [
+        "0x4028",
+        "0x4084"
+      ],
+      "id": "sentinel_and_route_order",
+      "kind": "sorted_rows",
+      "mode": "exact",
+      "note": "Sentinel rows (-1) contribute nothing; rows are accumulated in ascending k.",
+      "rows": [
+        {
+          "k": 0,
+          "token": -1,
+          "values": [
+            "0x42c60000",
+            "0x42c60000"
+          ]
+        },
+        {
+          "k": 2,
+          "token": 0,
+          "values": [
+            "0x3e800000",
+            "0x3f000000"
+          ]
+        },
+        {
+          "k": 0,
+          "token": 0,
+          "values": [
+            "0x3f800000",
+            "0x40000000"
+          ]
+        },
+        {
+          "k": 1,
+          "token": 0,
+          "values": [
+            "0x3f000000",
+            "0x3e800000"
+          ]
+        },
+        {
+          "k": 3,
+          "token": -1,
+          "values": [
+            "0x42c60000",
+            "0x42c60000"
+          ]
+        }
+      ],
+      "scale": "0x3fc00000",
+      "sha256": "621e884f56a9cddf009460215f99910aa33a46ff142a5f5bcfa7094f1dc6fa86"
+    },
+    {
+      "buffer": [
+        "0x3f800000",
+        "0x40000000",
+        "0x00000000",
+        "0x3f000000",
+        "0x3e800000",
+        "0x00000000",
+        "0x3e800000",
+        "0x3f000000",
+        "0x40000000",
+        "0x3f800000",
+        "0x00000000",
+        "0x3f000000",
+        "0x3f000000",
+        "0x00000000",
+        "0x3e800000",
+        "0x3e800000"
+      ],
+      "contiguous_expected": [
+        "0x4028",
+        "0x4084",
+        "0x4084",
+        "0x4028"
+      ],
+      "expected": [
+        "0x4028",
+        "0x4084",
+        "0x4084",
+        "0x4028"
+      ],
+      "id": "strided_token_major",
+      "kind": "token_major",
+      "mode": "exact",
+      "note": "Padded token/topk strides must produce the same result as the contiguous buffer.",
+      "num_tokens": 2,
+      "scale": "0x3fc00000",
+      "sha256": "4891d01174c3597b23969d75c2d0a40d30a1982dc80d7b522c0acfb4351c93fe",
+      "token_stride": 8,
+      "topk": 3,
+      "topk_stride": 3,
+      "width": 2
+    }
+  ]
+}

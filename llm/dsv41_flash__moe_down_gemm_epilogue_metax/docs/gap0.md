@@ -22,6 +22,29 @@ from 49477 paths and hashes.
 | GPU slot needed now? | **No.** Gate 1A is a CPU/API confirmation with the vendor. No representative Triton W4A8 upper bound exists (the Triton kernel has no int8×int4-W4A8 B path; the W4A8 branch is mctlassEx-only). |
 | Boundary | Not mhc_pre F, not rmsnorm_quant/MoE quant, not comm C7. The fused TP all-reduce part of NV's `FUSE_SUM_ALL_REDUCE` stays **comm C7, separate**. |
 
+### 0.1 Gate 1A status (2026-12-14): BLOCKED-VENDOR
+
+No usable C500/C550 (`xcore1000`) per-channel int8xint4 combine surface is
+currently available. The narrow statement is deliberate: a combine **API**
+exists, but the deployable **surface** for this target does not.
+
+| axis | result | evidence |
+|---|---|---|
+| API/header presence | PASS (the API exists) | `docs/evidence/verify_gate0_local_20261214.json`; recorded `mctlassEx.h` and wrapper hashes |
+| arch instantiation | FAIL — only `GemmMaskedGroupedCombine<mctlassExArch3>` / c600u | recorded `libmctlassEx.so` `35bb2c97...`; c600u combine kernel names |
+| xcore1000 combine kernel | FAIL — the fatbin has only `Mck_int8_masked_group_gemm_*` | recorded `mctlassEx_xcore1000.mcfb` inventory |
+| per-channel scale | FAIL — the wrapper is `is_blockwise=True`; the model is per-channel | recorded `MaskedGroupedGEMMCombine.py` `772bb7e5...` |
+| routing contract | FAIL — EP `packed_recv_*` only; the deployment uses `token_ids`/`expert_ids` | recorded wrapper and `mctlassEx.h` signatures |
+| Python reachability | FAIL — zero deployed SGLang references | Gate 0 grep; `docs/evidence/probe_summary_49477_20261214.md` |
+
+Coordinator action: forward
+`docs/vendor_request_moe_down_gemm_epilogue.md` to the mctlassEx owner and copy
+the `moe-gemm-c550` escalation owner. No GPU slot is requested; no GPU
+benchmark, service action, or vendor-contact claim was made. The re-entry
+procedure is `docs/reentry_checklist.md`; the Gate 2 protocol is
+`docs/gate2_harness_spec.md`. The measured prize below is unchanged and is
+provenance, not a Gate 1A measurement.
+
 The measured prize is unchanged: `moe_sum_reduce_kernel<1,6>` consumes
 **5,042.9 µs/step = 1.17 %** of the 432.1 ms production EXTEND step at
 M = 2,539 (38 calls × 132.7 µs), and the kernel runs at **1,372 GB/s = 101 %**
@@ -279,6 +302,14 @@ out[t, n]        = bf16_rn( ( sum_{k=0}^{5} float( C[t*topk + k, n] ) ) * scale 
 - TOPK=6 selected by `case 6: LAUNCH_KERNEL(6)` (`:644`); measured symbol
   `moe_sum_reduce_kernel<1,6>` (`kda-router2/docs/gate0.md:42,73-78`).
 
+**Local source identity (audit, not deployment binary):** the local
+`mcoplib-0.4.15` checkout is release `mcoplib_0.4.15` at commit `e83f730`;
+`op/sglang/csrc/moe/moe_sum_reduce.cu` has sha256
+`7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f`.
+The deployment dist-info is `0.4.15+g28d5782`, and commit `28d5782` is absent
+from the local repository, so this source is **source-consistent but
+binary-unverified** until Gate 2 compares against the deployed reducer.
+
 **Scale point:** after the k-sum, before the single cast. **Scale value:**
 `routed_scaling_factor = 1.5` on the deployment path. The runner passes
 `self.config.routed_scaling_factor` (`DEPLOY: .../triton.py:170`); the DSV4
@@ -333,12 +364,19 @@ Down-GEMM C rows = `M*6`; reducer traffic = `M*7*hidden*2` (read topk + write
 one). Times at 1,372 GB/s are roofline extrapolations; only M=2,539 is a
 measured production share.
 
-| M | C rows (`M*6`) | reduce traffic | reduce time @1,372 GB/s | C write | bf16 out | fp32 staging |
+| M | C rows (`M*6`) | reduce traffic | reduce time @1,372 GB/s | C write | bf16 out | fp32 top-k staging (`M*topk*N*4`) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 176 | 1,056 | 12.6 MB | 9.2 µs | 10.8 MB | 1.8 MB | 3.6 MB |
-| 2,539 | 15,234 | 182.0 MB | 132.6 µs (measured 132.7) | 156.0 MB | 26.0 MB | 52.0 MB |
-| 8,368 | 50,208 | 599.8 MB | 437.2 µs | 514.1 MB | 85.7 MB | 171.4 MB |
-| 16,384 | 98,304 | 1,174.4 MB | 856.0 µs | 1,006.6 MB | 167.8 MB | 335.5 MB |
+| 176 | 1,056 | 12.6 MB | 9.2 µs | 10.8 MB | 1.8 MB | 21.6 MB |
+| 2,539 | 15,234 | 182.0 MB | 132.6 µs (measured 132.7) | 156.0 MB | 26.0 MB | 312.0 MB |
+| 8,368 | 50,208 | 599.8 MB | 437.2 µs | 514.1 MB | 85.7 MB | 1,028.3 MB |
+| 16,384 | 98,304 | 1,174.4 MB | 856.0 µs | 1,006.6 MB | 167.8 MB | 2,013.3 MB |
+
+The top-k staging column is the full fp32 cost if a design stages every route
+(`M*topk*N*4`). An earlier version of this table used `M*N*4` and understated
+it by a factor of six; do not quote that as the full fusion cost. A design
+that writes the full top-k fp32 buffer is unlikely to win; a per-token
+serialized accumulator or a deterministic finalize that avoids this buffer is
+preferred (`docs/gate2_harness_spec.md` §5).
 
 Measured production evidence (audit T4, `bs=14 toks=2539`, 432.1 ms
 GPU-busy/step): `moe_sum_reduce_kernel<1,6>` 5,042.9 µs/step, **1.17 %**,
@@ -346,8 +384,16 @@ GPU-busy/step): `moe_sum_reduce_kernel<1,6>` 5,042.9 µs/step, **1.17 %**,
 (`kda-router2/docs/gate0.md:42`). Decode control: 0.84 % of overlapped VERIFY
 busy at bs=15; not claimable without a step-segmented trace.
 
-Acceptance grid: the four M values above plus the 35-shape mHC/MoE grid and
-the report §11.4 serving shapes (`AUDIT:...:165-176`).
+Acceptance grid: the four M values above plus the 35-shape mHC/MoE grid. The
+35 values are enumerated in the mHC/MoE source
+`dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py` (default
+`--shapes`, lines 72-75; sha256
+`0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8`) and are
+frozen in `bench/workloads.json`. The audit dossier mentions the grid only in
+prose and does not enumerate it; the report §11.4 policy is not a serving-shape
+list. **Correction (2026-12-14):** an earlier version of this document cited
+the dossier line range as the grid source; that citation was wrong and is
+replaced by the mhc_pre source above.
 
 ---
 

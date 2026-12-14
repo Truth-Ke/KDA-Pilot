@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Validate the frozen Gate 1A workload manifest.
+
+Checks the schema, the 39 declared rows / 36 unique M values, the exact
+35-row grid, the four production rows, the fixed dimensions, the traffic
+formula, the overlap and missing-row declarations, the provenance hashes, the
+config pointers, and the no-latency-claim rule.
+
+This is a CPU-only specification check; it does not run a benchmark.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+GRID_35 = [
+    1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 15, 16, 20, 24, 28, 32, 40, 48, 56,
+    60, 64, 96, 128, 176, 256, 384, 512, 768, 1024, 2539, 2048, 4096, 8192,
+    16384,
+]
+PRIMARY_M = [176, 2539, 8368, 16384]
+TOP_K = 6
+N = 5120
+K = 288
+EXPERTS = 384
+CALLS_PER_STEP = 38
+DEFAULT_GRID_SOURCE = Path(
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036"
+    "/llm/dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py"
+)
+DEFAULT_VALIDATION_JSON = DEFAULT_GRID_SOURCE.parent.parent / "runs" / "run_f02" / "validate_full.json"
+DEFAULT_CONFIG = Path("config.toml")
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def validate(payload: dict, config_path: Path = DEFAULT_CONFIG, grid_source: Path = DEFAULT_GRID_SOURCE) -> list[str]:
+    errors: list[str] = []
+
+    if payload.get("schema") != "kda-workloads-v1":
+        errors.append("schema must be kda-workloads-v1")
+    if payload.get("frozen") is not True:
+        errors.append("frozen must be true")
+    if payload.get("specification_not_measurement") is not True:
+        errors.append("specification_not_measurement must be true")
+
+    fixed = payload.get("fixed", {})
+    expected_fixed = {
+        "topk": TOP_K,
+        "n": N,
+        "k": K,
+        "experts_local": EXPERTS,
+        "output_dtype": "bf16",
+        "input_a_dtype": "int8_per_token",
+        "weight_b_dtype": "int4_per_channel",
+        "routed_scaling_factor": 1.5,
+        "tp_size": 8,
+        "ep_size": 1,
+        "calls_per_step": CALLS_PER_STEP,
+        "reduce_traffic_formula": "M*(topk+1)*N*2 bytes",
+    }
+    for key, value in expected_fixed.items():
+        if fixed.get(key) != value:
+            errors.append(f"fixed.{key} must be {value!r}, got {fixed.get(key)!r}")
+    if "measured_production_step_us" not in fixed or "measured_reduce_us_per_step" not in fixed:
+        errors.append("fixed must record the measured provenance numbers")
+
+    rows = payload.get("rows", [])
+    if not isinstance(rows, list):
+        errors.append("rows must be a list")
+        return errors
+    if len(rows) != 39:
+        errors.append(f"rows must declare 39 entries, got {len(rows)}")
+    unique_m = sorted({row.get("m") for row in rows if isinstance(row, dict)})
+    if len(unique_m) != 36:
+        errors.append(f"rows must have 36 unique M values, got {len(unique_m)}")
+    if payload.get("declared_row_count") != len(rows):
+        errors.append("declared_row_count must equal len(rows)")
+    if payload.get("unique_m_count") != len(unique_m):
+        errors.append("unique_m_count must equal the unique M count")
+    if payload.get("unique_m") != unique_m:
+        errors.append("unique_m must list the sorted unique M values")
+
+    grid_rows = [row for row in rows if row.get("role") == "regression"]
+    production_rows = [row for row in rows if row.get("production") is True]
+    if sorted(row.get("m") for row in grid_rows) != sorted(GRID_35):
+        errors.append("regression rows must exactly match the 35-row grid")
+    if sorted(row.get("m") for row in production_rows) != sorted(PRIMARY_M):
+        errors.append("production rows must be exactly M=176/2539/8368/16384")
+    if len(grid_rows) != 35:
+        errors.append(f"regression row count must be 35, got {len(grid_rows)}")
+    if len(production_rows) != 4:
+        errors.append(f"production row count must be 4, got {len(production_rows)}")
+    headline = [row for row in rows if row.get("headline") is True]
+    if len(headline) != 4:
+        errors.append(f"headline row count must be 4, got {len(headline)}")
+
+    ids = [row.get("id") for row in rows]
+    if len(set(ids)) != len(ids):
+        errors.append("row ids must be unique")
+
+    for row in rows:
+        if not isinstance(row, dict):
+            errors.append(f"row is not an object: {row!r}")
+            continue
+        row_id = row.get("id")
+        for key, expected in (("topk", TOP_K), ("n", N), ("k", K), ("experts_local", EXPERTS)):
+            if row.get(key) != expected:
+                errors.append(f"{row_id}: {key} must be {expected}, got {row.get(key)}")
+        m = row.get("m")
+        if not isinstance(m, int) or m < 1:
+            errors.append(f"{row_id}: m must be a positive integer")
+            continue
+        expected_bytes = m * (TOP_K + 1) * N * 2
+        if row.get("reduce_traffic_bytes") != expected_bytes:
+            errors.append(f"{row_id}: reduce_traffic_bytes must be {expected_bytes}, got {row.get('reduce_traffic_bytes')}")
+        expected_mb = round(expected_bytes / 1_000_000.0, 3)
+        if row.get("reduce_traffic_mb") != expected_mb:
+            errors.append(f"{row_id}: reduce_traffic_mb must be {expected_mb}, got {row.get('reduce_traffic_mb')}")
+        for latency_key in ("latency_us", "measured_latency_us", "measured_latency"):
+            if latency_key in row and "latency_provenance" not in row:
+                errors.append(f"{row_id}: {latency_key} without latency_provenance is not allowed")
+    for latency_key in ("latency_us", "measured_latency_us"):
+        if latency_key in payload:
+            errors.append(f"top-level {latency_key} is not allowed in a frozen specification")
+
+    expected_overlaps = [m for m in PRIMARY_M if m in GRID_35]
+    overlaps = payload.get("overlaps", [])
+    overlap_m = sorted(item.get("m") for item in overlaps)
+    if overlap_m != sorted(expected_overlaps):
+        errors.append(f"overlaps must declare M={expected_overlaps}, got {overlap_m}")
+    for item in overlaps:
+        if item.get("grid_row") != f"grid_m_{item.get('m')}" or item.get("production_row") != f"production_m_{item.get('m')}":
+            errors.append(f"overlap row names are wrong for M={item.get('m')}")
+    if payload.get("missing_from_grid") != [m for m in PRIMARY_M if m not in GRID_35]:
+        errors.append(f"missing_from_grid must be {[m for m in PRIMARY_M if m not in GRID_35]}, got {payload.get('missing_from_grid')}")
+
+    provenance = payload.get("provenance", {})
+    if provenance.get("grid_source_sha256") != sha256_file(grid_source):
+        errors.append("grid_source_sha256 does not match the mhc_pre source")
+    if provenance.get("grid_source_lines") != [72, 75]:
+        errors.append("grid_source_lines must be [72, 75]")
+    if not DEFAULT_VALIDATION_JSON.is_file():
+        errors.append(f"validation JSON missing: {DEFAULT_VALIDATION_JSON}")
+    elif provenance.get("validation_json_sha256") != sha256_file(DEFAULT_VALIDATION_JSON):
+        errors.append("validation_json_sha256 does not match runs/run_f02/validate_full.json")
+
+    if config_path.is_file():
+        config = config_path.read_text(encoding="utf-8")
+        if 'shape_source_json = "bench/workloads.json"' not in config:
+            errors.append("config.toml shape_source_json must point to bench/workloads.json")
+        if 'workloads_json = "bench/workloads.json"' not in config:
+            errors.append("config.toml workloads_json must point to bench/workloads.json")
+    else:
+        errors.append(f"config file not found: {config_path}")
+
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workloads", type=Path, default=Path("bench/workloads.json"))
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--grid-source", type=Path, default=DEFAULT_GRID_SOURCE)
+    parser.add_argument("--json-out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    payload = json.loads(args.workloads.read_text(encoding="utf-8"))
+    errors = validate(payload, args.config, args.grid_source)
+    result = {
+        "workloads": str(args.workloads),
+        "workloads_sha256": sha256_file(args.workloads),
+        "overall": "PASS" if not errors else "FAIL",
+        "errors": errors,
+    }
+    if args.json_out:
+        args.json_out.parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    return 0 if not errors else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

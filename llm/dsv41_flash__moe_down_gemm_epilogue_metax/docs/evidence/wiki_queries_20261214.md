@@ -156,3 +156,33 @@ Exit code: 0
   SDK 3.8.2.6, not the deployment's MACA 3.10.0.10.
 - Therefore the wiki evidence supports the Gate 1A BLOCKED-VENDOR direction
   but does not itself prove or disprove the deployment wheel's instantiation.
+
+## Q8 — page summary: kernel-moe
+
+```bash
+python3 /home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/external/MetaX-KernelWiki/scripts/get_page.py kernel-moe --summary
+```
+
+Output:
+```text
+id: kernel-moe
+title: MoE gating, routing, activation and expert GEMM on MACA
+type: kernel
+chips: ['c500', 'c550', 'c600u']
+confidence: source-reported
+hardware_validation: source-reported
+sources: ['doc-mcoplib-operator-manual', 'doc-mcoplib-moe-w4a16', 'doc-mcoplib-c600-optimization-guide', 'repo-mcoplib-readme', 'repo-tileops-readme', 'repo-tilekernels-readme', 'commit-mcoplib-39511c53f37e', 'commit-mcoplib-f325795aac1e', 'commit-tileops-metax-f7e03a759435', 'commit-tilekernels-metax-6de5ba78ca3c', 'sdk-maca-3-8-2-6', 'exp-c500-device-query', 'repo-vllm-metax-python-api-ops']
+
+A sparse MoE layer has four kernel stages:
+
+Sections: Operator Contract | Implementations (cross-repo) | Variants | Consumer dispatch: vLLM-MetaX mcTlassEx (pinned 02de88f4) | MACA Implementation | Optimization Techniques | Hardware Applicability | Correctness | Performance | Variant Selection | Known Issues | Sources
+```
+Exit code: 0
+
+`kernel-moe` is a lead page (`wiki/kernels/moe.md`, 24 matches, 8 variants).
+It describes MoE routing, activation, and expert GEMM on MACA but does not
+document a C550/xcore1000 per-channel combine or an output-combine mode.
+
+Truncation note: Q3 and Q4 are first-page views (`8 of 80` and `8 of 24`).
+They are recorded as lead discovery only; the full result sets were not
+enumerated and no truncated list is presented as a complete search.

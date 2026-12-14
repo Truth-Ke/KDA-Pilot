@@ -1,0 +1,34 @@
+{
+  "id": "stale_wheel_hash",
+  "wheel": {
+    "version": "synthetic-c550-combine-1.0",
+    "libmctlassEx_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "expected_wheel_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "api": {
+    "header_present": true,
+    "python_wrapper_present": true,
+    "combine_symbol": true
+  },
+  "arch": {
+    "instantiated_arches": ["xcore1000"],
+    "xcore1000_combine_kernel": true,
+    "xcore1000_kernels": ["Mck_int8_per_channel_masked_group_gemm_combine_tn_wave2_topk"]
+  },
+  "scale": {
+    "per_channel_supported": true,
+    "is_blockwise": false
+  },
+  "routing": {
+    "standard_token_ids": true,
+    "ep_packed_recv": false
+  },
+  "reachability": {
+    "sglang_references": 3
+  },
+  "abi": {
+    "dist_info": "mctlassEx 9.9.9",
+    "header_line_count": 500,
+    "pybind_exports": ["mctlass_per_channel_combine"]
+  }
+}

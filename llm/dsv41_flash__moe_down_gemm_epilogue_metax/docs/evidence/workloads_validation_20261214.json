@@ -1,0 +1,6 @@
+{
+  "errors": [],
+  "overall": "PASS",
+  "workloads": "bench/workloads.json",
+  "workloads_sha256": "83a1100a2ee5c3513fa6e492fea82d6caffe67cf6fcba54ebbf3267a85c15d94"
+}

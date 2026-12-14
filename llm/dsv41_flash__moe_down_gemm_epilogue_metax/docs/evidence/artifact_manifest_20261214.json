@@ -1,0 +1,286 @@
+{
+  "base_branch": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+  "base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
+  "branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+  "content_sha256": "acb77af876e4de83ce31485869929e9b7d52ce1168424ed9968cce8ca924d614",
+  "current_head": "391c03e043964cbd59360a8b9d4187c7ee49afa7",
+  "files": [
+    {
+      "path": "bench/workloads.json",
+      "sha256": "83a1100a2ee5c3513fa6e492fea82d6caffe67cf6fcba54ebbf3267a85c15d94",
+      "size": 20796
+    },
+    {
+      "path": "config.toml",
+      "sha256": "beb1f39fd62e52cc45b9b5d0e9878e1a822b0e2e9963bd1eaade25b6a5a2575d",
+      "size": 1239
+    },
+    {
+      "path": "docs/evidence/no_gpu_audit_20261214.json",
+      "sha256": "cee06aebdbad80f852d89ab08aa6e1a0d792da065ef43a35a9b79ffaa1e771f8",
+      "size": 12391
+    },
+    {
+      "path": "docs/evidence/probe_summary_20261213.md",
+      "sha256": "2f9a1ee2e231de0001c8bc38f0f5e9a4777a4c3ed4b64f9adaefbb35b5640fd4",
+      "size": 10762
+    },
+    {
+      "path": "docs/evidence/probe_summary_49477_20261214.md",
+      "sha256": "8c4c3e67429912efdc1e4ad3c8da9831163176ad246f1bcc0c1210817ea6945e",
+      "size": 9899
+    },
+    {
+      "path": "docs/evidence/verify_gate0_local_20261214.json",
+      "sha256": "6f2f8c70a345e78762e614afae0cff59bab782ac91f40e6f8fcfb09f8de6a8a4",
+      "size": 46971
+    },
+    {
+      "path": "docs/evidence/verify_gate0_local_20261214.md",
+      "sha256": "6a0e0f4e76ab0143e3f88b4e158ea4f50e08da803422b3af651d7e1c9050eca2",
+      "size": 15876
+    },
+    {
+      "path": "docs/evidence/wiki_queries_20261214.md",
+      "sha256": "b7fd3bac4bc477e94da7f10a3b76912cfcccea0171620b90f7e44f9824995cde",
+      "size": 10905
+    },
+    {
+      "path": "docs/evidence/workloads_validation_20261214.json",
+      "sha256": "5aac45627a7046c7ba92660884a76fda528423684b28061bf3fc96a3691a114f",
+      "size": 169
+    },
+    {
+      "path": "docs/gap0.md",
+      "sha256": "d8d69b524b3794037f7d3a5cdd60f2ac21cf533a1f1cd00ad5307596fa199e3e",
+      "size": 30622
+    },
+    {
+      "path": "docs/gate2_harness_spec.md",
+      "sha256": "0eb5df694d5f1de872975e41b83738648c323ba4321797dd3525279e1fe1175e",
+      "size": 9300
+    },
+    {
+      "path": "docs/golden_oracle.md",
+      "sha256": "cdf66831c58983a097d4e54d0929395116c547892f938a17d66dd2cbcf32445b",
+      "size": 4877
+    },
+    {
+      "path": "docs/handoff.md",
+      "sha256": "b77af4fae8c2d7f901d430c2adea99cfaa0c3a5d12985ebba40cfec561d678db",
+      "size": 10491
+    },
+    {
+      "path": "docs/plan_gate1_gate3.md",
+      "sha256": "4c8c65b64b4708e883ee5711f6f8af829e8bceab1ecb5a7de2905f530247c849",
+      "size": 8905
+    },
+    {
+      "path": "docs/process.md",
+      "sha256": "9f98fbf6f119ab7ef87f7287c29b3df7189e3a7e2fbe30e9620c80d58a794fd4",
+      "size": 9902
+    },
+    {
+      "path": "docs/reentry_checklist.md",
+      "sha256": "0462cd9237934e257117a39acdd9b07e9f97c15343737801fe1f70ebdb66d3fd",
+      "size": 4399
+    },
+    {
+      "path": "docs/status_resume_20261214.md",
+      "sha256": "c53380b35d5d5011b0c4e97619179fd1428a92254dd477cc9d2662d52ddc87ed",
+      "size": 3255
+    },
+    {
+      "path": "docs/vendor_request_moe_down_gemm_epilogue.md",
+      "sha256": "591681279267292d58d6bb2a7e509a2aaeae11dedb521a8c443ed4369f14e236",
+      "size": 15255
+    },
+    {
+      "path": "docs/workloads.md",
+      "sha256": "25209bc4ff5c03277f95883566d7ce579afc5e2fbf555df68a4b31f04f6e7cf0",
+      "size": 3645
+    },
+    {
+      "path": "prompt.md",
+      "sha256": "c57770bd498a9649a0c56b4d3abfd83bfa71fbbf2a2f3f79db6aeca58ea6fda7",
+      "size": 1666
+    },
+    {
+      "path": "task.yaml",
+      "sha256": "5bb345a3c3fffb469c270438eb9e80b37b2f86a16c74d097a3ae70dbfaa66d06",
+      "size": 455
+    },
+    {
+      "path": "tools/audit_no_gpu.py",
+      "sha256": "83894020894c5a57b36a8484b4ed140dcc66898fd7f79e5c18321b4a9fb17b7e",
+      "size": 4235
+    },
+    {
+      "path": "tools/build_artifact_manifest.py",
+      "sha256": "e5f727a4eb4d698a77c5775552fba99e48e6e760dcaa2b531176d8ec28fcbe1b",
+      "size": 4729
+    },
+    {
+      "path": "tools/check_consistency.py",
+      "sha256": "081aa5ebc7b0ab88cad2344d79b670268b56bd5366fb56b8d22fd2efec1db9e9",
+      "size": 6262
+    },
+    {
+      "path": "tools/classify_vendor_surface.py",
+      "sha256": "fe65e9657575776261fc5758259f15f373b6570406e842ea5d16e7b54f1755b9",
+      "size": 8335
+    },
+    {
+      "path": "tools/fixtures/vendor_surface_current.json",
+      "sha256": "aabfee44969ef6d55d6dddfb8b685a729b9577ba3242b99ff887f9af361f2ffc",
+      "size": 1516
+    },
+    {
+      "path": "tools/fixtures/vendor_surface_incomplete.json",
+      "sha256": "bddd0c6f24ba9bfa263459ea37b93b1d3c48aabc17e5a37f0dfcc7fec3630370",
+      "size": 727
+    },
+    {
+      "path": "tools/fixtures/vendor_surface_stale_wheel.json",
+      "sha256": "6ad2f81941b809a066094032f9091a628f0e1cfd2453d3a1b1ed595df21b382a",
+      "size": 926
+    },
+    {
+      "path": "tools/fixtures/vendor_surface_strings_only.json",
+      "sha256": "3d75f7dfbbfeee726016c01ad3629c11ba1f0d99442fbe4671a74a0d3ff4d7d2",
+      "size": 444
+    },
+    {
+      "path": "tools/fixtures/vendor_surface_synthetic_c550.json",
+      "sha256": "5ccfc1d2dd78f98be2b56b32bef350e086db76e32a51ee07df5a393c41540b41",
+      "size": 1021
+    },
+    {
+      "path": "tools/gate0_citations.json",
+      "sha256": "2c54a7f15b28bb3af61eb743e205b2ae2ed5ae7285fc57bc8c7838b11f87f257",
+      "size": 21361
+    },
+    {
+      "path": "tools/generate_golden_vectors.py",
+      "sha256": "de94cca355024083b05959751e71637bb36f02905e0c35e214b528322d3c19a6",
+      "size": 8398
+    },
+    {
+      "path": "tools/generate_workloads.py",
+      "sha256": "3b02ac1e3db5768d7f83f1248b3c0e1511d5facdaf37177f9ffa40df0420c257",
+      "size": 5947
+    },
+    {
+      "path": "tools/golden_oracle.py",
+      "sha256": "7856d02b8701d3406889cb5f0f8cb587f1f47407ced7a330591c4c89151b3e90",
+      "size": 12623
+    },
+    {
+      "path": "tools/golden_vectors.json",
+      "sha256": "032dbf23f60b7554cc255d1807aae425498d52726858b9e2eae336114b01aca3",
+      "size": 7055
+    },
+    {
+      "path": "tools/test_audit_no_gpu.py",
+      "sha256": "4f54e7fb50c580bfeaf9490405da4e935a7a50d4502c030e3abe6996f874f05b",
+      "size": 2771
+    },
+    {
+      "path": "tools/test_check_consistency.py",
+      "sha256": "6bc66ca2c2d98e105fe552ca8cd4b7b3c492de502923c31c244103e5e5053675",
+      "size": 3855
+    },
+    {
+      "path": "tools/test_classify_vendor_surface.py",
+      "sha256": "658d12ff00f5c36814508061f0fa40d0dce779c2863988f157c08db3846c5a5a",
+      "size": 5265
+    },
+    {
+      "path": "tools/test_golden_oracle.py",
+      "sha256": "c073813888f0b7c2bd119a16017d6e5a4a50fa161c90c80a930bea641f4c2d0d",
+      "size": 13848
+    },
+    {
+      "path": "tools/test_validate_workloads.py",
+      "sha256": "c0aa676cbc314fa490958a0132c3aa27c258da76660e871891117f777c256071",
+      "size": 4823
+    },
+    {
+      "path": "tools/test_verify_gate0_evidence.py",
+      "sha256": "e59debd82c4b2d50ec209ce5ee45f1eb2031d8096a3ee6b477f236ac76ef9ca2",
+      "size": 11209
+    },
+    {
+      "path": "tools/validate_workloads.py",
+      "sha256": "e6813093bdc90fc93fac18c9beeddd759b1f0d2a717747307a284ae717a2587f",
+      "size": 8731
+    },
+    {
+      "path": "tools/verify_gate0_evidence.py",
+      "sha256": "bb6c9898fd37fa2db7e831d376c2feb55c4790806a6df51cf6867d2b1be9583d",
+      "size": 30299
+    }
+  ],
+  "generated_at": "2026-12-14T08:29:53.201293+00:00",
+  "initial_state": {
+    "absent_at_base": {
+      "baseline": {
+        "entries": [],
+        "present": false
+      },
+      "bench": {
+        "entries": [],
+        "present": false
+      },
+      "solution": {
+        "entries": [],
+        "present": false
+      },
+      "tools": {
+        "entries": [],
+        "present": false
+      }
+    },
+    "docs_present_at_docs_commit_b4fceaa": true,
+    "docs_tracked_at_base": false,
+    "note": "docs/ was untracked at Gate 1A start; bench/, baseline/, solution/, and tools/ were absent from the base tree."
+  },
+  "mode": "cpu_only_gate1a",
+  "schema": "kda-artifact-manifest-v1",
+  "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used. No GPU slot was requested.",
+  "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
+  "worktree_status": [
+    "M config.toml",
+    " M docs/evidence/verify_gate0_local_20261214.json",
+    " M docs/evidence/verify_gate0_local_20261214.md",
+    " M docs/evidence/wiki_queries_20261214.md",
+    " M docs/gap0.md",
+    " M docs/handoff.md",
+    " M docs/vendor_request_moe_down_gemm_epilogue.md",
+    " M tools/gate0_citations.json",
+    " M tools/test_verify_gate0_evidence.py",
+    " M tools/verify_gate0_evidence.py",
+    "?? bench/",
+    "?? docs/evidence/no_gpu_audit_20261214.json",
+    "?? docs/evidence/workloads_validation_20261214.json",
+    "?? docs/gate2_harness_spec.md",
+    "?? docs/golden_oracle.md",
+    "?? docs/reentry_checklist.md",
+    "?? docs/workloads.md",
+    "?? tools/audit_no_gpu.py",
+    "?? tools/build_artifact_manifest.py",
+    "?? tools/check_consistency.py",
+    "?? tools/classify_vendor_surface.py",
+    "?? tools/fixtures/",
+    "?? tools/generate_golden_vectors.py",
+    "?? tools/generate_workloads.py",
+    "?? tools/golden_oracle.py",
+    "?? tools/golden_vectors.json",
+    "?? tools/test_audit_no_gpu.py",
+    "?? tools/test_check_consistency.py",
+    "?? tools/test_classify_vendor_surface.py",
+    "?? tools/test_golden_oracle.py",
+    "?? tools/test_validate_workloads.py",
+    "?? tools/validate_workloads.py"
+  ]
+}

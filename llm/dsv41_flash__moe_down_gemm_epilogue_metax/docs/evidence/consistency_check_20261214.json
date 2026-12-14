@@ -1,0 +1,31 @@
+{
+  "documents_checked": [
+    "docs/gap0.md",
+    "docs/gate2_harness_spec.md",
+    "docs/golden_oracle.md",
+    "docs/handoff.md",
+    "docs/plan_gate1_gate3.md",
+    "docs/reentry_checklist.md",
+    "docs/vendor_request_moe_down_gemm_epilogue.md",
+    "docs/workloads.md"
+  ],
+  "errors": [],
+  "overall": "PASS",
+  "required_artifacts": [
+    "bench/workloads.json",
+    "tools/golden_oracle.py",
+    "tools/golden_vectors.json",
+    "tools/classify_vendor_surface.py",
+    "tools/verify_gate0_evidence.py",
+    "docs/gate2_harness_spec.md",
+    "docs/reentry_checklist.md",
+    "docs/golden_oracle.md",
+    "docs/workloads.md",
+    "docs/evidence/verify_gate0_local_20261214.json",
+    "docs/evidence/wiki_queries_20261214.md",
+    "docs/evidence/workloads_validation_20261214.json",
+    "docs/evidence/no_gpu_audit_20261214.json",
+    "docs/evidence/artifact_manifest_20261214.json"
+  ],
+  "root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax"
+}

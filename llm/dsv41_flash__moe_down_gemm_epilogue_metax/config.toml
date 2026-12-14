@@ -9,8 +9,8 @@ model = "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel"
 model_slug = "dsv41_flash"
 entry_points = ["srt/layers/moe/moe_runner/triton_utils/fused_moe.py (down GEMM epilogue + moe_sum_reduce)", "mcoplib moe_sum_reduce.cu (baseline reduce)"]
 candidate_route = "mctlass_ex_epilogue"
-shape_source_json = "docs/gap0.md"
-workloads_json = "docs/gap0.md"
+shape_source_json = "bench/workloads.json"
+workloads_json = "bench/workloads.json"
 rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
 [selection]
 method = "new candidate from nv->metax gap audit GAP-MOE-01 (CPU-only Gate 0 first)"

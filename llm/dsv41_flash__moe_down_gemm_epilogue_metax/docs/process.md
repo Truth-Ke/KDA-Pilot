@@ -185,3 +185,131 @@ SDK-3.8.2.6 caveat and no claim that they prove the deployment wheel.
 
 Decision: AC-1/AC-1.1/AC-2 implemented; no GPU, service, vendor contact,
 candidate, or benchmark action. Proceed to the next round for AC-3.
+
+## RLCR Round 1 — full Gate 1A package (AC-1..AC-8)
+
+### P-101 — Phase 0 repair of the AC-1/AC-1.1 baseline
+
+Commands/results:
+
+```text
+python3 -m unittest tools/test_verify_gate0_evidence.py -v
+  -> Ran 14 tests ... OK (real spec, flipped hash, missing anchor,
+     out-of-range, missing file, combined hash+anchor (no traceback),
+     recorded-artifact mismatch, recorded-evidence mismatch, provenance
+     mismatch, missing staged diff, missing initial state, missing
+     dist-info, CLI overrides, AST import walk)
+python3 tools/verify_gate0_evidence.py --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0; 9 source rows, 12 recorded artifacts,
+     3 recorded evidence rows, 6 provenance facts
+```
+
+The manifest now records per-row reproduction commands, repo/task HEAD
+commits, expected lines, the match/mismatch/unverifiable status enum, the
+staged two-line `kernel_key` diff, the initial-tree absence facts (bench/
+baseline/solution/tools and docs at the base commit), and the mcoplib
+dist-info check. The combined hash+anchor fixture no longer tracebacks.
+
+Wiki evidence now includes Q8 `get_page.py kernel-moe --summary` and the
+first-page truncation note for Q3/Q4.
+
+### P-102 — task3 golden oracle (AC-3)
+
+```text
+python3 tools/generate_golden_vectors.py
+  -> 11 vectors, content_sha256 bc1274126ce56906004a4aa66ad37be9a7ee6fd641da8e6ef7d82eb80e9912e5
+python3 -m unittest tools/test_golden_oracle.py -v
+  -> Ran 20 tests ... OK (all 65,536 bf16 patterns, all bf16 midpoints,
+     10,000 random float32, specials, exact/fast, contracts A/B,
+     sentinel rows, route order, strided buffers, nonzero-out rejection,
+     frozen-vector hashes and recomputation)
+```
+
+Key frozen results: `fast_vs_exact_rounding_exact` = `0x4110`,
+`fast_vs_exact_rounding_fast` = `0x4111`; `overflow_to_inf` = `0x7f80`;
+`subnormal` = `0x0002`. The oracle is a contract reference only; its
+non-claims are in `docs/golden_oracle.md`.
+
+### P-103 — task5 workload manifest (AC-4)
+
+```text
+python3 tools/generate_workloads.py
+  -> 39 rows, 36 unique M; production M=176/2539/8368/16384; grid 35 rows
+python3 tools/validate_workloads.py --json-out docs/evidence/workloads_validation_20261214.json
+  -> overall PASS, exit 0
+python3 -m unittest tools/test_validate_workloads.py -v
+  -> Ran 10 tests ... OK
+```
+
+`config.toml` now points `shape_source_json` and `workloads_json` to
+`bench/workloads.json`. The 35-shape source is the mhc_pre
+`scripts/official_api_compare.py` (sha256 `0f97225b...`, lines 72-75); the
+validation JSON is `runs/run_f02/validate_full.json` (sha256 `df9b40bb...`).
+
+### P-104 — task6 six-axis classifier (AC-5)
+
+```text
+python3 -m unittest tools/test_classify_vendor_surface.py -v
+  -> Ran 8 tests ... OK (current -> SURFACE_INCOMPLETE with five reasons;
+     synthetic C550 -> GO_PENDING_REPRO; incomplete -> INSUFFICIENT_EVIDENCE;
+     strings-only -> INSUFFICIENT_EVIDENCE/UNKNOWN; stale wheel -> NO_GO;
+     no vendor/network imports; re-entry checklist present)
+```
+
+Fixtures: `tools/fixtures/vendor_surface_{current,synthetic_c550,incomplete,
+strings_only,stale_wheel}.json`. Re-entry commands:
+`docs/reentry_checklist.md`.
+
+### P-105 — task8 Gate 2 specification (AC-7)
+
+Created `docs/gate2_harness_spec.md`: Arm A (deployed FusedMoeGEMM +
+moe_sum_reduce) versus Arm B (vendor combine, no reduce), the correctness
+matrix, the dispatch/fallback matrix, the performance model, the
+operator-chain gate (38 -> 0 calls, >=0.9 % at M=2539, no shape >1 %
+regression), the Gate 3 e2e gate (>=0.5 % over A/A noise), and the statement
+that 1.2x is impossible given the 1.17 % prize.
+
+Corrected the staging arithmetic in `docs/gap0.md` and the vendor request:
+full fp32 top-k staging is `M*topk*N*4` = 21.6 / 312.0 / 1,028.3 / 2,013.3 MB
+at M = 176/2539/8368/16384. The canonical Gate 2 template is
+`/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py`
+sha256 `887c31e6...`; the helper hashes are README `61c963bb...`,
+metax_gate `26528ee4...`, summarize `6fdb1095...`. These files are absent
+from this worktree and are a Gate 2 prerequisite.
+
+### P-106 — task9 audit, artifacts, vendor request, handoff, consistency (AC-6, AC-8)
+
+```text
+python3 -m unittest tools/test_audit_no_gpu.py -v  -> Ran 4 tests ... OK
+python3 tools/audit_no_gpu.py --json-out docs/evidence/no_gpu_audit_20261214.json
+  -> PASS, attempted_count 0, quoted_count 16
+python3 tools/build_artifact_manifest.py
+  -> docs/evidence/artifact_manifest_20261214.json (43 files at first build)
+python3 tools/check_consistency.py --json-out docs/evidence/consistency_check_20261214.json
+  -> PASS
+python3 -m unittest tools/test_check_consistency.py -v  -> Ran 10 tests ... OK
+```
+
+Updates: `docs/vendor_request...` now states BLOCKED-VENDOR, adds the oracle
+formula, contract A/B, zero-init/sentinel/order requirements, the wheel
+re-check list, the six-axis classifier, the ABI/dataflow list, the
+reject-launch-fused-materialization rule, and the C7 boundary.
+`docs/handoff.md` and `docs/gap0.md` state BLOCKED-VENDOR with the
+missing-axis table, evidence list, coordinator action, and the exact
+"no usable C550/xcore1000 per-channel int8xint4 combine surface is currently
+available" wording. `docs/gap0.md` also corrects the 35-shape citation.
+
+### P-107 — Codex audits launched
+
+```text
+task4 independent reducer/combine audit:
+  ask-codex.sh --codex-model deepseek-v41-flash-1017:max --codex-timeout 3600
+  log .humanize/kernel-agent/codex_oracle_audit.log (pending)
+task7 adversarial classifier/dispatch audit:
+  ask-codex.sh --codex-model deepseek-v41-flash-1017:max --codex-timeout 3600
+  log .humanize/kernel-agent/codex_classifier_audit.log (pending)
+```
+
+No GPU, service, vendor contact, candidate, or benchmark action.
