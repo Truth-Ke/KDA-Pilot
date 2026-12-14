@@ -68,7 +68,7 @@ FALSE_CLAIM_PATTERNS = [
     r"(?i)write\s+a\s+hand-written\s+cuda",
 ]
 NEGATION = re.compile(r"(?i)\b(no|not|never|absent|blocked|reject|forbidden|cannot|does not|isn't|without|stop)\b")
-CLAUSE_SPLIT = re.compile(r";\s*|(?<=[.!?])\s+")
+CLAUSE_SPLIT = re.compile(r";\s*|,\s+|\s+\b(?:but|however|yet)\b\s+|(?<=[.!?])\s+", re.IGNORECASE)
 # The process log quotes the placeholder and false-claim patterns it checks, so
 # its own occurrence of a pattern is a record, not an unfilled placeholder.
 PLACEHOLDER_QUOTING_DOCS = {"docs/process.md"}

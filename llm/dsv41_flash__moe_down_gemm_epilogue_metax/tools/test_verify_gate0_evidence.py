@@ -164,11 +164,13 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
 
     def test_flipped_hash_fails_with_named_entry(self) -> None:
         spec = load_spec()
-        entry_by_id(spec, "mx_fused_moe_py")["expected_worktree_sha256"] = "0" * 64
+        entry = entry_by_id(spec, "mx_fused_moe_py")
+        entry["expected_worktree_sha256"] = "0" * 64
         with tempfile.TemporaryDirectory() as tmp:
             completed = run_verifier(write_spec(spec, Path(tmp), "bad_hash.json"))
             self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
             self.assertIn("mx_fused_moe_py", completed.stdout)
+            self.assertIn(entry["path"], completed.stdout)
             self.assertIn("deployment_reproduction_failed", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 

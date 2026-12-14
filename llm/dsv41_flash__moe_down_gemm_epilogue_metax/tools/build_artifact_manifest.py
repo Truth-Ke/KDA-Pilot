@@ -32,6 +32,21 @@ EXCLUDE_SUFFIXES = {".pyc"}
 EXCLUDE_PARTS = {"__pycache__", ".humanize"}
 EXCLUDE_NAMES = {"artifact_manifest_20261214.json"}
 CITED_LOG_GLOB = ".humanize/kernel-agent/codex_*.log"
+PROCESS_LOG_PATH = "docs/process.md"
+
+
+def aggregate_payload(payload: dict) -> dict:
+    """Return the payload the content hash covers.
+
+    The process log is excluded from the aggregate (but not from `files`) so it
+    can record the final aggregate without invalidating it. `generated_at` and
+    `content_sha256` are always excluded.
+    """
+    content = {key: value for key, value in payload.items() if key not in {"generated_at", "content_sha256"}}
+    files = payload.get("files")
+    if isinstance(files, list):
+        content["files"] = [entry for entry in files if entry.get("path") != PROCESS_LOG_PATH]
+    return content
 
 
 def sha256_file(path: Path) -> str:
@@ -118,6 +133,12 @@ def main(argv: list[str] | None = None) -> int:
             "previous HEAD, and the manifest's own content hash cannot be embedded in a file the "
             "manifest hashes."
         ),
+        "content_sha256_note": (
+            "content_sha256 covers this payload excluding generated_at, content_sha256, and the "
+            "docs/process.md entry in files. Every file, including docs/process.md, remains "
+            "individually hashed in files. The exclusion lets the process log record the final "
+            "aggregate without changing it."
+        ),
         "initial_state": {
             "docs_tracked_at_base": bool(docs_at_base),
             "docs_present_at_docs_commit_b4fceaa": bool(docs_at_b4fceaa),
@@ -138,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             "values are reported external provenance, not Gate 1A measurements."
         ),
     }
-    content = {key: value for key, value in payload.items() if key != "generated_at"}
+    content = aggregate_payload(payload)
     payload["content_sha256"] = hashlib.sha256(json.dumps(content, sort_keys=True).encode("utf-8")).hexdigest()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")

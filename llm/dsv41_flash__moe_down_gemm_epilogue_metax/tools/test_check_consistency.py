@@ -92,6 +92,12 @@ class ConsistencyCheckerTests(unittest.TestCase):
         errors = checker.check_docs(docs, TASK_ROOT)
         self.assertTrue(any("false or unqualified claim" in error for error in errors), errors)
 
+    def test_comma_clause_negation_does_not_mask_a_false_claim(self) -> None:
+        docs = copy.deepcopy(self.docs)
+        docs["docs/gap0.md"] += "\nNo C550 combine, but a C550 per-channel combine is available.\n"
+        errors = checker.check_docs(docs, TASK_ROOT)
+        self.assertTrue(any("false or unqualified claim" in error for error in errors), errors)
+
     def test_evidence_audit_docs_are_placeholder_scanned(self) -> None:
         docs = copy.deepcopy(self.docs)
         docs["docs/evidence/final_blocked_vendor_audit.md"] += "\nTBD\n"

@@ -36,6 +36,9 @@ class NoGpuAuditTests(unittest.TestCase):
         self.assertIn("config.toml", result["excluded_metadata_files"])
         self.assertIn("prompt.md", result["excluded_metadata_files"])
         self.assertIn("scope check", result["scope_note"])
+        self.assertIn("launch.sh", result["excluded_metadata_present"])
+        self.assertIn("launch.sh", result["scope_note"])
+        self.assertNotIn("none exists", result["scope_note"])
 
     def test_attempted_command_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

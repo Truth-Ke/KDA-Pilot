@@ -597,6 +597,11 @@ def check_provenance(fact: dict[str, Any], repos: dict[str, Path], task_root: Pa
             row["task_branch"] = branch_out.strip() if branch_code == 0 else None
             status_code, status_out, _ = git_text(task_root, ["status", "--short"])
             row["task_worktree_status"] = status_out.strip().splitlines() if status_code == 0 else None
+            row["snapshot_note"] = (
+                "task_head_commit, task_branch, and task_worktree_status are the snapshot at "
+                "verification time, not the Gate-1A initial tree. The initial-tree evidence is the "
+                "base_commit/docs_commit comparison."
+            )
 
     if "task_expect_branch" in fact:
         code, out, err = git_text(task_root, ["rev-parse", "--abbrev-ref", "HEAD"])
@@ -736,7 +741,8 @@ def main(argv: list[str] | None = None) -> int:
     exit_code = EXIT_OK
     for row in [*rows, *recorded_artifacts, *recorded, *provenance]:
         for error in row.get("errors", []):
-            errors.append(f"{row['id']}: {error}")
+            location = row.get("path")
+            errors.append(f"{row['id']} ({location}): {error}" if location else f"{row['id']}: {error}")
         exit_code = max(exit_code, int(row.get("exit_code", EXIT_OK)))
         if row.get("status") == STATUS_MISMATCH and not row.get("failure_kind"):
             row["failure_kind"] = "mismatch"

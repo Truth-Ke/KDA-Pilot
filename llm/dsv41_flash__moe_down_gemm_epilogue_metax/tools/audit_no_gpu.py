@@ -116,6 +116,8 @@ def main(argv: list[str] | None = None) -> int:
     quoted = [hit for hit in hits if hit["classification"] == "quoted"]
     statements = [hit for hit in hits if hit["classification"] == "statement"]
     historical = [hit for hit in hits if hit["classification"] == "historical"]
+    metadata_present = [name for name in EXCLUDED_METADATA_FILES if (root / name).is_file()]
+    metadata_absent = [name for name in EXCLUDED_METADATA_FILES if not (root / name).is_file()]
     result = {
         "schema": "kda-no-gpu-audit-v2",
         "root": str(root),
@@ -130,13 +132,15 @@ def main(argv: list[str] | None = None) -> int:
         "historical_count": len(historical),
         "overall": "PASS" if not attempted else "FAIL",
         "excluded_metadata_files": EXCLUDED_METADATA_FILES,
+        "excluded_metadata_present": metadata_present,
+        "excluded_metadata_absent": metadata_absent,
         "scope_note": (
             "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: the "
-            "listed docs, split into quoted, statement, and historical hits. config.toml, task.yaml, "
-            "prompt.md, and launch scripts (none exists) are task metadata, not artifacts executed "
-            "in this run; they are excluded and listed in excluded_metadata_files. prompt.md states "
-            "the CPU-only policy, which is a constraint, not an action. This is a scope check, not a "
-            "package-wide proof."
+            "listed docs, split into quoted, statement, and historical hits. Excluded metadata files "
+            f"present in the tree: {metadata_present or 'none'}; declared but absent: "
+            f"{metadata_absent or 'none'}. They are task metadata, not artifacts executed in this "
+            "run. prompt.md states the CPU-only policy, which is a constraint, not an action. This "
+            "is a scope check, not a package-wide proof."
         ),
         "statement": (
             "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). "
