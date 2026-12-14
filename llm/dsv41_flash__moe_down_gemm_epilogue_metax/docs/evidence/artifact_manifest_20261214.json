@@ -32,8 +32,8 @@
       "tracked": false
     }
   ],
-  "content_sha256": "ff67650dab85e0b571e5d5d7ecd72553f45d4fb6163930b7d85c354ccb4fbdcb",
-  "current_head": "5e689effa6453a693dda286fadd697f728748b07",
+  "content_sha256": "afb352f1481c3f3402fc9b3757c7569d38760720442986ac3d1603bca589dad1",
+  "current_head": "2113cf805343ef2ad7f46ba41b64465668cf83d0",
   "files": [
     {
       "path": "bench/workloads.json",
@@ -167,8 +167,8 @@
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "3368d3d48d539a38fa7e354738191e3a7aa1f52d2022e61136132fca5d671cbd",
-      "size": 5801
+      "sha256": "993029bb826b6ef6c7db05c5758cb772c1f7f0c50aeb16d065f65e9ac87fbfc7",
+      "size": 6105
     },
     {
       "path": "tools/check_consistency.py",
@@ -276,7 +276,7 @@
       "size": 35623
     }
   ],
-  "generated_at": "2026-12-14T09:35:22.868261+00:00",
+  "generated_at": "2026-12-14T09:35:56.503407+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -305,5 +305,6 @@
   "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex logs retained for provenance. .humanize/ round state and ephemeral caches are excluded.",
   "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* values are reported external provenance, not Gate 1A measurements.",
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
-  "worktree_status": []
+  "worktree_status": [],
+  "worktree_status_note": "captured immediately before this manifest was written. All hashed package files were clean at that moment; the manifest excludes itself, so regenerating it does not appear as a modification in this recorded status."
 }
