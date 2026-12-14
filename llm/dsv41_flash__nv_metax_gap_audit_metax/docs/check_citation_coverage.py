@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Assert that every NV:/MX: source citation resolves to an exact audited path
-and has both a verification row and a pinned sha256 row.
+"""Assert that every NV:/MX:/NV/MX:/MX/NV: source citation resolves to an
+exact audited path and has both a verification row and a pinned sha256 row.
 
 Citations are read from docs/gap_matrix.md, docs/handoff.md and the two
 dossiers. Each citation is resolved to a full tree-relative path:
@@ -37,13 +37,13 @@ LOG = DOCS / "verification_log.md"
 EVIDENCE = DOCS / "evidence_index.md"
 PROVENANCE = DOCS / "collect_provenance.sh"
 
-# NV: path.ext[:lines] / MX: path.ext[:lines] / NV/MX: path.ext[:lines]
+# NV: / MX: / NV/MX: / MX/NV: path.ext[:lines]
 CITE_RE = re.compile(
-    r"(?<![A-Za-z])(NV|MX)(/MX)?:\s*`?([A-Za-z0-9_./~-]+\.[A-Za-z0-9_]+)"
+    r"(?<![A-Za-z])(NV|MX)(/(?:MX|NV))?:\s*`?([A-Za-z0-9_./~-]+\.[A-Za-z0-9_]+)"
     r"(?::[0-9][0-9/,-]*)?`?"
 )
 # A citation that elides the path entirely: `NV: ...:715-728`
-PATHLESS_RE = re.compile(r"(?<![A-Za-z])(NV|MX)(/MX)?:\s*`?\.\.\.:[0-9]")
+PATHLESS_RE = re.compile(r"(?<![A-Za-z])(NV|MX)(/(?:MX|NV))?:\s*`?\.\.\.:[0-9]")
 
 # Verification-log row: | # | area | tree | `file` | ...
 ROW_RE = re.compile(r"^\|\s*\d+\s*\|\s*([^|]*)\|\s*([^|]*)\|\s*`([^`]+)`\s*\|")
@@ -126,7 +126,10 @@ def main() -> int:
         tree, combined, path = m.group(1), m.group(2), m.group(3)
         if Path(path).suffix not in SOURCE_EXTS:
             continue
-        trees = [tree] + (["MX"] if combined else [])
+        trees = [tree]
+        other = combined.lstrip("/") if combined else None
+        if other and other != tree:
+            trees.append(other)
         for t in trees:
             resolved, err = resolve(t, path, audited)
             if resolved is None:

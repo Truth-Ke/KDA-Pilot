@@ -248,7 +248,7 @@ Command (Skill tool `humanize:gen-plan`):
   carry the compact list and the `indexer_score_stream` vs GAP-IDX-01
   coordination note.
 - **GAP-MOE-01 provenance:** dossier §0.1 and handoff §0 list the four
-  mctlassEx artifacts with the recorded 10-hex prefixes, sizes, and
+  mctlassEx artifacts with the recorded 8–10-hex prefixes, sizes, and
   `gap0.md` source lines, plus the explicit sentence "This audit run did not
   re-probe the deployment or the mctlassEx surface; these are prior evidence
   from the 49477 follow-up". State remains RE-OPENED / vendor-pending /
@@ -617,6 +617,33 @@ One P2 and three P3 review findings; all fixed.
   non-trivial gap (GAP-MOE-01), the GAP-IDX-01 dossier as an OWNED-direction
   reference, and GAP-MOE-02 as no-action (<0.05%). Added a "Dossier coverage"
   note to `docs/handoff.md` §1.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
+  mutated pattern all exit 1.
+- No GPU, service action, remote write, or benchmark.
+
+### Round 11 review reconciliation (2026-12-14, append-only)
+
+One P2 and two P3 review findings; all fixed.
+
+- **P2 — prior-evidence hash-prefix label.** The four mctlassEx hashes were
+  described as "10-hex prefixes", but only `35bb2c9725` is 10 hex;
+  `6809b894`, `55043afb`, and `772bb7e5` are 8 hex. Updated the label to
+  "8–10-hex" in the GAP-MOE-01 dossier §0.1, `handoff.md` §0, the prior
+  round record at `docs/process.md:251`, and `docs/rlcr_round9_notes.md`.
+  The "full sha256 not captured" caveat is unchanged.
+- **P3 — no-op scan record.** `docs/noop_integrity.md` §3 quoted two hits at
+  `process.md:262`/`:429`; the stated scan now returns three prose hits at
+  `process.md:267`, `:434`, and `:460` (the third is the Round-6 attestation
+  sentence itself). Updated the quoted output, count, and bullets; the
+  substantive conclusion (all matches are explanatory prose, `docs/*.sh`
+  clean) is unchanged.
+- **P3 — `MX/NV:` citation form.** `docs/check_citation_coverage.py` now
+  matches `(NV|MX)(/(MX|NV))?` and expands both trees, so the dossier's
+  `MX/NV: srt/layers/moe/moe_runner/flashinfer_trtllm.py` citation is
+  validated. Normal run stays 71/71 covered + 71/71 hashed. Temp-copy
+  negative test: mutate that citation to `..._XYZ.py` → `unresolved path ...
+  for MX` and `... for NV`, exit 1.
 - **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
   matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
   mutated pattern all exit 1.

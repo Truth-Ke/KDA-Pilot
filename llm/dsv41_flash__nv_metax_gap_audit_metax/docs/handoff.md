@@ -25,7 +25,7 @@ absent from 3.10.1.11: `MaskedGroupedGEMMCombine` /
 `mctlassExMaskedGroupGemmCombine` (C API
 `/opt/maca-3.10.0/include/mctlassEx/mctlassEx.h:444-469`; Python wrapper
 `/opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py`).
-Hashed on 49477 (10-hex prefixes; full sha256 not captured): `libmctlassEx.so`
+Hashed on 49477 (8–10-hex prefixes; full sha256 not captured): `libmctlassEx.so`
 `35bb2c9725...` (554,477,760 B; `gap0.md@b4fceaa:60,197`), `mctlassEx.h`
 `6809b894...` (473 lines; `gap0.md@b4fceaa:61,155`), `FusedMoeGEMM.py`
 `55043afb...` (8,652 B / 175 lines; `gap0.md@b4fceaa:64,142`),

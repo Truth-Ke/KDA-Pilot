@@ -33,7 +33,7 @@ root@10.140.158.130` — SGLang 0.5.22, `sgl_kernel` 0.4.9, MACA
 | `mctlassEx/FusedMoeGEMM.py` | `55043afb...` | 8,652 B / 175 lines | same `gap0.md@b4fceaa:64,142,379` |
 | `mctlassEx/MaskedGroupedGEMMCombine.py` | `772bb7e5...` | 8,847 B / 199 lines | same `gap0.md@b4fceaa:65,173,380` |
 
-Only 10-hex-character prefixes were recorded in the prior evidence; full
+Only 8–10-hex-character prefixes were recorded in the prior evidence; full
 sha256 values are not available in this audit. **This audit run did not
 re-probe the deployment or the mctlassEx surface; these hashes are prior
 evidence from the 49477 follow-up, recorded for provenance only.**

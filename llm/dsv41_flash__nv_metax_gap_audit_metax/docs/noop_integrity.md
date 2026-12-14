@@ -34,22 +34,25 @@ the before/after evidence for both trees and the task worktree.
   observation and is **not** gated; only the snapshot content is hashed.
 - Classification: no task-attributable change.
 
-## 3. Command scan (updated 2026-12-14 Round 6)
+## 3. Command scan (updated 2026-12-14 Round 11)
 
-The scan now returns two prose hits; `docs/*.sh` contain no such command:
+The scan now returns three prose hits; `docs/*.sh` contain no such command:
 
 ```text
 rg -n "ssh |mx-smi|systemctl|docker |curl |rsync" docs/process.md docs/*.sh
-docs/process.md:262:  `ssh|mx-smi|systemctl|docker|curl|rsync` scan (`NO_MATCHES`), and the
-docs/process.md:429:  ssh, no rsync of task dirs) and the access note, only a read-only identity
+docs/process.md:267:  `ssh|mx-smi|systemctl|docker|curl|rsync` scan (`NO_MATCHES`), and the
+docs/process.md:434:  ssh, no rsync of task dirs) and the access note, only a read-only identity
+docs/process.md:460:  read-only SSH identity probe of 10.201.6.8; no GPU/service/write/rsync
 ```
 
-- `docs/process.md:429` records the coordinator-approved **read-only SSH
+- `docs/process.md:434` records the coordinator-approved **read-only SSH
   identity probe** of `10.201.6.8` (allowed by `task.yaml` policy
   `ssh: read-only`); it ran only `hostname` and CPU-side version prints. It is
   not a GPU/service/write command and changed no audit verdict.
-- `docs/process.md:262` is this section's own earlier explanatory text, not a
+- `docs/process.md:267` is this section's own earlier explanatory text, not a
   command.
+- `docs/process.md:460` is the Round-6 no-op attestation sentence itself, not
+  a command.
 - No GPU, service, benchmark, remote-write, or `rsync` command was executed.
   The `ssh -p 49477` deployment provenance quoted in
   `docs/dossier_moe_down_gemm_sum_epilogue.md` and `docs/handoff.md` is prior

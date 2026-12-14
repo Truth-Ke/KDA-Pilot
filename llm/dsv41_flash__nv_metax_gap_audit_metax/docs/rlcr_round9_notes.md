@@ -25,7 +25,7 @@ verdicts.
      `gap0.md@b4fceaa:60,197,377`).
    - Both docs now give the reproduction command
      `git -C <follow-up task dir> show b4fceaa89a35e19cff97491ad607ebbf8e4cecfb:llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md`
-     and state that the inline 10-hex hash prefixes/sizes are the primary
+     and state that the inline 8–10-hex hash prefixes/sizes are the primary
      provenance, while the pinned commit is the navigation baseline.
    - The handoff's follow-up deliverable list is labeled as live worktree
      paths, not the citation baseline.
