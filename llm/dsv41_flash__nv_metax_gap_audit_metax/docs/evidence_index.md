@@ -10,7 +10,7 @@ recorded observations (the live tree has moved, so they are not
 re-observable); the live/snapshot delta blocks are external observations and
 are never gated.
 
-Recorded at (UTC): 2026-12-14T10:17:42Z
+Recorded at (UTC): 2026-12-14T10:34:20Z
 
 ## 1. Tree revisions (pinned)
 
@@ -172,6 +172,7 @@ MX: immutable snapshot `c6d3d9efa888f358f3c19e9bfd57dfdf04b556da` content; mcopl
 | NV | `python/sglang/srt/layers/attention/dsv4/compressor_v2.py` | `8fc5fe697f26713fcb71321cd92bcc4a87a60f0b4ea62370460e21bacfa4d67e` | 15592 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/layers/attention/dsv4/compressor_v2.py | sha256sum` |
 | NV | `python/sglang/srt/layers/moe/topk.py` | `7b918e7a5b9dd03441de6baca4892bd2a83000292a4be7c926879ae1bdd24a00` | 135422 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/layers/moe/topk.py | sha256sum` |
 | NV | `python/sglang/srt/layers/moe/moe_runner/flashinfer_trtllm.py` | `2b480f988401b7f28f81714c82771df1d3573d37903499d477716ab8c2afb9b9` | 97895 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/layers/moe/moe_runner/flashinfer_trtllm.py | sha256sum` |
+| NV | `python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py` | `9bc72e7f77368d71496c14f45efcd82152210d5c1eeb50e358e86b3d0437290a` | 48782 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py | sha256sum` |
 | NV | `python/sglang/srt/arg_groups/fields/exec_.py` | `b1f9ccc20f8a7a245ee005f394188d55576b4f242a4f49fcbfda879cfe7beac1` | 62885 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/arg_groups/fields/exec_.py | sha256sum` |
 | NV | `python/sglang/srt/models/deepseek_v4.py` | `0ba15244da91e53203dde3e745c7cd93852d31deebcc3732d26f8a24f47a9d13` | 255899 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/models/deepseek_v4.py | sha256sum` |
 | NV | `python/sglang/srt/models/deepseek_v4_replay_tail.py` | `d9c3186be7c73ad41c2aaba49b2c28f41dc278dbf39fdd855e9e90e5fb480c71` | 34589 | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/models/deepseek_v4_replay_tail.py | sha256sum` |

@@ -485,3 +485,51 @@ The host remains **C500 / NON-DEPLOY**; no audit verdict uses it.
   exit 1 with `PROVENANCE_CHECK_FAILED: recorded manifest differs from
   current content`; mutated pattern exit 1 with `Failures: 1`.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 7 review reconciliation (2026-12-14, append-only)
+
+Five review findings; all blocking items addressed in this round.
+
+- **P1 — GAP-IDX-01 is OWNED by `prefill_sparse_attn` (P1 consume), not a
+  new task.** `prompt.md:24-29` names `prefill_sparse_attn (P0c + P1
+  consume)`; the report §12.9 Phase-2 table (line 1555) assigns prefill
+  consume/publish top-k to `kda-idxscores` → `prefill-sparse-attn-c550`
+  Phase 2. The consume-pass score contraction is inside P1 consume, so the
+  audit removed GAP-IDX-01 from matrix §1 (renumbered the five remaining
+  rows), marked it OWNED in matrix §2, `handoff.md` §1, `ownership_map.md`,
+  `rank_recompute.md` (prior 0.34 kept only as a reference), and the IDX
+  dossier status. The dossier is now a Gate-0 reference for that owner; the
+  proposed new task `dsv41_flash__indexer_consume_candidate_scan_metax` is
+  withdrawn. A coordinator split, if wanted, is an explicit split to the
+  owner's scope, not a competing audit task.
+- **P2 — MoE dossier fp32/bf16.** Re-read the pinned NV source:
+  `tl.atomic_add` writes `accumulator` (fp32 registers) into `C`, and
+  `NV: srt/layers/moe/moe_runner/triton_utils/fused_moe.py:660` allocates
+  `out_hidden_states = torch.empty_like(hidden_states)` (bf16). Dossier §3
+  now states each per-expert contribution is rounded to bf16; §6 keeps the
+  fp32-per-token / one-bf16-cast design as a deliberate divergence. Added
+  verification check #167 (appended after §3 so existing check numbers stay
+  stable; 167 checks total).
+- **P2 — MetaX reference docs.** `platforms/`, `platforms/metax.py`,
+  `platforms/NOTICE.md`, `llm/docs/metax_bench_common/`,
+  `standalone_metax_benchmark_template.py`, and
+  `external/metax-profile-skill/` are absent at HEAD/base (only
+  `external/MetaX-KernelWiki` exists). `llm/docs/metax_dependencies.md`,
+  `llm/docs/metax_kernel_optimization_rules.md`, and the related
+  `llm/docs/metax_env_snapshot.md` sections now mark them optional/base-ref
+  artifacts; the dependency verify loop skips absent directories.
+- **P3 — static guard.** Removed the `g="__global__""|plan"` fixed-string
+  alternation branch (it could not match an alternation-based catch-all)
+  and narrowed the closing claim to the enforced `def `/`class ` checks.
+- **P3 — kda-tasks root.** Added
+  `KDA_TASKS_ROOT=${KDA_TASKS_ROOT:-/home/tk/work_new/data/kda-tasks}` and
+  converted the nine §3 `ckfile` rows to use it.
+- **Regenerated evidence:** `docs/evidence_index.md` (106 manifest rows:
+  55 NV + 50 MX + 1 mcoplib) and `docs/verification_log.md` (167 checks).
+  Gates: `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71 covered + 71/71
+  hashed; handoff 14x5; matrix 8x5. Negative tests re-run in temp copies:
+  MISSING exit 1 with `PROVENANCE_CHECK_FAILED: manifest contains MISSING
+  rows`; mutated hash exit 1 with `PROVENANCE_CHECK_FAILED: recorded
+  manifest differs from current content`; mutated pattern exit 1 with
+  `Failures: 1`.
+- No GPU, service action, remote write, or benchmark.

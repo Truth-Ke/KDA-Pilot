@@ -395,6 +395,11 @@ Any change to the container hashes invalidates a previously resolved baseline.
 
 ## 11. Backend probe output (`platforms/metax.py --json`)
 
+Recorded against a base ref that shipped `platforms/`. This worktree/base ref
+does not include `platforms/`, so the command label is a historical observation,
+not a runnable path here; use the fallback probe in
+`llm/docs/metax_kernel_optimization_rules.md` §2 when it is absent.
+
 Pushed read-only to `/tmp/kda-metax/probe/metax.py` (19486 bytes) and run with
 `/opt/conda/bin/python` and `/opt/conda/bin` prepended to PATH. Result:
 
@@ -445,7 +450,10 @@ not container facts):
 
 `platforms/tests/test_metax_backend.py` (plain `unittest`, no torch, no GPU, no
 SDK) pins the environment-preparation and device-parsing contract using tmpdir
-fixture trees and the real `mx-smi` text captured above. Run from the repo root:
+fixture trees and the real `mx-smi` text captured above. This worktree/base ref
+does not include `platforms/tests/`, so the command below is a recorded
+historical check, not runnable here. Run from the repo root when the base ref
+ships it:
 
 ```bash
 python -m unittest discover -s platforms/tests -t . -v

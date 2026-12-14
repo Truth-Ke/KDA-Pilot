@@ -22,10 +22,10 @@ are listed explicitly in §1 so an agent never has to guess.
 | Candidate must be native CUDA; Triton/TileLang/DSL forbidden | Candidate must be **MCTlass/MCTlassEx or mcTriton**, routed by operator category (§3) |
 | Resolve latest upstream `sgl-project/sglang` `main` | Baseline comes from the **deployed MetaX build** actually running on the target container (§4) |
 | Inspect `nvidia-smi`, pick an idle B200/H200 | Inspect **`mx-smi`**, pick an idle C500 (§6) |
-| Copy the generic LLM benchmark template | Start new tasks from `standalone_metax_benchmark_template.py` and `metax_bench_common/`. Keep the existing runner and fresh-state hooks for in-place tasks. |
-| Read `external/KernelWiki`, `ncu-report-skill`, `warp-specialization-report-skill` | Read `external/MetaX-KernelWiki` (§7) and use `external/metax-profile-skill/` for profiling (§8). NCU and warp-specialization timelines do not exist on MACA |
+| Copy the generic LLM benchmark template | If the base ref ships them, start new tasks from `standalone_metax_benchmark_template.py` and `metax_bench_common/`. This worktree does not include those optional helpers; use `llm/docs/standalone_llm_benchmark.md` and keep the existing runner and fresh-state hooks for in-place tasks. |
+| Read `external/KernelWiki`, `ncu-report-skill`, `warp-specialization-report-skill` | Read `external/MetaX-KernelWiki` (§7) and use `external/metax-profile-skill/` when the base ref provides it (§8). This worktree does not ship that optional skill; follow §8's measured-roofline recipe directly. NCU and warp-specialization timelines do not exist on MACA |
 | `nvcc` / `-gencode arch=compute_XX` | **`mxcc`**, or `cucc`/`cmake_maca` when a cu-bridge build is required (§5) |
-| NCU evidence required for a no-go | A named active bound from measurement (§8); profiling via `external/metax-profile-skill/` |
+| NCU evidence required for a no-go | A named active bound from measurement (§8); profiling via `external/metax-profile-skill/` when available, otherwise the §8 recipe |
 
 Everything else in the NVIDIA rules — no SGLang import/patch during benchmark,
 one idle GPU, frozen workloads, symmetric timing, per-shape dispatch with
@@ -40,6 +40,8 @@ snapshot or from this document. Record what the target container actually
 reports:
 
 ```bash
+# Only when the base ref ships platforms/metax.py; otherwise probe the same
+# fields from the container (mx-smi, pip show, python -c) and record them.
 python platforms/metax.py --json --device "$KDA_GPU_ID"
 ```
 
@@ -117,8 +119,10 @@ is the reference, and its version string is the provenance.
 
 ## 5. Build rules
 
-`platforms/metax.py` merges the SDK environment. Use it rather than hand-rolling
-`export PATH=...`.
+`platforms/metax.py` (when the base ref ships it) merges the SDK environment.
+Use it rather than hand-rolling `export PATH=...`; this worktree does not
+include `platforms/`, so export the container's documented SDK variables
+directly.
 
 - **mcTriton**: use the container's mcTriton wheel. Never substitute an upstream
   NVIDIA Triton wheel. Requires `MACA_PATH`, `LD_LIBRARY_PATH`, `MACA_CLANG_PATH`.
@@ -278,8 +282,9 @@ plus a named bound: on this GPU a 256 MiB copy measured 1300–1333 GB/s, and a
 decode GEMM streaming weights reaches 1267–1586 GB/s, i.e. it is already at the
 read-only ceiling, so no candidate can win there.
 
-Use `external/metax-profile-skill/` for the recipes and scripts. Record every
-unavailable metric as **"not measured"** rather than inventing one.
+Use `external/metax-profile-skill/` for the recipes and scripts when the base
+ref provides it; otherwise follow the measured-roofline recipe above. Record
+every unavailable metric as **"not measured"** rather than inventing one.
 
 ---
 

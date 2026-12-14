@@ -135,10 +135,15 @@ Citations:
 | fused finalize + shared expert (separate kernel form) | `NV: kernels/ops/moe/moe_finalize_fuse_shared.py:33-83` |
 | flag default (must be disclosed: NV default is also off) | `NV: srt/arg_groups/fields/exec_.py:981-983` |
 
-The NV epilogue accumulates into an fp32 `tl.atomic_add` and writes the
-output row once per expert contribution. It is the only in-tree proof that the
-weighted sum can live inside the down-GEMM epilogue; it is not a byte-for-byte
-numerical template for MACA (see §6).
+The NV epilogue keeps the down-GEMM `accumulator` in fp32 registers, but its
+`tl.atomic_add` targets `C`: `NV: srt/layers/moe/moe_runner/triton_utils/fused_moe.py:660`
+allocates `out_hidden_states = torch.empty_like(hidden_states)`, i.e. bf16 for
+this model, so each per-expert contribution is rounded to bf16 before being
+added and the output row is written once per expert contribution. It is the
+only in-tree proof that the weighted sum can live inside the down-GEMM
+epilogue; it is not a byte-for-byte numerical template for MACA. §6
+deliberately diverges from it: the required C550 design keeps an fp32
+per-token accumulator and casts to bf16 once at the end.
 
 ## 4. Expected share and speedup
 

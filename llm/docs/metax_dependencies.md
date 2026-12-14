@@ -19,9 +19,19 @@ submodule so a plain `git clone --recursive` is enough.
 
 ## Not a dependency
 
-- **`platforms/metax.py` is a vendored, attributed port** of `Truth-Ke/kda`'s
-  MetaX backend, not a live dependency. See `platforms/NOTICE.md`. The file runs
-  with only the standard library and does not import or call upstream.
+- **`platforms/metax.py` is an optional base-ref helper**, a vendored,
+  attributed port of `Truth-Ke/kda`'s MetaX backend, not a live dependency.
+  See `platforms/NOTICE.md` **when the base ref ships `platforms/`**. This
+  worktree/base ref does not include `platforms/`, so the file and NOTICE are
+  optional artifacts here, not paths an agent can run. The same applies to
+  `llm/docs/metax_bench_common/` and
+  `standalone_metax_benchmark_template.py` (base-ref benchmark helpers) and
+  `external/metax-profile-skill/` (optional profiling skill): use them only
+  when the selected base ref provides them; otherwise follow the fallbacks in
+  `llm/docs/metax_kernel_optimization_rules.md` §8 and
+  `llm/docs/standalone_llm_benchmark.md`. When present, the vendored
+  `platforms/metax.py` runs with only the standard library and does not import
+  or call upstream.
 - **SGLang** is the *measured subject*, not a dependency: the benchmark must not
   import it. `metax_gate.assert_no_banned_imports()` enforces that in every
   measurement worker.
@@ -44,8 +54,17 @@ registers them as submodules. The MetaX launcher initializes
 
 ```bash
 git submodule status
-grep -rn "/home/tk\|/mnt2\|EAT/third_party" --include=*.py --include=*.sh platforms llm/scripts llm/docs/metax_bench_common
+# Optional base-ref paths: grep only those that exist in this checkout.
+for d in platforms llm/scripts llm/docs/metax_bench_common; do
+  if [ -d "$d" ]; then
+    grep -rn "/home/tk\|/mnt2\|EAT/third_party" --include=*.py --include=*.sh "$d"
+  else
+    echo "skip (absent optional base-ref path): $d"
+  fi
+done
 ```
 
-The grep must return nothing. Model paths such as `/mnt2/models/...` may appear
-in a **usage example** or a recorded capture note, never in executable logic.
+The grep must return no path leaks. Paths that are absent from this checkout are
+reported as skipped, not treated as errors. Model paths such as `/mnt2/models/...`
+may appear in a **usage example** or a recorded capture note, never in executable
+logic.

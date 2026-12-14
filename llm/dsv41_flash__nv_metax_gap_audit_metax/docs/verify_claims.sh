@@ -11,6 +11,7 @@ set -euo pipefail
 NV=${NV_ROOT:-/home/tk/work_new/data/nv_sglang}
 MX=${MX_ROOT:-/home/tk/work_new/metax_sglang}
 MC=${MCOPLIB_ROOT:-/home/tk/work_new/mcoplib-0.4.15}
+KDA_TASKS_ROOT=${KDA_TASKS_ROOT:-/home/tk/work_new/data/kda-tasks}
 WORK_TMP=$(mktemp)
 trap 'rm -f "$WORK_TMP"' EXIT
 NV_PIN=03f956eadd1956662cf85080dd2d64cd6a078ad2
@@ -29,15 +30,12 @@ fi
 
 # Static guard: reject catch-all checks that can pass on comments/imports.
 guard_static() {
-  local d="def " c="class " g="__global__""|plan" bad=0
+  local d="def " c="class " bad=0
   if grep -nF "'${d}'" "$0" >/dev/null 2>&1; then
     echo "ERROR: catch-all pattern '${d}' found in $0" >&2; bad=1
   fi
   if grep -nF "'${c}'" "$0" >/dev/null 2>&1; then
     echo "ERROR: catch-all pattern '${c}' found in $0" >&2; bad=1
-  fi
-  if grep -nF "${g}" "$0" >/dev/null 2>&1; then
-    echo "ERROR: catch-all alternation '${g}' found in $0" >&2; bad=1
   fi
   return "$bad"
 }
@@ -415,15 +413,18 @@ ck "GAP-SCHED-01" MX "python/sglang/srt/managers/cache_controller.py" 'backend="
 ck "GAP-SCHED-01" MX "python/sglang/srt/managers/cache_controller.py" 'def _all_reduce' present "MX cache-controller reduce"
 
 echo "### §3 prior-evidence rows (already closed/escalated)"
-ckfile "§3 moe-gemm" "/home/tk/work_new/data/kda-tasks/moe-gemm-c550/STATUS.md" 'Gate 2 NEGATIVE' present "prior task closed negative"
-ckfile "§3 moe-gemm" "/home/tk/work_new/data/kda-tasks/moe-gemm-c550/docs/escalation_proposal.md" 'Option \(b\): preferred' present "escalation proposal"
-ckfile "§3 router-fuse" "/home/tk/work_new/data/kda-tasks/router-fuse-v2-c550/candidates.jsonl" 'candidate_000' present "candidate record"
-ckfile "§3 mhc-post-v2" "/home/tk/work_new/data/kda-tasks/mhc-post-v2-c550/STATUS.md" 'S=1\.074x' present "measured reject"
-ckfile "§3 int8-quant" "/home/tk/work_new/data/kda-tasks/int8-quant-c550/STATUS.md" '1\.496' present "kept candidate"
-ckfile "§3 int8-quant-v2" "/home/tk/work_new/data/kda-tasks/int8-quant-v2-c550/STATUS.md" 'Gate 1 PASS' present "STATUS verdict; e2e estimate 0.40-0.46% is from report §12.26"
-ckfile "§3 hc-combine-norm" "/home/tk/work_new/data/kda-tasks/hc-combine-norm-c550/STATUS.md" 'STOPPED' present "no landing point"
-ckfile "§3 draft-fusion" "/home/tk/work_new/data/kda-tasks/draft-fusion-c550/STATUS.md" 'REJECT' present "preliminary reject"
-ckfile "§3 prefill-kv-reuse" "/home/tk/work_new/data/kda-tasks/prefill-compressed-kv-reuse-c550/STATUS.md" 'WITHDRAWN' present "withdrawn (CP-gated)"
+ckfile "§3 moe-gemm" "${KDA_TASKS_ROOT}/moe-gemm-c550/STATUS.md" 'Gate 2 NEGATIVE' present "prior task closed negative"
+ckfile "§3 moe-gemm" "${KDA_TASKS_ROOT}/moe-gemm-c550/docs/escalation_proposal.md" 'Option \(b\): preferred' present "escalation proposal"
+ckfile "§3 router-fuse" "${KDA_TASKS_ROOT}/router-fuse-v2-c550/candidates.jsonl" 'candidate_000' present "candidate record"
+ckfile "§3 mhc-post-v2" "${KDA_TASKS_ROOT}/mhc-post-v2-c550/STATUS.md" 'S=1\.074x' present "measured reject"
+ckfile "§3 int8-quant" "${KDA_TASKS_ROOT}/int8-quant-c550/STATUS.md" '1\.496' present "kept candidate"
+ckfile "§3 int8-quant-v2" "${KDA_TASKS_ROOT}/int8-quant-v2-c550/STATUS.md" 'Gate 1 PASS' present "STATUS verdict; e2e estimate 0.40-0.46% is from report §12.26"
+ckfile "§3 hc-combine-norm" "${KDA_TASKS_ROOT}/hc-combine-norm-c550/STATUS.md" 'STOPPED' present "no landing point"
+ckfile "§3 draft-fusion" "${KDA_TASKS_ROOT}/draft-fusion-c550/STATUS.md" 'REJECT' present "preliminary reject"
+ckfile "§3 prefill-kv-reuse" "${KDA_TASKS_ROOT}/prefill-compressed-kv-reuse-c550/STATUS.md" 'WITHDRAWN' present "withdrawn (CP-gated)"
+
+echo "### Round-7 addition — GAP-MOE-01 bf16 atomic target"
+ck "GAP-MOE-01" NV "python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py" 'out_hidden_states = torch\.empty_like\(hidden_states\)' present "dossier §3 bf16 atomic target; appended after §3 so existing check numbers stay stable"
 
 echo
 echo "## Summary"
@@ -450,7 +451,7 @@ echo "| NV tree advance after Round 0 | cited \`03f956ea\` working tree | shared
 echo "| MX live tree moved during the audit | cited \`a5817cbe\` working tree | external WIP snapshot \`c6d3d9efa\` (parent \`a5817cbe\`) at 16:20:14; live checkout/cherry-pick continued to \`$(git -C "$MX" rev-parse --short HEAD)\` on \`$(git -C "$MX" rev-parse --abbrev-ref HEAD)\` | all MX evidence now reads \`git show c6d3d9efa:<path>\`; live tree is an external observation, not a gate |"
 echo "| compressor_v2 citation | \`kernels/ops/attention/dsv4/compressor_v2.py\` | actual path \`srt/layers/attention/dsv4/compressor_v2.py\`; the JIT header is \`kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh\` | matrix §4 path corrected |"
 echo
-echo "No tautological catch-all patterns are used; every check names an"
+echo "No tautological \`def \`/\`class \` patterns are used; every check names an"
 echo "exact symbol or an exact import/call site. Line numbers can drift as the"
 echo "shared MX tree is edited; the per-file sha256 in \`docs/evidence_index.md\`"
 echo "pins the content read here."

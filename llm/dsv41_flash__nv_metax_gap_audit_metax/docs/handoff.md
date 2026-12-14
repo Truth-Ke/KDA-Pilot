@@ -7,8 +7,9 @@ integration was performed.** All deliverables are under this task's `docs/`:
 - `docs/gap_matrix.md` — ranked matrix, nv/metax file:line, trace shares,
   OWNED markers, prior-evidence and N/A sections.
 - `docs/dossier_moe_down_gemm_sum_epilogue.md` — Gate 0 dossier for GAP-MOE-01.
-- `docs/dossier_prefill_consume_candidate_scan.md` — Gate 0 dossier for
-  GAP-IDX-01.
+- `docs/dossier_prefill_consume_candidate_scan.md` — Gate 0 reference dossier
+  for GAP-IDX-01 (OWNED by `prefill_sparse_attn` P1 consume; not a competing
+  candidate and not a proposed task).
 - `docs/handoff.md` — this file: owner assignments and scheduling requests.
 
 ## 0. Update 2026-12-14 — GAP-MOE-01 follow-up Gate 0 (corrected provenance)
@@ -69,7 +70,7 @@ direction.
 | gap / direction | type | status | owner / next action | rationale / boundary |
 |---|---|---|---|---|
 | GAP-MOE-01: weighted top-k sum fused into the W4A8 down-GEMM epilogue (mctlassEx/MCTlass) | owner | **UNOWNED → follow-up task created; Gate 0 re-run: RE-OPENED / vendor feasibility pending (conditional NO-GO for immediate deployment)** | `dsv41_flash__moe_down_gemm_epilogue_metax` (created; MCTlass/library owner). The 49477 re-probe found a new `MaskedGroupedGEMMCombine` API, but only C600U blockwise kernels are instantiated; narrowed ask = C500/C550 per-channel int8×int4 combine. Coordinate with the `kda-tasks/moe-gemm-c550` escalation owner (one vendor thread); `comm_overlap` C7 owns only the fused all-reduce follow-up. | This is the only measured >1 % unowned prefill item (1.17 %, `moe_sum_reduce` at the copy roofline). It is **not** `moe-gemm-c550` Option B (input-side silu+quant fusion), **not** `mhc_pre` F (mHC combine epilogue), and **not** `rmsnorm_quant_prefill` (MoE quant). Not deployable until a C550 per-channel combine exists; the follow-up docs specify the exact surface. |
-| GAP-IDX-01: candidate-only scoring for the prefill consume pass (new int8 scorer) | new task | **UNOWNED → new task** | `dsv41_flash__indexer_consume_candidate_scan_metax` (new). Must coordinate with `indexer_score_stream` (owns indexer_k + index_score_reduce + the score stream) and `prefill_sparse_attn` (owns P1 consume **selection**). Do not modify `topk_among_blocks`/selection in this task. If the coordinator reads `indexer_score_stream`'s objective ("prefill int8 indexer score path") as covering the whole score path, fold this gap into that task instead of creating one; the audit's ownership reading follows the prompt's parenthetical (indexer_k + index_score_reduce). | Distinct from P1 (selection/gather/top-k) and from indexer_k/index_score_reduce: this gap is the consume-pass **score contraction** (full width → candidate width). NV's `candidate_scores.py` is a bf16/torch-path reference only; the int8 kernel is new work. Gate 0 must first measure the 128K consume share (currently an extrapolation). |
+| GAP-IDX-01: candidate-only scoring for the prefill consume pass (new int8 scorer) | owner | **OWNED** (`prefill_sparse_attn`, P1 consume) | **`prefill_sparse_attn`** owns it via its P1 consume scope: `prompt.md:24-29` names `prefill_sparse_attn (P0c + P1 consume)`, and the report §12.9 Phase-2 table (line 1555) assigns prefill consume/publish top-k to `kda-idxscores` → `prefill-sparse-attn-c550` Phase 2. The Gate-0 dossier is handed to this owner as a reference; the audit proposes no new task. If the coordinator wants the score contraction separated, it is an explicit coordinator split to the owner's scope, not an audit-proposed competing task. `indexer_score_stream` keeps `indexer_k + index_score_reduce` only. | This is the consume-pass **score contraction** (full width → candidate width) inside the consume pass owned by `prefill_sparse_attn`; selection (`topk_among_blocks`) is that same owner's P1 surface, not a separate task. NV's `candidate_scores.py` is a bf16/torch-path reference only; the int8 kernel is new work. Gate 0 must first measure the 128K consume share (currently an extrapolation). |
 | GAP-MOE-02: `fill_padded_rows` strided variant | no-action | UNOWNED, low priority | **No action now.** Revisit only if a production trace shows `fill_padded_rows` >0.1 %. | <0.05 % estimated; no production trace item. |
 | GAP-HYG-01a: `do_not_specialize`, bounded `_arange_cache` | owner | UNOWNED, hygiene | **`indexer_mask_topk`** takes it when it next touches `candidate_blocks.py` / `indexer.py`. | No steady-TPOT share; torch-fallback/first-request only. |
 | GAP-HYG-01b: score-budget opt-in | owner | UNOWNED, hygiene | **`prefill_sparse_attn`** takes the 128K opt-in when it next touches `scoring.py`. | The committed score budget is already 2 GiB; 512 MiB is only a 128K explicit opt-in. |
@@ -107,12 +108,14 @@ Owner evidence (folder + verbatim quote) is recorded in
 - `comm_overlap` — `.../dsv41_flash__comm_overlap_metax` — `STATUS.md:1`
   "comm-overlap-c550 (MCCL AllReduce exposure, decode)".
 
-**Coordination note (`indexer_score_stream` vs GAP-IDX-01):** the prompt names
-`indexer_score_stream` as owning `indexer_k + index_score_reduce`; GAP-IDX-01
-is the consume-pass score contraction. If the coordinator reads
-`indexer_score_stream` as covering the whole score path, fold GAP-IDX-01 into
-that task instead of creating a new one. Recorded in `docs/gap_matrix.md` §2
-and `docs/ownership_map.md`.
+**Ownership note (`prefill_sparse_attn` owns GAP-IDX-01):** the task prompt
+(`prompt.md:24-29`) names `prefill_sparse_attn (P0c + P1 consume)`, and the
+report §12.9 Phase-2 table (line 1555) assigns prefill consume/publish top-k
+to `kda-idxscores` → `prefill-sparse-attn-c550` Phase 2. GAP-IDX-01 is the
+consume pass's score contraction, so it is inside P1 consume and is marked
+**OWNED**; no new task is proposed and no competing candidate is created.
+`indexer_score_stream` keeps `indexer_k + index_score_reduce` only. Recorded
+in `docs/gap_matrix.md` §2 and `docs/ownership_map.md`.
 
 
 ## 2. Coordinator actions requested
@@ -136,24 +139,26 @@ and `docs/ownership_map.md`.
    `enable_fused_moe_sum_all_reduce` / `--enable-fused-moe-sum-all-reduce`
    **OFF** on C550. Hold the follow-up task in vendor-feasibility state
    (`RE-OPENED / BLOCKED-VENDOR`) until the C550 per-channel combine exists.
-2. **Create the GAP-IDX-01 task:**
-   `dsv41_flash__indexer_consume_candidate_scan_metax` — start CPU-only
-   golden-formula/scale work; the **first GPU evidence must be a
-   coordinator-run 128K trace or counter** to replace the 2.8 % estimate
-   (single request `long1`; never 8×128K). Only then build the int8
-   candidate scorer.
+2. **Hand GAP-IDX-01 to `prefill_sparse_attn` as an OWNED-direction
+   reference.** No new task. The Gate-0 dossier proposes the owner's next
+   step: a **coordinator-run 128K trace or counter** to replace the 2.8 %
+   estimate (single request `long1`; never 8×128K), then, only if the share
+   justifies it, the candidate-only int8 scorer. If the coordinator wants the
+   score contraction separated from P1 consume, make that an explicit
+   coordinator split to the owner's scope; the audit does not propose a
+   competing task.
 3. **Keep the fused all-reduce separate.** If the vendor delivers the combine
    mode, the TP all-reduce part of NV's `FUSE_SUM_ALL_REDUCE` remains a
    `comm_overlap` (C7) ablation; do not bundle it into GAP-MOE-01 or the
    vendor request.
-4. **Keep the eight current owners unchanged.** The audit found no direction
-   that justifies taking scope from them; `indexer_score_stream` and
-   `prefill_sparse_attn` are only asked to *coordinate* with GAP-IDX-01, not
-   to extend scope.
-5. **No service action is requested by this audit.** GAP-IDX-01 starts with
-   CPU-only work; GPU slots are operator-level (single instance) until a
-   candidate passes Gate 2, at which point the normal Gate 3 e2e protocol
-   applies.
+4. **Keep the eight current owners unchanged.** GAP-IDX-01 stays inside
+   `prefill_sparse_attn`'s P1 consume; no new task and no scope moved.
+   `indexer_score_stream` keeps `indexer_k + index_score_reduce` only. The
+   GAP-IDX-01 dossier is a reference the owner may use.
+5. **No service action is requested by this audit.** The GAP-IDX-01 reference
+   starts with CPU-only measurement; GPU slots are operator-level (single
+   instance) until a candidate passes Gate 2, at which point the normal
+   Gate 3 e2e protocol applies.
 
 ## 3. What was deliberately not done
 

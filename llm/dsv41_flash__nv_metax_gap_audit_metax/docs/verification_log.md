@@ -10,7 +10,7 @@ may drift; function names are authoritative); `PASS: absent` means the
 grep found nothing, matching the audit's absence claim; `FAIL` means the
 claim did not reproduce.
 
-Recorded at (UTC): 2026-12-14T10:17:44Z
+Recorded at (UTC): 2026-12-14T10:39:31Z
 
 | # | claim area | tree | file | pattern | observed | verdict | command | note |
 |---|---|---|---|---|---|---|---|---|
@@ -186,10 +186,12 @@ Recorded at (UTC): 2026-12-14T10:17:44Z
 | 164 | §3 hc-combine-norm | fs | `/home/tk/work_new/data/kda-tasks/hc-combine-norm-c550/STATUS.md` | `STOPPED` | `3:**Decision: STOPPED at the landing-point gate. No per-layer deployment landing` | PASS: found | `grep -n -m1 -E 'STOPPED' /home/tk/work_new/data/kda-tasks/hc-combine-norm-c550/STATUS.md` | no landing point |
 | 165 | §3 draft-fusion | fs | `/home/tk/work_new/data/kda-tasks/draft-fusion-c550/STATUS.md` | `REJECT` | `4:Phase: **Gate 0 kernel identity CONFIRMED; Gate 1 preliminary REJECT (named scope) at TPOT=24 ms; production trace pending**` | PASS: found | `grep -n -m1 -E 'REJECT' /home/tk/work_new/data/kda-tasks/draft-fusion-c550/STATUS.md` | preliminary reject |
 | 166 | §3 prefill-kv-reuse | fs | `/home/tk/work_new/data/kda-tasks/prefill-compressed-kv-reuse-c550/STATUS.md` | `WITHDRAWN` | `3:**SCOPE: WITHDRAWN (user scope rule, 2026-12-10).** KDA operator work is` | PASS: found | `grep -n -m1 -E 'WITHDRAWN' /home/tk/work_new/data/kda-tasks/prefill-compressed-kv-reuse-c550/STATUS.md` | withdrawn (CP-gated) |
+### Round-7 addition — GAP-MOE-01 bf16 atomic target
+| 167 | GAP-MOE-01 | NV | `python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py` | `out_hidden_states = torch\.empty_like\(hidden_states\)` | `660:            out_hidden_states = torch.empty_like(hidden_states)` | PASS: found | `git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py \| grep -n -m1 -E 'out_hidden_states = torch\.empty_like\(hidden_states\)'` | dossier §3 bf16 atomic target; appended after §3 so existing check numbers stay stable |
 
 ## Summary
 
-- Checks run: 166
+- Checks run: 167
 - Failures: 0
 
 All re-checked claims reproduced (symbol presence/absence as cited).
@@ -205,7 +207,7 @@ All re-checked claims reproduced (symbol presence/absence as cited).
 | MX live tree moved during the audit | cited `a5817cbe` working tree | external WIP snapshot `c6d3d9efa` (parent `a5817cbe`) at 16:20:14; live checkout/cherry-pick continued to `15ec9fce0` on `release/v1.0.0-local` | all MX evidence now reads `git show c6d3d9efa:<path>`; live tree is an external observation, not a gate |
 | compressor_v2 citation | `kernels/ops/attention/dsv4/compressor_v2.py` | actual path `srt/layers/attention/dsv4/compressor_v2.py`; the JIT header is `kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh` | matrix §4 path corrected |
 
-No tautological catch-all patterns are used; every check names an
+No tautological `def `/`class ` patterns are used; every check names an
 exact symbol or an exact import/call site. Line numbers can drift as the
 shared MX tree is edited; the per-file sha256 in `docs/evidence_index.md`
 pins the content read here.

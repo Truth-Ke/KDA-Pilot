@@ -1,8 +1,11 @@
 # Gate 0 dossier — GAP-IDX-01: candidate-only scoring for the prefill consume pass
 
 Status: **CPU-only Gate 0, source + trace evidence only. No GPU, no service
-action, no code integration.** Ranked #2 of the unowned gaps in
-`docs/gap_matrix.md` (estimated 2.8 % of 128K prefill, priority 0.34).
+action, no code integration.** **OWNED direction**: `prefill_sparse_attn`
+(P1 consume) owns it per `prompt.md:24-29` and the report §12.9 `kda-idxscores`
+Phase 2; this dossier is a Gate-0 reference for that owner, not a competing
+candidate, and the audit proposes no new task. Estimated 2.8 % of 128K prefill
+(priority 0.34 if it were unowned; see `docs/gap_matrix.md` §2).
 
 Tree / evidence tags follow `docs/gap_matrix.md` §0. `NV` =
 `/home/tk/work_new/data/nv_sglang` @`03f956ea`; `MX` =
@@ -140,10 +143,13 @@ A dedicated **int8 candidate scorer**, not a port of the bf16 file:
    layout; mcTriton epilogue for `relu*weight`, masking, and fp32 output.
 3. **Guard:** only when `lc >= 2 * candidate_width` and the published blocks
    are valid; otherwise run the deployed full-width `score_tiles` unchanged.
-   The selection (`topk_among_blocks`) is untouched — it is P1-owned.
+   The selection (`topk_among_blocks`) is untouched — prefill consume
+   selection stays with `prefill_sparse_attn` P1; decode selection is
+   `indexer_mask_topk` F1.
 
-Do **not** fold the selection into this kernel (that is `prefill_sparse_attn`
-P1 / `indexer_mask_topk` F1 territory); the contract is score-only.
+Do **not** fold the selection into this kernel (prefill consume selection is
+`prefill_sparse_attn` P1; decode selection is `indexer_mask_topk` F1); the
+contract is score-only.
 
 ## 5. Correctness envelope
 
@@ -222,8 +228,8 @@ GPU slot (coordinator-scheduled, single instance, 128K `long1` only — **never
 ## 8. AC-5 checklist (line references)
 
 - 2.8 % labeled **extrapolated** (grade 0.6), from the 15,360-token 5.6 %
-  score-path proxy — §3 table and the matrix §1 row 2; verification log
-  check #46/#47 area.
+  score-path proxy — §3 table and the matrix §2 `prefill_sparse_attn` OWNED
+  row; verification log check #46/#47 area.
 - Gate `candidate_width * 2 <= lc` — §1 and §2.2; verification log check #46.
 - 8K / 15,360-token **ineligible** — §3 bullets.
 - 128K / 64K / 32K / 1K ratio mapping — §3 bullets.

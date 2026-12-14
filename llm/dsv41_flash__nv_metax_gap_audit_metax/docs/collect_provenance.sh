@@ -80,6 +80,7 @@ NV_FILES=(
   python/sglang/srt/layers/attention/dsv4/compressor_v2.py
   python/sglang/srt/layers/moe/topk.py
   python/sglang/srt/layers/moe/moe_runner/flashinfer_trtllm.py
+  python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py
   python/sglang/srt/arg_groups/fields/exec_.py
   python/sglang/srt/models/deepseek_v4.py
   python/sglang/srt/models/deepseek_v4_replay_tail.py
