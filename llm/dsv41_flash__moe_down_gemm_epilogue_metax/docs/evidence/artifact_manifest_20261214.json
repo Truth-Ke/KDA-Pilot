@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "ef12e3c50524e61cf8f87355534af44e5596f218d57b6dcc52d230a8c939158f",
+  "content_sha256": "b263d90ea769dc4ab39faf9a507d1f74e5ce788d2ac56997142b515b93102a64",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusion lets the process log record the final aggregate without changing it.",
-  "current_head": "d01384045a1fc108313166b6917aa05e4853f5fd",
+  "current_head": "bbde24ae653d71371a4a85cc42dc8c943b77d75a",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -64,8 +64,8 @@
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
-      "sha256": "072e872547838b2046960cc6aa3f10327d21e7cf193f8d08030b37f2db78091a",
-      "size": 14241
+      "sha256": "38c50d544d2e453953e50c6295828907934ad84a394ebbb498bf2eb16f3e66ab",
+      "size": 14590
     },
     {
       "path": "docs/evidence/oracle_contract_audit.md",
@@ -84,13 +84,13 @@
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "387d7707bcfc57cf71a9f4fa450057f072c41830fd6c1c6a577fabced03e86fe",
-      "size": 48296
+      "sha256": "7912d130ddae280b7128e0c6324978c13a77a088d43c07902109f63f6804c573",
+      "size": 47874
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "83e6708c57c14941fb46de5b6df0dadd3db645e83c99712773f579d07f6c161f",
-      "size": 21965
+      "sha256": "ae6e02813ab7685e766d871a3e1e046e00fcd19d5c67d2a5eb298021314d222b",
+      "size": 21657
     },
     {
       "path": "docs/evidence/wiki_queries_20261214.md",
@@ -283,7 +283,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T10:50:46.116432+00:00",
+  "generated_at": "2026-12-14T10:51:21.404181+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
