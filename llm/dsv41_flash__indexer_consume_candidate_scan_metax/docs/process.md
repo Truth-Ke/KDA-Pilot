@@ -126,3 +126,43 @@ command (max 12 rounds, Codex `deepseek-v41-flash-1017:max`, timeout 5400 s,
 review base `kda-base/dsv41_flash__indexer_consume_candidate_scan_metax-20261213-234840-3116001`,
 `--yolo`), read its round-0 prompt, and execute CPU-only rounds. GPU work
 remains BLOCKED.
+
+## 7. RLCR Round 0 (2026-12-14 15:50+)
+
+Setup:
+
+- First `setup-rlcr-loop.sh` attempt failed with `Git working tree is not
+  clean` (all Gate 0/Step-0 artifacts were untracked). Committed them as
+  `7fc2996` after a secret scan; `.humanize/` is gitignored and stays
+  untracked. Second attempt succeeded (loop dir
+  `.humanize/rlcr/2026-12-14_15-50-07`, max 12, Codex
+  `deepseek-v41-flash-1017:max`, timeout 5400 s, `--yolo`).
+- Goal Tracker initialized (6 condensed criteria G-AC-1..G-AC-6, active
+  tasks, queued issues, deferred GPU tasks); round-0 contract written with
+  AC-1 and AC-3 as the only targets.
+- BitLesson selector run for both round tasks: `NONE` (knowledge base empty).
+
+Work (CPU-only):
+
+- `bench/correctness.py`: stdlib-only model of the installed-wheel int8
+  epilogue (int32 dot K=128; integer ReLU; fp32 weighted sum in four
+  contiguous quads; TF32-rounded cross-quad reduction; K scale after the head
+  sum; `-inf` masking), a second loop-first reference, and four deliberately
+  wrong variants (pre-ReLU K scale, mask-only-block, interleaved quads, plain
+  fp32 sum). Command: `python3 -I bench/correctness.py` → **13/13 PASS**
+  (0.52 s), including bitwise model/reference agreement, mask/edge rows
+  (`lens=0`, `lens<8`, `lc%8!=0`, duplicates, all-zero q, negative weights),
+  and rejection of every wrong variant.
+- `bench/validate_workloads.py`: schema/gate/hash validator for the frozen 13
+  rows, with 10 mutation self-tests plus a hash-mismatch test. Command:
+  `python3 -I bench/validate_workloads.py --self-test` → **13 rows, sha256
+  `9bef7966…d471` matches, 11/11 rejections**.
+- `docs/benchmark_method.md`: frozen workload hash, binary/API baseline
+  provenance, wall-vs-event timing policy (MACA, no hardware counters),
+  provisional tolerances (frozen only after `E_baseline_oracle`), and the
+  named bench-assets BLOCKED item.
+
+Gate ledger after round 0: Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1
+correctness/bench BLOCKED (no coordinator GPU slot / bench assets); Gate 0.5
+trace BLOCKED; Gate 2/3 BLOCKED. No GPU, service, SSH, or remote action was
+taken.
