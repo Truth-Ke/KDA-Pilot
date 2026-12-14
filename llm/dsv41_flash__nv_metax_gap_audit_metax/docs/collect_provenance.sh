@@ -298,7 +298,7 @@ echo '```text'
 git -C "$MX_ROOT" diff --stat "$MX_BASE" "$MX_SNAPSHOT"
 echo '```'
 echo
-echo "## 3. MX working-tree status as recorded at audit time (M/MM/??)"
+echo "## 3. MX working-tree status as recorded at audit time (M/MM/??; other sessions' in-flight edits included)"
 echo
 echo "Recorded observation, source \`fbb4041\` \`docs/evidence_index.md\`; the live"
 echo "tree has moved, so this status is not re-observable."

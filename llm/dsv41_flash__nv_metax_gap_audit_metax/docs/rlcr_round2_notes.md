@@ -52,7 +52,7 @@ and M/MM/?? blocks; §4/§6 documented a live-tree MX `sha256sum` that does not
 reproduce the snapshot hashes), B7 (matrix §2 scope note split the eight-row
 table), and B8 (`--check` exited silently on MISSING; no tracked Round-2
 notes). Round 3 restores the blocks and snapshot commands, moves the scope
-note, makes the MISSING path explicit, and adds this file.
+note, makes the MISSING path explicit, and adds this file. See `docs/rlcr_round3_notes.md` for the Round-3 record.
 
 ## BitLesson Delta
 

@@ -372,3 +372,45 @@ Command (Skill tool `humanize:gen-plan`):
   MISSING path → exit 1 with `PROVENANCE_CHECK_FAILED: manifest contains
   MISSING rows`; mutated pattern → exit 1 with 1 FAIL row.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 3 finalization (2026-12-14, append-only)
+
+This subsection records the exact negative-test procedures so the
+`Failures`/stderr/exit claims are reproducible. All tests use temp copies; the
+shared NV/MX trees were not modified.
+
+1. **MISSING path.** Temp dir `d=$(mktemp -d)`; `mkdir -p "$d/docs"`; copy
+   `docs/collect_provenance.sh` and `docs/evidence_index.md` into
+   `"$d/docs/"`; `sed -i "s|^TASK_DIR=.*|TASK_DIR=$d|"
+   "$d/docs/collect_provenance.sh"`; rename one MX path with
+   `sed -i 's|python/sglang/kernels/ops/attention/dsv4/index_logits.py|python/sglang/kernels/ops/attention/dsv4/NONEXISTENT_index_logits.py|'
+   "$d/docs/collect_provenance.sh"`; run
+   `bash "$d/docs/collect_provenance.sh" --check`.
+   Observed: `EXIT=1`; stderr
+   `PROVENANCE_CHECK_FAILED: manifest contains MISSING rows`.
+2. **Mutated hash.** Temp dir as above; `sed -i "s|^TASK_DIR=.*|TASK_DIR=$d|"`
+   on the script; replace the recorded `candidate_blocks.py` snapshot hash
+   `d96e5cda973cac22a90f4de3a827895d3b5a332c2234bc1330d441168e91c7af` with 64
+   zeros in `"$d/docs/evidence_index.md"`; run `--check`.
+   Observed: `EXIT=1`; stderr
+   `PROVENANCE_CHECK_FAILED: recorded manifest differs from current content`.
+3. **Mutated pattern.** Temp dir; copy `docs/verify_claims.sh` into
+   `"$d/docs/"`; `sed -i 's/FUSE_SUM_ALL_REDUCE: tl.constexpr/FUSE_SUM_ALL_REDUCE: tl.constexpr_XYZ/'
+   "$d/docs/verify_claims.sh"` (the unique pattern in check #1); run
+   `bash "$d/docs/verify_claims.sh" > "$d/out.md" 2>&1`.
+   Observed: `EXIT=1`; `grep -n 'Failures' "$d/out.md"` →
+   `193:- Failures: 1`.
+
+Positive gates rerun in this finalization:
+
+- `collect_provenance.sh` twice → identical excluding `Recorded at (UTC)`.
+- `collect_provenance.sh --check` → `PROVENANCE_CHECK_OK`, exit 0.
+- `verify_claims.sh` → `Checks run: 166`, `Failures: 0`, exit 0.
+- `check_citation_coverage.py` → 69/69 covered, 69/69 hashed,
+  `CITATION_COVERAGE_OK`, exit 0.
+- `check_handoff_table.py` → `HANDOFF_TABLE_OK (14 rows, 5 columns)`, exit 0.
+- `check_matrix_section2.py` → `MATRIX_SECTION2_OK (8 rows, 5 columns)`,
+  exit 0.
+- Queued fix: the evidence-index §3 heading again says "other sessions'
+  in-flight edits included" (generator updated and index regenerated).
+- No GPU, service action, remote write, or benchmark.

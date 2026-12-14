@@ -10,7 +10,7 @@ recorded observations (the live tree has moved, so they are not
 re-observable); the live/snapshot delta blocks are external observations and
 are never gated.
 
-Recorded at (UTC): 2026-12-14T09:07:30Z
+Recorded at (UTC): 2026-12-14T09:20:54Z
 
 ## 1. Tree revisions (pinned)
 
@@ -90,7 +90,7 @@ External/derived observation; not gated (the snapshot content is hashed in
  13 files changed, 1632 insertions(+), 43 deletions(-)
 ```
 
-## 3. MX working-tree status as recorded at audit time (M/MM/??)
+## 3. MX working-tree status as recorded at audit time (M/MM/??; other sessions' in-flight edits included)
 
 Recorded observation, source `fbb4041` `docs/evidence_index.md`; the live
 tree has moved, so this status is not re-observable.
