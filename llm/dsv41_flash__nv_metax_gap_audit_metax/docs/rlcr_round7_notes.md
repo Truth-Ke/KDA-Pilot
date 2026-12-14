@@ -66,7 +66,8 @@ creating a competing candidate.
 Positive gates (actual exits):
 
 - `bash docs/collect_provenance.sh --check` → `PROVENANCE_CHECK_OK`, exit 0;
-  manifest 106 rows = 55 NV + 50 MX + 1 mcoplib.
+  manifest 104 rows = 54 NV + 49 MX + 1 mcoplib (the manifest table only; the
+  earlier `106 = 55 + 50 + 1` grep also counted the §1 tree-revision rows).
 - `bash docs/verify_claims.sh` → 167 checks, 0 failures, exit 0 (the new
   check observes NV `fused_moe.py:660`).
 - `python3 docs/check_citation_coverage.py` → 71/71 covered, 71/71 hashed,

@@ -524,12 +524,39 @@ Five review findings; all blocking items addressed in this round.
 - **P3 — kda-tasks root.** Added
   `KDA_TASKS_ROOT=${KDA_TASKS_ROOT:-/home/tk/work_new/data/kda-tasks}` and
   converted the nine §3 `ckfile` rows to use it.
-- **Regenerated evidence:** `docs/evidence_index.md` (106 manifest rows:
-  55 NV + 50 MX + 1 mcoplib) and `docs/verification_log.md` (167 checks).
+- **Regenerated evidence:** `docs/evidence_index.md` (104 manifest rows:
+  54 NV + 49 MX + 1 mcoplib; manifest table only, not the §1 tree rows) and
+  `docs/verification_log.md` (167 checks).
   Gates: `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71 covered + 71/71
   hashed; handoff 14x5; matrix 8x5. Negative tests re-run in temp copies:
   MISSING exit 1 with `PROVENANCE_CHECK_FAILED: manifest contains MISSING
   rows`; mutated hash exit 1 with `PROVENANCE_CHECK_FAILED: recorded
   manifest differs from current content`; mutated pattern exit 1 with
   `Failures: 1`.
+- No GPU, service action, remote write, or benchmark.
+
+### Round 8 review reconciliation (2026-12-14, append-only)
+
+Two P3 review findings; both fixed.
+
+- **P3 — manifest row count.** The final-round records counted 106 (55 NV +
+  50 MX + 1 mcoplib) because `grep -c '^| NV |'` / `'^| MX |'` also matched
+  the §1 tree-revision rows. The manifest table itself has **104 rows = 54 NV
+  + 49 MX + 1 mcoplib**, matching the `NV_FILES`/`MX_FILES` arrays. Corrected
+  `docs/rlcr_round7_notes.md` and the Round-7 block above; the historical
+  Round-1 entry remains as recorded and is already marked superseded at the
+  Manifest count correction above.
+- **P3 — tautological sha256 gate.** `docs/check_citation_coverage.py` now
+  parses `NV_FILES`/`MX_FILES` from `docs/collect_provenance.sh` as the
+  audited path universe, resolves every citation against that set, and only
+  then intersects the resolved set with the `docs/evidence_index.md` sha256
+  rows. A cited-but-unhashed path now fails independently of resolution.
+  Normal run: 71/71 covered, 71/71 hashed, exit 0. Temp-copy negative tests:
+  delete the NV `fused_moe.py` hash row → `hashed: 70`, `UNHASHED exact
+  paths: NV: python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py`,
+  exit 1; mutate the citation to `fused_moe_XYZ.py` → `unresolved path ...
+  for NV`, exit 1.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
+  mutated pattern all exit 1.
 - No GPU, service action, remote write, or benchmark.

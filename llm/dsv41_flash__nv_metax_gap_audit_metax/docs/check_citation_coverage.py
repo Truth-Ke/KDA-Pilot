@@ -6,8 +6,13 @@ Citations are read from docs/gap_matrix.md, docs/handoff.md and the two
 dossiers. Each citation is resolved to a full tree-relative path:
 - a full path (`kernels/ops/...`, `srt/...`) gets the `python/sglang/` prefix;
 - an elided path (`.../dense_blocks.py`, `...fused_moe.py`) is resolved by
-  suffix against the audited paths; an ambiguous or unresolved elision fails.
+  suffix against the audited `NV_FILES`/`MX_FILES` arrays in
+  `docs/collect_provenance.sh`; an ambiguous or unresolved elision fails.
 Pathless ellipsis citations (`NV: ...:715-728`) are errors.
+
+The resolved citation set is then intersected with the sha256 rows in
+`docs/evidence_index.md`, so a cited audited path without a hash row fails the
+gate independently of path resolution.
 
 Coverage/hash keys are `(tree, full_path)`, not `(tree, basename)`, so
 same-named files in different directories cannot mask a gap.
@@ -30,6 +35,7 @@ CITED_DOCS = [
 ]
 LOG = DOCS / "verification_log.md"
 EVIDENCE = DOCS / "evidence_index.md"
+PROVENANCE = DOCS / "collect_provenance.sh"
 
 # NV: path.ext[:lines] / MX: path.ext[:lines] / NV/MX: path.ext[:lines]
 CITE_RE = re.compile(
@@ -57,9 +63,24 @@ def load_known() -> dict[str, set[str]]:
     return known
 
 
-def resolve(tree: str, raw: str, known: dict[str, set[str]]) -> tuple[str | None, str]:
+def load_audited() -> dict[str, set[str]]:
+    """Parse the NV_FILES/MX_FILES arrays: the audited path universe."""
+    text = PROVENANCE.read_text(encoding="utf-8")
+    audited: dict[str, set[str]] = {"NV": set(), "MX": set(), "MC": set()}
+    for tree, var in (("NV", "NV_FILES"), ("MX", "MX_FILES")):
+        m = re.search(rf"^{var}=\(\n(.*?)^\)", text, re.S | re.M)
+        if not m:
+            raise SystemExit(f"ERROR: cannot parse {var} in {PROVENANCE}")
+        for line in m.group(1).splitlines():
+            path = line.strip()
+            if path and not path.startswith("#"):
+                audited[tree].add(path)
+    return audited
+
+
+def resolve(tree: str, raw: str, paths_by_tree: dict[str, set[str]]) -> tuple[str | None, str]:
     """Return (resolved_path, error)."""
-    paths = known.get(tree, set())
+    paths = paths_by_tree.get(tree, set())
     if raw.startswith("..."):
         suffix = raw[3:].lstrip("/")
         candidates = {p for p in paths if p == suffix or p.endswith("/" + suffix)}
@@ -90,6 +111,10 @@ def main() -> int:
         return 1
 
     known = load_known()
+    audited = load_audited()
+    if not audited["NV"] or not audited["MX"]:
+        print("ERROR: empty NV_FILES/MX_FILES parse", file=sys.stderr)
+        return 1
     citations: set[tuple[str, str]] = set()
     errors: list[str] = []
     pathless: list[str] = []
@@ -103,7 +128,7 @@ def main() -> int:
             continue
         trees = [tree] + (["MX"] if combined else [])
         for t in trees:
-            resolved, err = resolve(t, path, known)
+            resolved, err = resolve(t, path, audited)
             if resolved is None:
                 errors.append(err)
             else:
@@ -123,7 +148,8 @@ def main() -> int:
                 covered.add((t, path))
 
     uncovered = sorted(citations - covered)
-    hashed = set(citations) & {(t, p) for t, ps in known.items() for p in ps}
+    hash_keys = {(t, p) for t, ps in known.items() for p in ps}
+    hashed = set(citations) & hash_keys
     unhashed = sorted(citations - hashed)
 
     print(f"cited exact paths: {len(citations)}")
