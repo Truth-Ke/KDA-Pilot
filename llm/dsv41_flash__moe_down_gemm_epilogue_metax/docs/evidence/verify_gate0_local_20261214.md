@@ -1,10 +1,10 @@
 # Gate 0 local evidence verification
 
-- Generated: 2026-12-14T12:42:48.312971+00:00
+- Generated: 2026-12-14T12:54:57.160340+00:00
 - Run command: `tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json --json-out docs/evidence/verify_gate0_local_20261214.json --md-out docs/evidence/verify_gate0_local_20261214.md`
 - Spec: `tools/gate0_citations.json`
 - Overall: **PASS** (exit 0)
-- Content SHA-256 (excluding `generated_at`): `ef3167ee1649f9f08a56779fc5786882f4c0bd1ac668ae7656625bc2dd566a07`
+- Content SHA-256 (excluding `generated_at`): `6ebeeab8f467e9cc3a7c9f2ff42fa61d6b940b185c192f2148673e755923477f`
 
 This check is CPU-only. It reproduces the Gate 0 hashes and citations from
 the local source trees and the recorded deployment evidence. It does not
@@ -114,7 +114,7 @@ The deployment source is reproduced from the pinned commit plus the recorded sta
 | deployment_dist_info | match | `{"classification": "source-consistent-binary-unverified", "evidence_path": "docs/evidence/probe_summary_49477_20261214.md", "expect_text": "mcoplib: 0.4.15+g28d5782", "found_line": 24, "snippet": "mcoplib: 0.4.15+g28d5782.maca3.9.0.31.torch2.10", "snippet_sha256": "eadbbd22081835f21f6bddf34a0dfc5b04a51b788ef4b51e1465663824834083"}` |
 | task_branch | match | `{"actual_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "actual_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "expected_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "expected_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677"}` |
 | staged_diff_kernel_key | match | `{"actual_head": "15ec9fce0b85d212032e3f543e00a51efec835c7", "drift_observed": true, "expected_head": null, "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af", "reconstructed_ok": true, "reconstructed_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf", "recorded_staged_diff_path": "tools/fixtures/recorded_staged_diff_kernel_key.patch", "staged_diff_added_lines": ["    kernel_key: str = \"\",", "                kernel_key=kernel_key,"], "staged_diff_numstat": [2, 0], "staged_diff_sha256": "83fd710c458ccfc86b25e1cf9b7f2fad636a415562390d1f5c37901208754ab2"}` |
-| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "snapshot_note": "task_head_commit, task_branch, and task_worktree_status are the snapshot at verification time, not the Gate-1A initial tree. The initial-tree evidence is the base_commit/docs_commit comparison.", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "56f7df8f50e70dedb7b382b4ae4939e530563099", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M docs/evidence/no_gpu_audit_20261214.json", " M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md"]}` |
+| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "snapshot_note": "task_head_commit, task_branch, and task_worktree_status are the snapshot at verification time, not the Gate-1A initial tree. The initial-tree evidence is the base_commit/docs_commit comparison.", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "185b6bb70946b68158d91399c9d3769c21f9306c", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md"]}` |
 
 ## Staged diff (fused_moe_triton_kernels.py)
 
