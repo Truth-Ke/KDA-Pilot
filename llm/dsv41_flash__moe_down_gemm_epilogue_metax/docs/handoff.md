@@ -1,0 +1,141 @@
+# Handoff — GAP-MOE-01 W4A8 down-GEMM weighted-sum epilogue
+
+Date: 2026-12-14
+Task: `dsv41_flash__moe_down_gemm_epilogue_metax`
+Mode: `cpu_only_gate0_first`; **no GPU command, no service start/stop/signal,
+no docker exec into other containers, no code integration, no vendor-binary
+modification.**
+
+**Provenance correction.** The deployment is `ssh -p 49477
+root@10.140.158.130` (host `kezengxiang-muxi-dsv41-flash-w4a8-8card6-worker-0`,
+SGLang 0.5.22, sgl_kernel 0.4.9, MACA 3.10.0.10.dsv41, mcoplib 0.4.15). The
+earlier 10.201.6.8 probe (SGLang 0.5.19, MACA 3.10.1.11) is **non-deployment**
+and is used only as a surface contrast; it is not used for any verdict.
+
+## 1. Status
+
+| item | state |
+|---|---|
+| Gate 0 (re-run on 49477) | **complete** — `docs/gap0.md` |
+| Hook verdict | **RE-OPENED.** The deployment's MACA 3.10.0.10 adds `MaskedGroupedGEMMCombine` / `mctlassExMaskedGroupGemmCombine`, a masked-GEMM+top-k-combine API absent from 3.10.1.11. |
+| Deployable today? | **NO — conditional NO-GO.** Only `GemmMaskedGroupedCombine<mctlassExArch3>` (C600U) FP4/FP8-blockwise kernels are instantiated; no xcore1000/C550 combine kernel, no per-channel int8×int4 combine, and the deployed SGLang 0.5.22 does not import the module. |
+| Task verdict | **RE-OPENED as a vendor-extension feasibility**; the request is narrowed to extending the existing combine to C500/C550 + per-channel (or a `FusedMoeGEMM` combine output mode). |
+| Deliverable | `docs/vendor_request_moe_down_gemm_epilogue.md` |
+| Next gate | Gate 1A vendor feasibility (CPU only) — `docs/plan_gate1_gate3.md` |
+| Deployed path | unchanged; fusion flag OFF; `--enable-fused-moe-sum-all-reduce` must stay OFF on C550 |
+
+The measured prize is unchanged: `moe_sum_reduce_kernel<1,6>` is
+**5,042.9 µs/step = 1.17 %** of the 432.1 ms production EXTEND step at
+M=2,539 (38 calls × 132.7 µs, 1,372 GB/s = 101 % of the copy roofline). The
+deployed model is the per-channel W4A8 checkpoint
+`/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel` (hidden 5120,
+moe_intermediate 2304, 384 experts, topk 6, 1.5 routed scale), TP8/EP1.
+
+## 2. Ownership and boundary
+
+This task owns **only** the output-side weighted top-k sum in the W4A8 down
+GEMM.
+
+- **Not** `mhc_pre` F (mHC combine epilogue).
+- **Not** `rmsnorm_quant_prefill` / MoE activation+quant.
+- **Not** `comm_overlap` C7. NV's `FUSE_SUM_ALL_REDUCE` also fuses the TP
+  all-reduce; that part is **comm C7, separate**. Do not bundle it into the
+  vendor request or the candidate.
+- **Not** a standalone `moe_sum_reduce` rewrite: the AOT reduce is already at
+  101 % of the copy roofline; a faster reduce that still materializes `C`
+  cannot close the gap.
+
+## 3. Coordination
+
+### 3.1 `kda-tasks/moe-gemm-c550` escalation owner
+
+This request is **additive** to their Option B (input-side silu+quant fusion)
+and Option D (vendor W4A8 grouped GEMM surface). It is not a duplicate:
+
+| their ask | this ask |
+|---|---|
+| int8×int4 MMA, per-channel B scales, independent per-M tile config for the down shape (K=288), split/serial-K, align-block routing | a **combine/weighted-sum** output or a C500/C550 per-channel extension of `mctlassExMaskedGroupGemmCombine`: token-major `(M, hidden)` output, scale after the sum, one bf16 cast |
+| input-side | output-side |
+
+Recommended action: file both in one vendor thread. The deployment already
+ships a C600U blockwise combine kernel family; the ask is the C500/C550
+per-channel instantiation and a routing contract compatible with the deployed
+`FusedMoeGEMM`.
+
+### 3.2 `comm_overlap` (C7)
+
+The fused TP all-reduce remains a separate C7 ablation: the deployed output
+is allocated in NCCL symmetric memory, and the all-reduce fusion changes the
+communication contract. Do not gate GAP-MOE-01 on it, and do not let C7 take
+over the weighted-sum scope. (A C7 boundary note was sent; it is held by that
+session, not confirmed delivered. The durable boundary is this handoff and
+`docs/vendor_request_moe_down_gemm_epilogue.md` §10.)
+
+### 3.3 Audit session correction
+
+The gap-audit session previously linked the old "no hook" verdict based on
+the 10.201.6.8 probe. It was sent the corrected provenance and status
+(49477; 3.10.0.10 adds the combine API; **RE-OPENED / conditional**) on
+2026-12-14, and it confirmed the update: its `docs/handoff.md` §0, the
+GAP-MOE-01 row in `docs/gap_matrix.md`, and the dossier header now carry the
+corrected provenance, the 49477 hashes, the four conditional-NO-GO reasons,
+the narrowed C500/C550 per-channel ask, and the C7 boundary. No further
+coordination action is needed on this point.
+
+## 4. Coordinator actions requested
+
+1. **Forward the narrowed vendor request** to the mctlassEx owner and copy the
+   `moe-gemm-c550` escalation owner. Ask specifically: *does an
+   xcore1000/C550 per-channel int8×int4 combine instantiation exist or can it
+   be built?*
+2. **Do not schedule a GPU slot** for Gate 1. Gate 1A is a CPU/API
+   confirmation. There is no representative Triton W4A8 upper bound (the
+   Triton kernel has no int8×int4-W4A8 B path; the W4A8 branch is
+   mctlassEx-only). A GPU slot is needed only after the vendor confirms a
+   C550/per-channel instantiation (Gate 2).
+3. **Keep the deployed flags unchanged**: `enable_fused_moe_sum_all_reduce`
+   default `False` (`srt/arg_groups/fields/exec_.py:774-777`), and do not
+   enable `--enable-fused-moe-sum-all-reduce` on C550 — the mctlass W4A8
+   branch would write the per-expert C without a reduction.
+4. **Decide the holding state**: keep the task open as `RE-OPENED /
+   BLOCKED-VENDOR` (vendor feasibility pending), or close and re-open when a
+   C550/per-channel combine wheel appears.
+5. **No service action** is requested. The 49477 container is in a Gate 3
+   window; only read-only file inspection was performed.
+
+## 5. Re-entry checklist (when the vendor responds)
+
+- [ ] Vendor wheel version and `libmctlassEx.so` sha256 recorded.
+- [ ] Confirm a **C500/C550 (xcore1000)** combine instantiation exists (not
+      just C600U/arch3); check the xcore1000 fatbin/kernel names.
+- [ ] Confirm **per-channel int8×int4** support (not only blockwise FP4/FP8).
+- [ ] Confirm the routing contract: `token_ids`/`expert_ids` +
+      `moe_align_block_size` (preferred) or an EP `packed_recv_*` adapter
+      that the deployed TP8/EP1 dispatcher can produce.
+- [ ] Re-run the Gate 0 hook check on the new wheel (Python signature, C API,
+      kernel-key table, pybind exports) — do not trust the summary.
+- [ ] Confirm the per-expert arithmetic and bf16 RNE point; the combine scale
+      after the sum, before the cast.
+- [ ] Request a single-GPU operator slot for Gate 2
+      (`docs/plan_gate1_gate3.md` §3).
+- [ ] If the vendor proposes a launch-fused reduce that still writes/reads
+      `C`, reject it: it does not remove the materialization.
+
+## 6. What was deliberately not done
+
+- No GPU command (`mx-smi`, torch/CUDA, profiling) during the Gate 3 window.
+- No service start/stop/signal, no docker exec into other containers.
+- No code changes, no patches, no mcoplib rebuild, no vendor-binary
+  modification, no hand-written CUDA/mcTriton candidate.
+- No use of the 10.201.6.8 evidence for the go/no-go; it is contrast only.
+
+## 7. Artifact map
+
+| file | content |
+|---|---|
+| `docs/gap0.md` | Gate 0 on 49477: provenance + per-surface hash comparison, deployment call chain, surface audit (new combine API), golden formula, M grid, re-opened verdict |
+| `docs/vendor_request_moe_down_gemm_epilogue.md` | narrowed integration request (C550/per-channel combine extension or FusedMoeGEMM output mode) |
+| `docs/plan_gate1_gate3.md` | gate plan and stop conditions |
+| `docs/handoff.md` | this file |
+| `docs/evidence/probe_summary_49477_20261214.md` | deployment probe outputs and hashes |
+| `docs/evidence/probe_summary_20261213.md` | non-deployment (10.201.6.8) contrast only |
