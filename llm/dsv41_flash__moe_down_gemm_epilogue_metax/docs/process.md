@@ -485,16 +485,22 @@ verification:
   - committed pre-refresh intermediate
     `ef12e3c50524e61cf8f87355534af44e5596f218d57b6dcc52d230a8c939158f`
     at `031725d` (generation HEAD `d013840`);
-  - transients that are not package artifacts: `3ed7de2e8d186d4c0eeb3f0861d65b705932582cc249b954ec68167734efdddb`
-    (uncommitted, HEAD `4dbb971`) and `727a8f9ae0efb8bf3db771da5c1af5cbfe5aa1f68bbc5ff126e2986908a6f0ef`
-    (uncommitted, HEAD `0f7eb79`);
+  - committed pre-stable intermediate
+    `b263d90ea769dc4ab39faf9a507d1f74e5ce788d2ac56997142b515b93102a64`
+    at `0f7eb79` (generation HEAD `bbde24a`, 49 files); it remained the
+    manifest in `9a0ec49`'s tree, and the stable aggregate below was
+    generated after `9a0ec49`;
+  - uncommitted transients that are not package artifacts:
+    `3ed7de2e8d186d4c0eeb3f0861d65b705932582cc249b954ec68167734efdddb`
+    (HEAD `4dbb971`) and `727a8f9ae0efb8bf3db771da5c1af5cbfe5aa1f68bbc5ff126e2986908a6f0ef`
+    (an uncommitted rebuild at HEAD `0f7eb79`, superseded by `b263d90e...`);
   - final self-reference-safe aggregate
     `48e161d2955d9cc9ef44840ef53069f8ddefaca62ae948466a99b700f40329ee`;
     its generation HEAD is `9a0ec49` and it is first committed in
-    `6710f44`. A refreshed manifest with the same aggregate has generation
-    HEAD `bd1f93d` and is committed in `9fa7d51`; the refresh keeps the
-    aggregate because the process log and volatile generation fields are
-    excluded.
+    `6710f44`. Refreshed manifests with the same aggregate: generation HEAD
+    `bd1f93d` committed in `9fa7d51`, and generation HEAD `c44dced`
+    committed in `a60cc80`; every refresh keeps the aggregate because the
+    process log and volatile generation fields are excluded.
   The aggregate excludes `generated_at`, `content_sha256`, `current_head`,
   `worktree_status`, and the `docs/process.md` entry in `files`
   (`content_sha256_note`); every file, including `docs/process.md`, remains
@@ -533,7 +539,7 @@ python3 tools/audit_no_gpu.py --root . --json-out docs/evidence/no_gpu_audit_202
 python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency_check_20261214.json
   -> PASS
 python3 tools/build_artifact_manifest.py
-  -> 48 files + 4 raw Codex logs
+  -> wrote docs/evidence/artifact_manifest_20261214.json: 49 files; cited_audit_logs: 4
 ```
 
 Regenerated evidence hashes (Round 3 final; the workload and consistency
@@ -546,6 +552,50 @@ ae6e02813ab7685e766d871a3e1e046e00fcd19d5c67d2a5eb298021314d222b  docs/evidence/
 38c50d544d2e453953e50c6295828907934ad84a394ebbb498bf2eb16f3e66ab  docs/evidence/no_gpu_audit_20261214.json
 a01b04d6057e1f95943ee08e47de6bfdd65ed4583541d33b529cf5f5f1d5a7e1  docs/evidence/consistency_check_20261214.json
 ```
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-114 — Round 3 review corrections
+
+The Round 3 review found AC-6 documentation gaps in P-113, not a manifest
+mechanism failure. Corrections:
+
+- P-113's build output is corrected to `49 files; cited_audit_logs: 4`; the
+  historical P-110 entry keeps its Round-2 48-file count.
+- P-113's chain now records the committed pre-stable intermediate
+  `b263d90e...` at `0f7eb79` (generation HEAD `bbde24a`, 49 files), labels
+  `727a8f9a...` as an uncommitted rebuild at that HEAD superseded by
+  `b263d90e...`, and records both stable-scheme refreshes
+  (`bd1f93d -> 9fa7d51`, `c44dced -> a60cc80`).
+- Round 3 queued fixes and tests:
+  - the no-GPU audit derives its scope note from the actual tree, records
+    `excluded_metadata_present/absent` (including `launch.sh`), and
+    `test_real_run_has_no_attempted_actions` asserts it;
+  - the consistency checker splits comma/`but`/`however`/`yet` clauses and
+    `test_comma_clause_negation_does_not_mask_a_false_claim` asserts the
+    rejection;
+  - verifier console errors include the mismatched file path, asserted by
+    `test_flipped_hash_fails_with_named_entry`;
+  - the `initial_tree` provenance row carries `snapshot_note`, separating the
+    verification-time HEAD/worktree from the Gate-1A initial tree.
+- Refresh chain, all carrying aggregate `48e161d2...`:
+  `0b21649 -> fd90a59`, `bd1f93d -> 9fa7d51`, `c44dced -> a60cc80`
+  (left side is the generation HEAD, right side the manifest commit).
+
+Final checks: 118 tests OK; verifier PASS; workload validator PASS; no-GPU
+audit PASS with zero attempted actions; consistency PASS. Manifest
+verification: 49 file hashes and four raw Codex-log hashes match; the
+`docs/process.md` entry equals the committed bytes; recomputing the aggregate
+from the committed manifest yields `48e161d2...`.
+
+Rule: aggregate `48e161d2...` excludes the process log and the volatile
+generation fields (`generated_at`, `content_sha256`, `current_head`,
+`worktree_status`). The first manifest commit with that aggregate is
+`6710f44`; every later manifest refresh after P-114 keeps the same aggregate
+and does not need a new process entry. The process log and this refreshed
+manifest are committed in the closeout, with the manifest hashing the
+committed process bytes.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
