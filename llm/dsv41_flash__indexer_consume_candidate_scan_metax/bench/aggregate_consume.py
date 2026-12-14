@@ -304,28 +304,52 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         ),
         "correctness_rows": int(result.get("correctness_rows", 0)),
         "rows": int(result.get("rows", plan_row["shapes"]["rows"])),
+        "run_id": provenance.get("run_id"),
         "provenance": provenance,
         "summary": summary,
     }
 
 
+CHUNK_IDENTITY_KEYS = (
+    "physical_gpu_id",
+    "pci_bus_id",
+    "gpu_uuid",
+    "task_code_sha256",
+    "host",
+)
+
+
 def _check_same_device(measurements: list[dict]) -> None:
+    """Refuse to aggregate chunks from different machines or code versions.
+
+    ``run_id`` is deliberately NOT compared: every chunk is a fresh
+    ``bench/benchmark.py`` subprocess and ``metax_gate.run_identity`` mints a
+    new uuid4 per process. The run ids are recorded per chunk instead; the
+    identity that must match is the physical device, the code hash, and the
+    host.
+    """
     first = measurements[0]["provenance"]
-    identity_keys = (
-        "run_id",
-        "physical_gpu_id",
-        "pci_bus_id",
-        "gpu_uuid",
-        "task_code_sha256",
-    )
+    missing = [key for key in CHUNK_IDENTITY_KEYS if first.get(key) in (None, "")]
+    if missing:
+        raise RuntimeError(
+            f"chunk {measurements[0]['id']}: provenance missing identity {missing}"
+        )
     for measurement in measurements[1:]:
         provenance = measurement["provenance"]
-        for key in identity_keys:
+        for key in CHUNK_IDENTITY_KEYS:
             if provenance.get(key) != first.get(key):
                 raise RuntimeError(
                     f"chunk {measurement['id']}: {key} differs from the first "
-                    "chunk; the aggregate would mix machines/runs"
+                    "chunk; the aggregate would mix machines or code versions"
                 )
+        if (
+            "hostname" in first
+            and "hostname" in provenance
+            and provenance["hostname"] != first["hostname"]
+        ):
+            raise RuntimeError(
+                f"chunk {measurement['id']}: hostname differs from the first chunk"
+            )
 
 
 def run_plan(
@@ -414,11 +438,24 @@ def run_plan(
     provenance = measurements[0]["provenance"]
     provenance = {key: value for key, value in provenance.items() if key != "event"}
     last_summary = measurements[-1]["summary"]
+    total_rows = sum(int(row["shapes"]["rows"]) for row in rows)
+    eligible_rows = sum(
+        int(row["shapes"]["rows"]) for row in rows if not row["fallback"]
+    )
+    eligible_chunks = sum(1 for row in rows if not row["fallback"])
     plan_meta = {
         "path": str(plan_path),
         "sha256": hashlib.sha256(plan_path.read_bytes()).hexdigest(),
         "chunk_count": len(rows),
-        "total_rows": sum(int(row["shapes"]["rows"]) for row in rows),
+        "total_rows": total_rows,
+        "eligible_chunks": eligible_chunks,
+        "eligible_rows": eligible_rows,
+        "production": (
+            len(rows) == 16
+            and total_rows == TOTAL_ROWS
+            and eligible_chunks == 13
+            and eligible_rows == 105_968
+        ),
         "correctness_rows": correctness_rows,
     }
     record = result_schema.aggregate_record(
@@ -441,6 +478,7 @@ def run_plan(
         idle_after=last_summary.get("idle_after", {}),
         plan=plan_meta,
     )
+    record["chunk_run_ids"] = [measurement["run_id"] for measurement in measurements]
     out_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     return record
 

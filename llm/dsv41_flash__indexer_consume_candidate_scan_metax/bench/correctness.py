@@ -7,17 +7,24 @@ layers, but only at the published candidate columns:
 
   * per-head int8 dot with exact int32 accumulation (K = 128);
   * exact integer ReLU before the head weight;
-  * fp32 weighted accumulation inside four contiguous head quads;
-  * TF32 rounding of each quad partial, then an fp32 cross-quad sum;
+  * the **pinned installed-wheel epilogue** for the dispatched route:
+    - candidate-eligible requests (H32, SKV >= 8192) route to
+      ``resident_kv256`` (block_kv=256, the shared kv384 K16 body): eight
+      fp32 FMA partials, TF32-truncated, folded in one fp32 accumulation;
+    - the controlled SKV<=8192 route is ``merged`` dense KV128 Standard:
+      four sequential 8-head partials, TF32-truncated, summed in fp32;
   * the per-position K scale applied once, after the head sum;
   * ``-inf`` at every invalid candidate column.
 
-The arithmetic here is a model of the installed-wheel headers
+The route was pinned on 2026-12-14 with ``DG_MQA_POLICY_DEBUG=1``; the headers
 (``mqa_dtype_policy.hpp``, ``mqa_epilogue.hpp``, ``mqa_reduce.hpp``,
-``nonpaged/dense_kv128.hpp``) whose hashes are recorded in ``docs/run_log.md``.
-The deployed operator remains the authority; the GPU gate measures the error
-between this model and the live operator and freezes the tolerance from that
-measurement. No performance number is produced here.
+``nonpaged/xcore1600_mqa_logits_resident_kv384.hpp``,
+``nonpaged/dense_kv128.hpp``) define the arithmetic. The deployed operator
+remains the authority; ``scripts/epilogue_probe.py`` validates the emulation
+against the installed baseline (resident max abs 0.0039, dense control
+6.1e-5 on the sampled cells). The pre-pin contiguous-quad / RNE model is kept
+as ``legacy_contiguous_rne_total`` only to show that the wrong contract
+differs (max abs ~72 on the same cells).
 
 The module uses only the Python standard library so it runs on a CPU-only
 host. Inputs are plain nested lists; ``blocks`` is ``[rows][n]`` with ``-1``
@@ -25,23 +32,18 @@ padding, ``lens`` is ``[rows]``, and ``lc`` is the request-level visible
 compressed length used by the candidate-width gate. A single request is
 assumed (flat column == position), matching the production ``long1`` case.
 
-Arithmetic order (an explicit model, not a header-proven fact):
+Pinned arithmetic (header order):
 
-* intra-quad: the documented ``mqa_weight_acc_pair`` fp32 weighted pair FMA
-  is modeled as two fused multiply-adds per adjacent head pair,
-  ``partial = fma(relu[h0], w[h0], fma(relu[h1], w[h1], partial))``, with
-  pairs visited in ascending order inside each contiguous eight-head quad;
-* cross-quad: each quad partial is rounded to TF32 (RNE) and the four values
-  are summed sequentially in fp32, quad 0 to quad 3;
-* the K scale is applied once after the cross-quad sum.
+* resident fold: head = fragment*16 + quad*4 + i; ``p0`` chains
+  i in {0,2} over both fragments, ``p1`` chains i in {1,3}; each partial is
+  converted to TF32 by truncation and the eight values are summed in fp32;
+* dense Standard: one sequential fp32 chain over the eight heads
+  ``q*4+0..3, 16+q*4+0..3`` per lane quad, TF32-truncated, then four partials
+  summed in fp32;
+* the K scale is applied once after the head sum.
 
-The pair order and the sequential cross-quad order are assumptions recovered
-from the header evidence noted above; the deployed operator is the authority.
-The first GPU action on the assigned card is to measure ``E_baseline_oracle``
-before any bitwise claim. Wheel headers: ``mqa_dtype_policy.hpp``
-``ffe7dc3e…``, ``mqa_epilogue.hpp`` ``59d72dc0…``, ``mqa_reduce.hpp``
-``aecfb15e…``, ``nonpaged/dense_kv128.hpp`` ``5adf95cd…`` (full hashes in
-``docs/run_log.md``).
+The ``legacy_quad_rne`` mode is the superseded assumption; it must not be
+used as the Gate 1 oracle.
 """
 from __future__ import annotations
 
@@ -79,6 +81,23 @@ def tf32_round(value: float) -> float:
     if mag >= 0x7F800000:  # inf or NaN
         return value
     mag = (mag + 0x0FFF + ((mag >> 13) & 1)) & 0xFFFFE000
+    return struct.unpack("<f", struct.pack("<I", sign | mag))[0]
+
+
+def tf32_trunc(value: float) -> float:
+    """Round an fp32 value to TF32 by truncating the low 13 mantissa bits.
+
+    The pinned C500 resident/fold and merged/Standard bodies convert the MMA
+    B operand with truncation, not RNE (measured 2026-12-14: the truncating
+    model matches the installed baseline to <= 1 ulp while the RNE model is
+    off by 10..180 absolute on the same cells).
+    """
+    bits = struct.unpack("<I", struct.pack("<f", f32(value)))[0]
+    sign = bits & 0x80000000
+    mag = bits & 0x7FFFFFFF
+    if mag >= 0x7F800000:  # inf or NaN
+        return value
+    mag &= 0xFFFFE000
     return struct.unpack("<f", struct.pack("<I", sign | mag))[0]
 
 
@@ -211,6 +230,77 @@ def _dot(q_row: list[int], k_row: list[int]) -> int:
     return sum(q * k for q, k in zip(q_row, k_row))
 
 
+def resident_fold_partials(
+    relu_by_head: list[int | float], weights: list[float]
+) -> list[float]:
+    """Eight TF32-truncated partials of the pinned resident KV256 fold.
+
+    Head layout: ``head = fragment*16 + quad*4 + i``. ``p0`` chains
+    ``i in {0,2}`` over both fragments, ``p1`` chains ``i in {1,3}``.
+    """
+    if len(relu_by_head) != HEADS or len(weights) != HEADS:
+        raise ValueError("expected 32 head scores and weights")
+    relu = [max(0.0, float(value)) for value in relu_by_head]
+    values = []
+    for quad in range(N_QUADS):
+        p0 = 0.0
+        p1 = 0.0
+        for fragment in range(2):
+            base = fragment * 16 + quad * 4
+            p0 = fma32(relu[base + 0], weights[base + 0], p0)
+            p1 = fma32(relu[base + 1], weights[base + 1], p1)
+            p0 = fma32(relu[base + 2], weights[base + 2], p0)
+            p1 = fma32(relu[base + 3], weights[base + 3], p1)
+        values.append(tf32_trunc(p0))
+        values.append(tf32_trunc(p1))
+    return values
+
+
+def resident_fold_total(
+    relu_by_head: list[int | float],
+    weights: list[float],
+    *,
+    order: str = "sequential",
+) -> float:
+    """Pinned C500 resident KV256 packed-fold epilogue (TF32 truncation)."""
+    values = resident_fold_partials(relu_by_head, weights)
+    if order == "sequential":
+        total = 0.0
+        for value in values:
+            total = f32(total + value)
+        return total
+    if order == "pairwise":
+        pairs = [
+            f32(values[2 * index] + values[2 * index + 1])
+            for index in range(4)
+        ]
+        left = f32(pairs[0] + pairs[1])
+        right = f32(pairs[2] + pairs[3])
+        return f32(left + right)
+    raise ValueError(f"unknown fold order: {order}")
+
+
+def dense_standard_total(
+    relu_by_head: list[int | float], weights: list[float]
+) -> float:
+    """Pinned merged dense KV128 Standard epilogue (TF32 truncation)."""
+    if len(relu_by_head) != HEADS or len(weights) != HEADS:
+        raise ValueError("expected 32 head scores and weights")
+    relu = [max(0.0, float(value)) for value in relu_by_head]
+    partials = []
+    for quad in range(N_QUADS):
+        partial = 0.0
+        for fragment in range(2):
+            for i in range(4):
+                head = fragment * 16 + quad * 4 + i
+                partial = fma32(relu[head], weights[head], partial)
+        partials.append(tf32_trunc(partial))
+    total = 0.0
+    for partial in partials:
+        total = f32(total + partial)
+    return total
+
+
 def _weighted_quads(
     relu_by_head: list[int | float],
     weights: list[float],
@@ -219,12 +309,19 @@ def _weighted_quads(
     """Combine per-head ReLU values with the head weights.
 
     mode selects the arithmetic contract:
-      * ``quad_tf32``: contiguous quads of eight heads, pair-FMA fp32 within a
-        quad, TF32-rounded partials summed sequentially in fp32 cross-quad;
+      * ``resident_fold`` (default): the pinned C500 resident KV256 packed
+        fold with truncating TF32 partials (see ``resident_fold_total``);
+      * ``dense_standard``: the pinned merged dense KV128 Standard contract;
+      * ``quad_tf32``: the pre-pin contiguous-quad / RNE model, kept only to
+        show that the wrong contract differs;
       * ``plain_sum``: sequential fp32 FMA over all heads, no TF32;
-      * ``interleaved_quads``: the same TF32 path with head -> quad assigned
-        by ``head % 4`` instead of contiguous groups.
+      * ``interleaved_quads``: the pre-pin TF32 path with head -> quad
+        assigned by ``head % 4`` instead of contiguous groups.
     """
+    if mode == "resident_fold":
+        return resident_fold_total(relu_by_head, weights)
+    if mode == "dense_standard":
+        return dense_standard_total(relu_by_head, weights)
     if mode == "plain_sum":
         total = 0.0
         for head in range(HEADS):
@@ -252,7 +349,7 @@ def candidate_scores_model(
     lc: int,
     *,
     block_size: int = BLOCK_SIZE,
-    mode: str = "quad_tf32",
+    mode: str = "resident_fold",
     mask: str = "candidate",
 ) -> list[list[float]]:
     """Reference model of the candidate-only score, vectorized by head.
@@ -355,20 +452,7 @@ def candidate_scores_reference(
                 for dim in range(HEAD_DIM):
                     acc += q_head[dim] * k_row[dim]
                 relu_by_head.append(_relu(acc))
-            partials = []
-            for quad in range(N_QUADS):
-                partial = 0.0
-                for pair_start in range(0, QUAD_HEADS, 2):
-                    first = quad * QUAD_HEADS + pair_start
-                    second = first + 1
-                    inner = fma32(
-                        float(relu_by_head[second]), w[row][second], partial
-                    )
-                    partial = fma32(
-                        float(relu_by_head[first]), w[row][first], inner
-                    )
-                partials.append(partial)
-            total = quad_reduce(partials)
+            total = _weighted_quads(relu_by_head, w[row], "resident_fold")
             out[row][slot] = f32(total * f32(k_scale[pos]))
     return out
 
@@ -423,7 +507,7 @@ def _scores_pre_relu_scale(q, w, k_payload, k_scale, blocks, lens, lc, block_siz
                 acc = _dot(q[row][head], k_payload[pos])
                 scaled = f32(float(acc) * scale)
                 relu_by_head.append(max(0.0, scaled))
-            total = _weighted_quads(relu_by_head, w[row], "quad_tf32")
+            total = _weighted_quads(relu_by_head, w[row], "resident_fold")
             out[row][slot] = total
     return out
 

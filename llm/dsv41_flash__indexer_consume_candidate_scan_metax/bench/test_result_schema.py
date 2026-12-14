@@ -190,6 +190,85 @@ def main() -> int:
     )
     check("uuid_regex_rejects_label", not result_schema.UUID_RE.match("MetaX-C500"))
 
+    # --- summary PASS coverage guard ----------------------------------
+    provenance = {
+        "measurement_status": "gpu_measured",
+        "gate_status": "PARTIAL",
+        "task": result_schema.TASK,
+        "host": "host-a",
+        "command": "python3 bench/benchmark.py",
+        "versions": {"python": "3.12.3", "torch": "2.10"},
+        "workload_count": 12,
+        "workloads_sha256": "a" * 64,
+        "skipped_composite": ["chunk_aggregate_8k"],
+        "evidence_class": "deploy",
+        "gpu_arch": "C550",
+        "idle_before": {"compute_processes": []},
+    }
+    full = result_schema.summary_record(
+        provenance,
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=12,
+        total=12,
+        eligible_passed=10,
+        idle_after={"compute_processes": []},
+    )
+    check(
+        "summary_skipped_composite_is_partial",
+        full["gate_status"] == "PARTIAL",
+    )
+    clean = result_schema.summary_record(
+        {**provenance, "workload_count": 12, "skipped_composite": []},
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=12,
+        total=12,
+        eligible_passed=10,
+        idle_after={"compute_processes": []},
+    )
+    check("summary_full_coverage_pass", clean["gate_status"] == "PASS")
+    check("summary_carries_workload_count", full.get("workload_count") == 12)
+    check(
+        "summary_carries_workload_sha",
+        full.get("workloads_sha256") == "a" * 64,
+    )
+    check(
+        "summary_carries_skipped_composite",
+        full.get("skipped_composite") == ["chunk_aggregate_8k"],
+    )
+    short = result_schema.summary_record(
+        provenance,
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=11,
+        total=11,
+        eligible_passed=9,
+        idle_after={"compute_processes": []},
+    )
+    check(
+        "summary_subset_is_partial",
+        short["gate_status"] == "PARTIAL",
+    )
+    fallback_only = result_schema.summary_record(
+        {**provenance, "workload_count": 1},
+        headline={"headline_workloads": 0, "geomean_speedup": None},
+        passed=1,
+        total=1,
+        eligible_passed=0,
+        idle_after={"compute_processes": []},
+    )
+    check(
+        "summary_fallback_only_is_partial",
+        fallback_only["gate_status"] == "PARTIAL",
+    )
+    no_hash = result_schema.summary_record(
+        {**provenance, "workloads_sha256": None},
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=12,
+        total=12,
+        eligible_passed=10,
+        idle_after={"compute_processes": []},
+    )
+    check("summary_missing_hash_is_partial", no_hash["gate_status"] == "PARTIAL")
+
     print(f"{checks - failures}/{checks} result_schema checks passed")
     return 0 if failures == 0 else 1
 

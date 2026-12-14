@@ -160,6 +160,10 @@ def _identity_fields(provenance: dict) -> dict:
         "settings",
         "evidence_class",
         "gpu_arch",
+        "workload_count",
+        "workloads_path",
+        "workloads_sha256",
+        "skipped_composite",
     ):
         if key in provenance:
             fields[key] = provenance[key]
@@ -212,19 +216,48 @@ def result_record(provenance: dict, result: dict) -> dict:
     return record
 
 
+def _hex_sha256(value) -> bool:
+    return isinstance(value, str) and re.match(r"^[0-9a-f]{64}$", value) is not None
+
+
 def summary_record(
     provenance: dict,
     *,
     headline: dict,
     passed: int,
     total: int,
+    eligible_passed: int,
     idle_after: dict,
 ) -> dict:
-    # Only deployment-class evidence may claim a gate PASS; a C500 or unknown
-    # host can complete every row and still only produce PARTIAL evidence.
+    """Build the summary record; PASS requires full eligible coverage.
+
+    A deploy run may claim PASS only when every selected single-call workload
+    passed, the summary covers exactly the selected workload count, the
+    workload file hash is present, and at least one non-fallback (eligible)
+    row passed. Fallback-only runs, subset runs, and runs whose composite row
+    was skipped are PARTIAL.
+    """
+    workload_count = provenance.get("workload_count")
+    workloads_sha256 = provenance.get("workloads_sha256")
+    skipped_composite = provenance.get("skipped_composite") or []
+    deployed = provenance.get("evidence_class") == "deploy"
+    covered = (
+        isinstance(workload_count, int)
+        and not isinstance(workload_count, bool)
+        and workload_count > 0
+        and total == workload_count
+    )
     gate = (
         "PASS"
-        if total > 0 and passed == total and provenance.get("evidence_class") == "deploy"
+        if (
+            deployed
+            and total > 0
+            and passed == total
+            and covered
+            and not skipped_composite
+            and _hex_sha256(workloads_sha256)
+            and eligible_passed >= 1
+        )
         else "PARTIAL"
     )
     record = {
@@ -235,6 +268,7 @@ def summary_record(
         "headline": headline,
         "passed": passed,
         "total": total,
+        "eligible_passed": eligible_passed,
         "idle_after": idle_after,
     }
     record.update(_identity_fields(provenance))
@@ -254,9 +288,13 @@ def aggregate_record(
     idle_after: dict,
     plan: dict,
 ) -> dict:
+    production_plan = isinstance(plan, dict) and plan.get("production") is True
     if not meets_target:
         gate = "NO-GO"
-    elif provenance.get("evidence_class") == "deploy":
+    elif (
+        provenance.get("evidence_class") == "deploy"
+        and production_plan
+    ):
         gate = "PASS"
     else:
         gate = "PARTIAL"

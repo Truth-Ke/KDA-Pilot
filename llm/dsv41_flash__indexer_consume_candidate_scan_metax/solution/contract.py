@@ -8,8 +8,10 @@ calls ``validate_inputs`` before any launch; the deployment integration calls
 candidate path may run at all.
 
 The arithmetic mirror reproduces the modeled deployed epilogue: exact integer
-ReLU, fp32 pair-FMA inside four contiguous head quads, TF32-rounded
-cross-quad reduction, and the per-position K scale after the head sum. It is a
+ReLU, the pinned resident KV256 packed fold (eight fp32 FMA partials,
+TF32-truncated and folded), and the per-position K scale after the head sum.
+The route was pinned with ``DG_MQA_POLICY_DEBUG=1`` on 2026-12-14; the
+pre-pin contiguous/RNE model was wrong and is not used. It is a
 reference for CPU tests, not the production kernel.
 """
 from __future__ import annotations
@@ -221,6 +223,17 @@ def tf32_round(value: float) -> float:
     return struct.unpack("<f", struct.pack("<I", sign | mag))[0]
 
 
+def tf32_trunc(value: float) -> float:
+    """TF32 conversion by truncation, the pinned C500 MMA behavior."""
+    bits = struct.unpack("<I", struct.pack("<f", f32(value)))[0]
+    sign = bits & 0x80000000
+    mag = bits & 0x7FFFFFFF
+    if mag >= 0x7F800000:
+        return value
+    mag &= 0xFFFFE000
+    return struct.unpack("<f", struct.pack("<I", sign | mag))[0]
+
+
 def _load_libm_fmaf():
     try:
         name = ctypes.util.find_library("m")
@@ -298,6 +311,26 @@ def quad_reduce(partials: list[float]) -> float:
     return total
 
 
+def _resident_fold_total(relu: list[float], weights: list[float]) -> float:
+    """Pinned C500 resident KV256 packed fold (TF32 truncation)."""
+    values = []
+    for quad in range(N_QUADS):
+        p0 = 0.0
+        p1 = 0.0
+        for fragment in range(2):
+            base = fragment * 16 + quad * 4
+            p0 = fma32(relu[base + 0], weights[base + 0], p0)
+            p1 = fma32(relu[base + 1], weights[base + 1], p1)
+            p0 = fma32(relu[base + 2], weights[base + 2], p0)
+            p1 = fma32(relu[base + 3], weights[base + 3], p1)
+        values.append(tf32_trunc(p0))
+        values.append(tf32_trunc(p1))
+    total = 0.0
+    for value in values:
+        total = f32(total + value)
+    return total
+
+
 def epilogue_cpu(
     acc_by_head: list[int],
     weights: list[float],
@@ -305,7 +338,7 @@ def epilogue_cpu(
     *,
     mode: str = "candidate",
 ) -> float:
-    """CPU mirror of the score epilogue for one candidate slot."""
+    """CPU mirror of the pinned resident score epilogue for one slot."""
     if len(acc_by_head) != HEADS:
         raise ValueError(f"expected {HEADS} accumulators, got {len(acc_by_head)}")
     if len(weights) != HEADS:
@@ -314,32 +347,20 @@ def epilogue_cpu(
 
     if mode == "candidate":
         relu = [float(value) if value > 0 else 0.0 for value in acc_by_head]
-        partials = [
-            _quad_partial(relu, weights, list(range(q * QUAD_HEADS, (q + 1) * QUAD_HEADS)))
-            for q in range(N_QUADS)
-        ]
-        return f32(quad_reduce(partials) * scale)
+        return f32(_resident_fold_total(relu, weights) * scale)
 
     if mode == "pre_relu_scale":
         relu = []
         for value in acc_by_head:
             scaled = f32(float(value) * scale)
             relu.append(scaled if scaled > 0 else 0.0)
-        partials = [
-            _quad_partial(relu, weights, list(range(q * QUAD_HEADS, (q + 1) * QUAD_HEADS)))
-            for q in range(N_QUADS)
-        ]
-        return quad_reduce(partials)
+        return _resident_fold_total(relu, weights)
 
     if mode == "pre_quad_scale":
         relu = [
             f32((float(value) if value > 0 else 0.0) * scale)
             for value in acc_by_head
         ]
-        partials = [
-            _quad_partial(relu, weights, list(range(q * QUAD_HEADS, (q + 1) * QUAD_HEADS)))
-            for q in range(N_QUADS)
-        ]
-        return quad_reduce(partials)
+        return _resident_fold_total(relu, weights)
 
     raise ValueError(f"unknown epilogue mode: {mode}")

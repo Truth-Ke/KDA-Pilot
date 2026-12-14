@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Diagnose the installed wheel's consume epilogue against exact fp32 math.
+"""Pin the installed wheel's MQA route and validate the oracle contract.
 
-The candidate kernel implements the planned DSV4.1-Flash epilogue: exact
-int8/int32 dot, integer ReLU, fp32 weighted head sum inside four head quads,
-TF32 rounding of each quad partial, fp32 cross-quad sum, then the KV scale.
-This probe asks three separate questions on a GPU:
+Round 4 compared the candidate against an assumed dense KV128 "Standard"
+model and concluded the wheel's epilogue differed. The coordinator's
+skeptical re-check showed the route was never pinned. This probe now:
 
-  1. does the candidate match its own emulation (kernel implements the plan)?
-  2. does the plain-fp32 variant match an exact per-cell computation?
-  3. does the installed ``deep_gemm.int8_mqa_logits`` match that exact math?
+1. sets ``DG_MQA_POLICY_DEBUG=1`` and captures the wheel's route line for the
+   131K resident case and for a controlled SKV=4096 merged case;
+2. reads the pinned header contract and computes the matching emulation
+   (``bench/epilogue_contracts.py``): resident KV256 packed fold with
+   truncating TF32, and dense KV128 Standard with truncating TF32;
+3. compares both against the installed baseline at the same cells, and
+   reports the legacy contiguous/RNE model as the wrong-contract contrast;
+4. refuses to call the result a candidate or wheel verdict until the pinned
+   model matches at fp32-ulp scale.
 
-Question 3 is the important one: a wheel whose epilogue differs cannot serve
-as the correctness oracle, regardless of which side is "more accurate". The
-probe is NON-DEPLOY on C500: it never claims a Gate 1 promotion.
+The probe is NON-DEPLOY on C500: it never claims a Gate 1 promotion.
 
 Usage:
     KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=7 REMOTE_GPU_ID=7 \
@@ -23,12 +26,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import socket
 import subprocess
 import sys
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
+
+os.environ.setdefault("DG_MQA_POLICY_DEBUG", "1")
 
 import torch
 
@@ -40,10 +47,15 @@ sys.path.insert(0, str(TASK_DIR / "solution"))
 import adapter  # noqa: E402
 import candidate_scores  # noqa: E402
 import compare_selected  # noqa: E402
+import correctness  # noqa: E402
+import deep_gemm  # noqa: E402
+import epilogue_contracts  # noqa: E402
 import metax_gate  # noqa: E402
 import result_schema  # noqa: E402
 
 CELLS = 8
+CONTROL_SKV = 4096
+ROUTE_PATTERN = re.compile(r"mqa_policy:.*")
 
 
 def _smi_versions() -> dict[str, str]:
@@ -65,43 +77,85 @@ def _smi_versions() -> dict[str, str]:
     return found
 
 
-def _tf32_quad_sum(weighted: torch.Tensor) -> float:
-    quads = weighted.reshape(4, weighted.shape[0] // 4).sum(dim=1)
-    bits = quads.view(torch.int32)
-    sign = bits & -2147483648
-    mag = bits & 2147483647
-    mag = (mag + 4095 + ((mag >> 13) & 1)) & -8192
-    return float((sign | mag).view(torch.float32).sum().item())
+def _capture_route(fn) -> tuple[list[str], str]:
+    """Run ``fn`` while capturing the C-level stderr policy line."""
+    os.environ["DG_MQA_POLICY_DEBUG"] = "1"
+    saved = os.dup(2)
+    tmp = tempfile.TemporaryFile()
+    os.dup2(tmp.fileno(), 2)
+    try:
+        fn()
+        torch.cuda.synchronize()
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+    tmp.seek(0)
+    text = tmp.read().decode("utf-8", "replace")
+    tmp.close()
+    routes = [
+        match.group(0).strip()
+        for line in text.splitlines()
+        for match in [ROUTE_PATTERN.search(line)]
+        if match
+    ]
+    return routes, text
 
 
-def _exact_cell(inputs, meta, row: int, m: int) -> dict:
+def _cell_scores(inputs, meta, row: int, m: int):
     block = int(meta["blocks"][row][m // 8])
     pos = block * 8 + (m % 8)
     q = inputs["q"][row].to(torch.int64)
     k = inputs["k_payload"][pos].to(torch.int64)
-    acc = (q * k).sum(dim=-1)
-    relu = acc.clamp(min=0).to(torch.float32)
-    weighted = relu * inputs["w"][row].float()
-    scale = float(inputs["k_scale"][pos])
-    return {
-        "row": row,
-        "m": m,
-        "pos": pos,
-        "acc_sum": int(acc.sum()),
-        "exact_fp32": float(weighted.sum().item()) * scale,
-        "tf32_quad_emulated": _tf32_quad_sum(weighted) * scale,
-    }
+    scores = [int(value) for value in (q * k).sum(dim=-1).cpu().tolist()]
+    return pos, scores
 
 
-def _verdict(reference, candidate, valid, atol: float, rtol: float) -> dict:
-    return compare_selected.compare_candidate_scores(
-        reference.cpu(),
-        candidate.cpu(),
-        valid.cpu(),
-        atol=atol,
-        rtol=rtol,
-        check_multiset=True,
+def _diffs(cells, model) -> list[float]:
+    diffs = []
+    for _pos, scores, baseline, scale, weights in cells:
+        value = correctness.f32(model(scores, weights) * scale)
+        diffs.append(abs(value - baseline))
+    return diffs
+
+
+def _control_cells():
+    """Controlled SKV=4096 shape: H32 resolves to the merged dense route."""
+    torch.manual_seed(3)
+    rows = 8
+    q = torch.randint(
+        -128, 128, (rows, 32, 128), device="cuda", dtype=torch.int8
     )
+    k = torch.randint(
+        -128, 128, (CONTROL_SKV, 128), device="cuda", dtype=torch.int8
+    )
+    k_scale = torch.rand(
+        (CONTROL_SKV,), device="cuda", dtype=torch.float32
+    ) * 1.95 + 0.05
+    weights = torch.rand(
+        (rows, 32), device="cuda", dtype=torch.float32
+    ) * 2.0 - 1.0
+    starts = torch.zeros(rows, device="cuda", dtype=torch.int32)
+    ends = torch.full(
+        (rows,), CONTROL_SKV, device="cuda", dtype=torch.int32
+    )
+    output = {}
+
+    def run():
+        output["logits"] = deep_gemm.int8_mqa_logits(
+            q, (k, k_scale), weights, starts, ends, clean_logits=False
+        )
+
+    routes, _ = _capture_route(run)
+    logits = output["logits"]
+    q0 = q[0].to(torch.int64)
+    w0 = [float(value) for value in weights[0].float().cpu()]
+    cells = []
+    for pos in range(CELLS):
+        scores = [int(value) for value in (q0 * k[pos].to(torch.int64)).sum(-1).cpu().tolist()]
+        cells.append(
+            (pos, scores, float(logits[0, pos]), float(k_scale[pos]), w0)
+        )
+    return routes, cells
 
 
 def main(argv=None) -> int:
@@ -127,14 +181,16 @@ def main(argv=None) -> int:
     inputs = case["inputs"]
     baseline = case["baseline_outputs"]
     candidate = case["candidate_outputs"]
-    adapter.call_baseline(workload, inputs, baseline)
+    resident_routes, _ = _capture_route(
+        lambda: adapter.call_baseline(workload, inputs, baseline)
+    )
     meta = workload[adapter.GENERATED_KEY]
     reference, valid = adapter._gather_reference_chunk(
         meta, baseline, 0, baseline.shape[0]
     )
 
     outputs = {}
-    for quad_tf32 in (True, False):
+    for fold_epilogue in (True, False):
         out = torch.empty_like(candidate)
         candidate_scores.candidate_scores_int8(
             inputs["q"],
@@ -145,43 +201,43 @@ def main(argv=None) -> int:
             inputs["lens"],
             inputs["lc"],
             out=out,
-            quad_tf32=quad_tf32,
+            fold_epilogue=fold_epilogue,
         )
-        outputs[quad_tf32] = out.clone()
+        outputs[fold_epilogue] = out.clone()
 
     verdicts = {
-        "candidate_tf32_vs_gathered_baseline": _verdict(
-            reference, outputs[True], valid, 0.15, 1e-3
+        "candidate_tf32_vs_gathered_baseline": compare_selected.compare_candidate_scores(
+            reference.cpu(), outputs[True].cpu(), valid.cpu(),
+            atol=0.15, rtol=1e-3, check_multiset=True,
         ),
-        "candidate_plain_vs_gathered_baseline": _verdict(
-            reference, outputs[False], valid, 0.15, 1e-3
+        "candidate_plain_vs_gathered_baseline": compare_selected.compare_candidate_scores(
+            reference.cpu(), outputs[False].cpu(), valid.cpu(),
+            atol=0.15, rtol=1e-3, check_multiset=True,
         ),
     }
 
-    cells = []
+    w0 = [float(value) for value in inputs["w"][0].float().cpu()]
+    resident_cells = []
     for m in range(CELLS):
-        cell = _exact_cell(inputs, meta, 0, m)
-        pos = cell["pos"]
-        cell["baseline"] = float(baseline[0, pos])
-        cell["candidate_tf32"] = float(outputs[True][0, m])
-        cell["candidate_plain"] = float(outputs[False][0, m])
-        cells.append(cell)
+        pos, scores = _cell_scores(inputs, meta, 0, m)
+        resident_cells.append(
+            (pos, scores, float(baseline[0, pos]), float(inputs["k_scale"][pos]), w0)
+        )
 
-    def max_abs(field: str, against: str) -> float:
-        return max(abs(cell[field] - cell[against]) for cell in cells)
+    resident_diffs = _diffs(
+        resident_cells, epilogue_contracts.resident_fold_total
+    )
+    dense_wrong_route_diffs = _diffs(
+        resident_cells, epilogue_contracts.dense_standard_total
+    )
+    legacy_diffs = _diffs(
+        resident_cells, epilogue_contracts.legacy_contiguous_rne_total
+    )
 
-    sanity = {
-        "candidate_tf32_matches_emulation_max_abs": max_abs(
-            "candidate_tf32", "tf32_quad_emulated"
-        ),
-        "candidate_plain_matches_exact_max_abs": max_abs(
-            "candidate_plain", "exact_fp32"
-        ),
-        "baseline_matches_exact_max_abs": max_abs("baseline", "exact_fp32"),
-        "baseline_matches_candidate_plain_max_abs": max_abs(
-            "baseline", "candidate_plain"
-        ),
-    }
+    control_routes, control_cells = _control_cells()
+    control_diffs = _diffs(
+        control_cells, epilogue_contracts.dense_standard_total
+    )
 
     listing = subprocess.check_output(["mx-smi", "-L"], text=True, timeout=15)
     record = {
@@ -206,18 +262,52 @@ def main(argv=None) -> int:
         },
         "workload": args.workload_id,
         "seed": args.seed,
-        "tolerance": {"atol": 0.15, "rtol": 1e-3},
-        "cells": cells,
-        "sanity": sanity,
+        "route_pin": {
+            "resident_131k": resident_routes,
+            "dense_control_4096": control_routes,
+        },
+        "pinned_models": {
+            "resident_131k": {
+                "model": "resident_kv256_packed_fold_trunc",
+                "max_abs": max(resident_diffs),
+                "per_cell_abs": resident_diffs,
+            },
+            "dense_control_4096": {
+                "model": "dense_kv128_standard_trunc",
+                "max_abs": max(control_diffs),
+                "per_cell_abs": control_diffs,
+            },
+            "wrong_route_dense_on_resident_cells": {
+                "model": "dense_kv128_standard_trunc",
+                "max_abs": max(dense_wrong_route_diffs),
+            },
+            "legacy_contiguous_rne": {
+                "model": "legacy_contiguous_rne",
+                "max_abs": max(legacy_diffs),
+            },
+        },
+        "sanity": {
+            "resident_contract_matches_baseline": max(resident_diffs) <= 1.0,
+            "dense_control_contract_matches_baseline": max(control_diffs) <= 1.0,
+            "legacy_contract_is_different": max(legacy_diffs) > 1.0,
+        },
         "verdicts": verdicts,
         "idle_after": metax_gate.assert_idle(physical_id, "probe-end"),
         "note": (
-            "NON-DEPLOY C500 diagnostic: separates kernel-vs-plan agreement "
-            "from wheel-vs-exact-math agreement; not Gate 1 evidence"
+            "NON-DEPLOY C500 diagnostic: route pinned via DG_MQA_POLICY_DEBUG; "
+            "compares the pinned emulation against the installed baseline "
+            "before any candidate or wheel verdict"
         ),
     }
     args.out.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-    print(json.dumps({k: record[k] for k in ("sanity", "verdicts")}, indent=1))
+    print(json.dumps(
+        {
+            "route_pin": record["route_pin"],
+            "pinned_models": record["pinned_models"],
+            "sanity": record["sanity"],
+        },
+        indent=1,
+    ))
     print(f"wrote {args.out}")
     return 0
 

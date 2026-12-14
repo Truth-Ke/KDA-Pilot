@@ -1,14 +1,14 @@
 # Benchmark method — GAP-IDX-01 candidate-only consume score
 
 Status: **CPU lane complete; formal C550 GPU lane BLOCKED; C500 NON-DEPLOY
-harness smoke taken (2026-12-14).** The coordinator opened the shared C500 test
-host `10.201.6.8` / container `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA
-3.10.1.11, driver 2.15.9, torch 2.10.0+metax3.10.1.3, mx-smi 3.100.0,
-triton 3.6.0+metax3.10.1.3, deep_gemm 0.5.0+maca3.10.1.1). Every record from
-that host carries `evidence_class = "non_deploy"`, `gpu_arch = "C500"`, and
-`gate_status` at most `PARTIAL`; it is a harness smoke, **never** C550 Gate 1
-evidence or a promotion basis. The C550 deployment container 49477 remains
-stopped.
+functional smoke PASSED after the route/oracle correction (2026-12-14).** The
+coordinator opened the shared C500 test host `10.201.6.8` / container
+`kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
+torch 2.10.0+metax3.10.1.3, mx-smi 3.100.0, triton 3.6.0+metax3.10.1.3,
+deep_gemm 0.5.0+maca3.10.1.1). Every record from that host carries
+`evidence_class = "non_deploy"`, `gpu_arch = "C500"`, and `gate_status` at most
+`PARTIAL`; it is a harness smoke, **never** C550 Gate 1 evidence or a promotion
+basis. The C550 deployment container 49477 remains stopped.
 
 Any timing row must carry `measurement_status = gpu_measured` plus the
 provenance below; a row without it is invalid.
@@ -20,6 +20,7 @@ provenance below; a row without it is invalid.
 | baseline kind | **binary/API** (no checkable source): the deployed `deep_gemm.int8_mqa_logits` via `flat_index_logits_tiles` |
 | baseline package | C550 target: `deep_gemm 0.6.0+maca3.10.0.4.dsv41torch2.10` (container 49477, stopped); C500 test host: `deep_gemm 0.5.0+maca3.10.1.1torch2.10` — **a different wheel; not interchangeable** |
 | baseline signature | `int8_mqa_logits(q, kv, weights, cu_seq_len_k_start, cu_seq_len_k_end, clean_logits=False, backend='maca_c', schedule_meta=None)` — no `max_seqlen_k` |
+| pinned C500 route | `DG_MQA_POLICY_DEBUG=1`: H32/SKV=131072 → `route=resident_kv256 block_kv=256`; H32/SKV=4096 → `route=merged block_kv=128`. The resident body is the shared kv384 K16 body; its epilogue is the packed TF32 fold, not the dense Standard contract |
 | baseline tiling | deployed score budget `512 << 20` bytes; `rows = 1024` per tile at `lc = 131,072` |
 | candidate | task-local mcTriton int8 scorer (`solution/candidate_scores.py`), score-only, candidate/block order output |
 | candidate route | mcTriton (Reduction) unless the coordinator classifies the fused op as a GEMM, in which case MCTlassEx then MCTlass Base per `llm/docs/metax_kernel_optimization_rules.md` |
@@ -79,7 +80,7 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
 | `result` | common fields + the pident/identity block + `id`, `status`, `production`, `headline`, `fallback`, both `Stats`, raw event/wall samples, `speedup`, `correctness_rows`, `rows`; a `PASSED` row must carry both sides and a positive speedup, and a fallback row may not be headline |
-| `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total`; `gate_status = PASS` only for deployment-class evidence |
+| `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count`, a workload hash, at least one eligible passed row, and no skipped composite row; otherwise PARTIAL |
 | `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` + `plan` |
 
 Common fields are `measurement_status`, `gate_status`, task, host, command, and
@@ -137,7 +138,7 @@ delete old results and remeasure both sides.
 |---|---|
 | per-head dot | int8 x int8 -> int32, exact (K = 128 is overflow-free) |
 | candidate vs model | target bitwise at candidate columns |
-| candidate vs deployed baseline | **not bitwise-aligned yet**: the kernel epilogue uses `tl.sum` compiler trees, while the oracle models an adjacent-pair FMA and a sequential TF32 cross-quad sum. The comparison is therefore the documented fallback: every invalid cell exactly `-inf`, no NaN, valid-cell `max_abs`/`max_rel` within the frozen envelope, and the sorted finite candidate-view **score multiset** per row within the same envelope (`bench/compare_selected.py`). Bitwise is claimed only if the kernel is later rewritten to the modeled order and `E_baseline_oracle` proves it |
+| candidate vs deployed baseline | the candidate now implements the pinned resident fold with exact `tl.fma` chains, TF32 truncation, and the header's head grouping. The comparison remains the documented envelope (invalid cells exactly `-inf`, no NaN, valid-cell `max_abs`/`max_rel`, and the sorted finite score multiset per row); bitwise is not claimed. On C500 the frozen `0.15 / 1e-3` envelope passes with `max_abs` 0.0625 (64-row edge) and 0.125 (1,024-row tail, 256-row sample) |
 | masking | every invalid candidate column exactly `-inf`, no NaN; a finite value at an invalid column fails |
 | fallback rows | candidate not dispatched; the deployed path runs and the candidate columns are gathered for a bit-identical comparison (poisoned buffers) |
 | current `atol`/`rtol` | `0.15` / `1e-3` in the workload file are provisional; they are re-frozen only after `E_baseline_oracle` is measured against the deployed operator |
@@ -150,26 +151,36 @@ authority. The intra-quad pair order and the sequential cross-quad order are
 **assumptions** pending the Gate 1 `E_baseline_oracle` measurement; they are
 recorded in `docs/codex_semantics_review.md`.
 
-### C500 epilogue probe (NON-DEPLOY, 2026-12-14)
+### Pinned route and epilogue contracts (NON-DEPLOY C500, 2026-12-14)
 
-`scripts/epilogue_probe.py` separates three questions on 8 exact cells of
-`edge_partial_newest_block` (GPU 7, seed 1) and the full-row comparison:
+The round-4 reading ("the wheel's epilogue differs from the planned model")
+was superseded by the coordinator's skeptical re-check. Pinning the route with
+`DG_MQA_POLICY_DEBUG=1` and reading the installed headers gives:
 
-| question | result |
-|---|---|
-| candidate TF32 matches its own emulation | max abs **0.0036** — the kernel implements the planned epilogue |
-| candidate plain fp32 matches exact per-cell math | max abs **0.0084** |
-| installed `deep_gemm.int8_mqa_logits` matches exact per-cell math | max abs **76.07** on the 8 cells (full-row `candidate_plain` vs baseline max abs 664.0) |
+| shape | route | epilogue |
+|---|---|---|
+| H32 / SKV 131,072 | `resident_kv256 block_kv=256` (shared kv384 K16 body) | packed TF32 fold: p0/p1 4-head FMA chains, TF32 **truncation**, eight partials in one fp32 MMA accumulation |
+| H32 / SKV 4,096 | `merged block_kv=128` (dense KV128) | Standard: sequential 8-head FMA chain per lane quad, TF32 **truncation**, four partials summed in fp32 |
 
-The C500 wheel's epilogue is a different low-precision reduction from the
-planned four-quad TF32 model; both deviate from exact fp32, neither matches the
-other. Therefore the C500 wheel **cannot serve as the correctness oracle** for
-the C550 semantics, and the provisional `0.15 / 1e-3` envelope is below that
-wheel's own epilogue spread on synthetic uniform-int8 data. The eligible-row
-harness smoke accordingly returns `INCORRECT` and writes no timing; it is
-recorded as a NON-DEPLOY finding, not a candidate-kernel failure claim. The
-tolerance is frozen only after `E_baseline_oracle` runs against the deployment
-wheel.
+`bench/epilogue_contracts.py` and `bench/correctness.py` implement both; the
+pre-pin contiguous-quad/RNE model is retained only as a wrong-contract
+contrast. `scripts/epilogue_probe.py` validates against the installed baseline:
+
+| model | max abs vs baseline |
+|---|---:|
+| resident fold (pinned) | **0.0039** |
+| dense Standard (pinned, SKV=4096 control) | **6.1e-5** |
+| dense model on resident cells (wrong route) | 28.0–74.6 |
+| legacy contiguous/RNE | 72.3–136.0 |
+
+The candidate kernel (`solution/candidate_scores.py`) was corrected to the
+pinned resident fold with exact `tl.fma` chains. The frozen `0.15 / 1e-3`
+envelope now passes on two eligible C500 rows (max abs 0.0625 and 0.125,
+zero tolerance/multiset failures). The measured speeds are below baseline
+because the exact-chain implementation uses 32 row-reduction scans per tile;
+this is a functional smoke, not a performance claim (BS-9). The tolerance
+remains provisional for the C550 deployment wheel, where `E_baseline_oracle`
+must be repeated.
 
 ## Workload contract and re-freeze protocol
 
@@ -226,10 +237,13 @@ given per-call `S`, and the minimum `S` for the 1.5x aggregate gate (1.5291).
 `--run` executes each chunk through a fresh
 `bench/benchmark.py --only <chunk> --correctness-rows N` subprocess, so the
 device gate, idle checks, correctness gate, timing policy, and record schema
-are exactly the single-call harness. It requires every chunk to pass, refuses
-to aggregate chunks from different run ids/devices, then writes one
+are exactly the single-call harness. It requires every chunk to pass; it
+refuses to aggregate chunks whose `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`,
+`task_code_sha256`, `host`, or `hostname` differ (each chunk's own `run_id` is
+recorded, not compared — every subprocess mints a fresh one), then writes one
 `event="aggregate"` record with the summed-median event speedup and the
-summed-median wall speedup. **Wall is the judging metric** (plan AC-9), so
+summed-median wall speedup. A non-production plan (fewer than 16 chunks) is
+recorded with `plan.production=false` and cannot claim `gate_status=PASS`. **Wall is the judging metric** (plan AC-9), so
 `meets_target`/`gate_status` use wall; event is explanatory. A run whose chunks
 fail correctness exits nonzero and writes no aggregate timing row — no
 skipping and no synthetic fill.
@@ -257,7 +271,7 @@ file (the benchmark copy also contains the stdlib preflight):
 
 | task file | source | source sha256 | local copy sha256 |
 |---|---|---|---|
-| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `1a0f3434a20676f59b80025c293dc6d132fa04420f846a9ee98d894626831c58` |
+| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `cb81cf3eed564e40692272c2066de365174d47cc7baef986e85e5228441dbe59` |
 | `bench/metax_gate.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
 | `bench/metax_bench_common/README.md` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/README.md` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` |
 | `bench/metax_bench_common/metax_gate.py` | same as `bench/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |

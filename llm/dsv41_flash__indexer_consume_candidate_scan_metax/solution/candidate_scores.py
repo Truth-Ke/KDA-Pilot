@@ -5,9 +5,10 @@ GAP-IDX-01: score only the published candidate columns, replacing the
 deployed full-width `int8_mqa_logits` consume pass on the four ratio-1
 consumer layers.
 
-WIP — written during the W2a parked window; not yet run on a GPU. Validate on
-the assigned single card after the coordinator's "W2a closed" (Gate 1
-correctness + A/B).
+Correctness validated on the coordinator's C500 test host (NON-DEPLOY,
+2026-12-14): the pinned resident-fold contract passes the frozen envelope on
+two eligible rows. Performance is below baseline (BS-9); the C550 deployment
+wheel, `E_baseline_oracle`, and the Gate 1 A/B remain pending.
 
 Contract (see docs/gap0.md §2):
     q_int8    [rows, 32, 128] int8    contiguous, deployed q (per-row/head scale
@@ -21,9 +22,15 @@ Contract (see docs/gap0.md §2):
     out       [rows, 8n]      fp32    candidate/block order, -inf invalid
 
 Valid iff block >= 0, pos = block*8 + m%8 < lens[row], pos < lc.
-Per valid cell: int8 dot (int32, K=128); exact integer ReLU; fp32 weighted
-head sum; TF32-rounded cross-quad reduce (QUAD_TF32=True); KV scale AFTER the
-reduction. See docs/gap0.md §2.1/§2.3 for the wheel evidence.
+Per valid cell: int8 dot (int32, K=128); exact integer ReLU; then the
+**pinned C500 resident epilogue** (2026-12-14 route pin,
+`route=resident_kv256 block_kv=256`): per lane quad q (0..3) the two fp32
+FMA chains p0 over heads (q*4+0, q*4+2, 16+q*4+0, 16+q*4+2) and p1 over
+(q*4+1, q*4+3, 16+q*4+1, 16+q*4+3), each converted to TF32 by truncation and
+folded with fp32 accumulation. The KV scale is applied AFTER the fold.
+
+The earlier contiguous-quad / RNE model was the pre-pin assumption and did
+not match the installed wheel; see `bench/epilogue_contracts.py`.
 """
 from __future__ import annotations
 
@@ -61,12 +68,16 @@ def _dtype_name(tensor: torch.Tensor) -> str:
 
 
 @triton.jit
-def _tf32_round(x):
-    """Round an fp32 value to TF32 (10-bit mantissa, RNE on the magnitude)."""
+def _tf32_trunc(x):
+    """Convert an fp32 value to TF32 by truncating the low 13 mantissa bits.
+
+    The pinned C500 resident/merged bodies truncate the MMA B operand; the
+    previous RNE helper did not match the installed wheel.
+    """
     b = x.to(tl.int32, bitcast=True)
     sign = b & -2147483648          # 0x80000000
     mag = b & 2147483647            # 0x7FFFFFFF
-    mag = (mag + 4095 + ((mag >> 13) & 1)) & -8192   # 0xFFF + lsb, mask 0xFFFFE000
+    mag = mag & -8192               # 0xFFFFE000
     return (sign | mag).to(tl.float32, bitcast=True)
 
 
@@ -75,7 +86,7 @@ def _candidate_kernel(
     Q, W, KP, KS, BLOCKS, LENS, OUT,
     width, n_blocks, lc, kcols,
     H: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
-    BN: tl.constexpr, QUAD_TF32: tl.constexpr,
+    BN: tl.constexpr, FOLD_EPI: tl.constexpr,
 ):
     row = tl.program_id(0)
     m = tl.program_id(1) * BN + tl.arange(0, BN)
@@ -94,14 +105,30 @@ def _candidate_kernel(
     acc = tl.dot(q, tl.trans(k), out_dtype=tl.int32)      # [H, BN] int32
     relu = tl.maximum(acc, 0).to(tl.float32)
     w = tl.load(W + row * H + h)
-    weighted = relu * w[:, None]                           # fp32 FMA
-    if QUAD_TF32:
-        # Deployed epilogue: fp32 sum inside each of 4 head quads, then a
-        # TF32-rounded cross-quad sum (mqa_quad_reduce_tf32).
-        quads = tl.reshape(weighted, (4, H // 4, BN))
-        partial = tl.sum(quads, axis=1)                    # [4, BN] fp32
-        total = tl.sum(_tf32_round(partial), axis=0)       # [BN] fp32
+    if FOLD_EPI:
+        # Pinned resident KV256 packed fold: head = fragment*16 + quad*4 + i.
+        # The header's pk_fma chains are fp32 FMA in a fixed order; reproduce
+        # the exact chains (tl.fma, one fused multiply-add per head) so the
+        # TF32 truncation lands on the same partial as the hardware.
+        total = tl.zeros((BN,), tl.float32)
+        for quad in tl.static_range(4):
+            base = quad * 4
+            p0 = tl.zeros((BN,), tl.float32)
+            p1 = tl.zeros((BN,), tl.float32)
+            for j in tl.static_range(4):
+                head0 = (j // 2) * 16 + base + (j % 2) * 2
+                head1 = head0 + 1
+                value0 = tl.sum(
+                    tl.where((h == head0)[:, None], relu, 0.0), axis=0
+                )
+                p0 = tl.fma(value0, tl.load(W + row * H + head0), p0)
+                value1 = tl.sum(
+                    tl.where((h == head1)[:, None], relu, 0.0), axis=0
+                )
+                p1 = tl.fma(value1, tl.load(W + row * H + head1), p1)
+            total += _tf32_trunc(p0) + _tf32_trunc(p1)
     else:
+        weighted = relu * w[:, None]
         total = tl.sum(weighted, axis=0)                   # plain fp32 sum
     scale = tl.load(KS + pos, mask=valid, other=0.0)
     score = total * scale                                  # KV scale after reduce
@@ -196,7 +223,7 @@ def candidate_scores_int8(
     *,
     block_size: int = 8,
     bn: int = 64,
-    quad_tf32: bool = True,
+    fold_epilogue: bool = True,
     num_warps: int = 4,
 ) -> torch.Tensor:
     """Score only the published candidate columns; returns fp32 [rows, 8n].
@@ -213,7 +240,7 @@ def candidate_scores_int8(
     _candidate_kernel[(rows, triton.cdiv(width, bn))](
         q, w, k_payload, k_scale, blocks, lens, out,
         width, n, lc, k_payload.shape[0],
-        H=32, D=128, BLOCK=block_size, BN=bn, QUAD_TF32=quad_tf32,
+        H=32, D=128, BLOCK=block_size, BN=bn, FOLD_EPI=fold_epilogue,
         num_warps=num_warps,
     )
     return out
@@ -231,7 +258,7 @@ def make_candidate_launcher(
     *,
     block_size: int = 8,
     bn: int = 64,
-    quad_tf32: bool = True,
+    fold_epilogue: bool = True,
     num_warps: int = 4,
 ):
     """Validate once and return a zero-argument launch closure.
@@ -253,7 +280,7 @@ def make_candidate_launcher(
         _candidate_kernel[grid](
             q, w, k_payload, k_scale, blocks, lens, out,
             width, n, lc, kcols,
-            H=32, D=128, BLOCK=block_size, BN=bn, QUAD_TF32=quad_tf32,
+            H=32, D=128, BLOCK=block_size, BN=bn, FOLD_EPI=fold_epilogue,
             num_warps=num_warps,
         )
 

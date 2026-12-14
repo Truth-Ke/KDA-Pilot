@@ -190,7 +190,7 @@ def test_epilogue_matches_oracle_epilogue() -> None:
         weights = [correctness.f32(rnd.uniform(-1.0, 1.0)) for _ in range(32)]
         k_scale = correctness.f32(rnd.uniform(0.25, 2.0))
         relu = [float(value) if value > 0 else 0.0 for value in acc]
-        oracle_total = correctness._weighted_quads(relu, weights, "quad_tf32")
+        oracle_total = correctness._weighted_quads(relu, weights, "resident_fold")
         oracle = correctness.f32(oracle_total * correctness.f32(k_scale))
         mirrored = contract.epilogue_cpu(acc, weights, k_scale)
         _require(

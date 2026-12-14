@@ -139,6 +139,8 @@ def _lint_measured_identity(record: dict) -> list[str]:
             "non-deploy evidence cannot claim gate_status PASS; "
             "use PARTIAL and label the host"
         )
+    if arch == "unknown" and record.get("gate_status") == "PASS":
+        problems.append("unknown gpu_arch cannot claim gate_status PASS")
     return problems
 
 
@@ -179,6 +181,15 @@ def _lint_result(record: dict) -> list[str]:
         speedup = record.get("speedup")
         if not _is_number(speedup) or speedup <= 0:
             problems.append("PASSED result needs a finite positive speedup")
+        if fallback is False:
+            correctness = record.get("correctness")
+            if (
+                not isinstance(correctness, dict)
+                or correctness.get("ok") is not True
+            ):
+                problems.append(
+                    "eligible PASSED result needs correctness.ok = true"
+                )
     return problems
 
 
@@ -201,6 +212,32 @@ def _lint_summary(record: dict) -> list[str]:
         and 0 <= passed <= total
     ):
         problems.append("summary needs 0 <= passed <= total integers")
+    if record.get("gate_status") == "PASS":
+        if record.get("skipped_composite"):
+            problems.append(
+                "summary PASS cannot skip the composite aggregate workload"
+            )
+        if (
+            isinstance(passed, int)
+            and isinstance(total, int)
+            and passed != total
+        ):
+            problems.append("summary PASS requires passed == total")
+        eligible = record.get("eligible_passed")
+        if not isinstance(eligible, int) or isinstance(eligible, bool) or eligible < 1:
+            problems.append(
+                "summary PASS needs at least one eligible/headline passed row"
+            )
+        workload_count = record.get("workload_count")
+        if not isinstance(workload_count, int) or isinstance(workload_count, bool):
+            problems.append("summary PASS needs an integer workload_count")
+        elif isinstance(total, int) and total != workload_count:
+            problems.append(
+                "summary PASS must cover exactly workload_count workloads"
+            )
+        sha = record.get("workloads_sha256")
+        if not isinstance(sha, str) or not re.match(r"^[0-9a-f]{64}$", sha):
+            problems.append("summary PASS needs a workloads_sha256")
     return problems
 
 
@@ -220,6 +257,60 @@ def _lint_aggregate(record: dict) -> list[str]:
                 continue
             if chunk.get("status") != "PASSED":
                 problems.append(f"aggregate chunk[{index}] is not PASSED")
+            if not isinstance(chunk.get("rows"), int):
+                problems.append(f"aggregate chunk[{index}] needs integer rows")
+    plan = record.get("plan")
+    if not isinstance(plan, dict):
+        problems.append("aggregate needs a plan object")
+    elif isinstance(chunks, list) and chunks:
+        chunk_count = plan.get("chunk_count")
+        if not isinstance(chunk_count, int) or isinstance(chunk_count, bool):
+            problems.append("aggregate plan needs an integer chunk_count")
+        elif chunk_count != len(chunks):
+            problems.append(
+                "aggregate plan.chunk_count does not match the chunk list"
+            )
+        total_rows = plan.get("total_rows")
+        rows_sum = sum(
+            chunk.get("rows")
+            for chunk in chunks
+            if isinstance(chunk, dict) and isinstance(chunk.get("rows"), int)
+        )
+        if not isinstance(total_rows, int) or isinstance(total_rows, bool):
+            problems.append("aggregate plan needs an integer total_rows")
+        elif total_rows != rows_sum:
+            problems.append(
+                "aggregate plan.total_rows does not match the chunk rows"
+            )
+        if plan.get("production") is True:
+            work_model = record.get("work_model")
+            if not isinstance(work_model, dict):
+                problems.append("production aggregate needs a work_model object")
+                work_model = {}
+            if chunk_count != 16:
+                problems.append("production aggregate must have 16 chunks")
+            if total_rows != 131072:
+                problems.append("production aggregate must cover 131,072 rows")
+            for source, name in ((plan, "plan"), (work_model, "work_model")):
+                if source.get("eligible_chunks") != 13:
+                    problems.append(f"production {name} must have 13 eligible chunks")
+                if source.get("eligible_rows") != 105968:
+                    problems.append(f"production {name} must have 105,968 eligible rows")
+        if (
+            record.get("gate_status") == "PASS"
+            and plan.get("production") is not True
+        ):
+            problems.append(
+                "aggregate PASS requires a production plan"
+            )
+    meets = record.get("meets_target")
+    gate = record.get("gate_status")
+    if gate == "PASS" and meets is not True:
+        problems.append("aggregate PASS requires meets_target = true")
+    if gate == "NO-GO" and meets is not False:
+        problems.append("aggregate NO-GO requires meets_target = false")
+    if meets is False and gate != "NO-GO":
+        problems.append("aggregate with meets_target = false must be NO-GO")
     event = record.get("aggregate_speedup_event")
     wall = record.get("aggregate_speedup_wall")
     target = record.get("target")
@@ -229,7 +320,6 @@ def _lint_aggregate(record: dict) -> list[str]:
         problems.append("aggregate needs a finite non-negative wall speedup")
     if not _is_number(target) or target <= 0:
         problems.append("aggregate needs a finite positive target")
-    meets = record.get("meets_target")
     if not isinstance(meets, bool):
         problems.append("aggregate needs a boolean meets_target")
     elif _is_number(wall) and _is_number(target) and meets != (wall >= target):
@@ -380,6 +470,7 @@ def _valid_gpu() -> dict:
         "baseline": {"median_us": 100.0},
         "candidate": {"median_us": 50.0},
         "speedup": 2.0,
+        "correctness": {"ok": True, "max_abs": 0.0},
     }
 
 
@@ -390,20 +481,47 @@ def _valid_summary() -> dict:
         "headline": {"headline_workloads": 1, "geomean_speedup": 2.0},
         "passed": 1,
         "total": 1,
+        "eligible_passed": 1,
+        "workload_count": 1,
+        "workloads_sha256": "e" * 64,
     }
 
 
 def _valid_aggregate() -> dict:
+    chunks = [
+        {
+            "chunk_index": index,
+            "id": f"c{index}",
+            "status": "PASSED",
+            "speedup": 2.0,
+            "rows": 5552 if index == 15 else 8368,
+            "run_id": f"{index:02x}" * 16,
+        }
+        for index in range(16)
+    ]
     return {
         **_base("aggregate", "PASS"),
         "idle_after": {"compute_processes": []},
-        "chunks": [{"chunk_index": 0, "id": "c0", "status": "PASSED", "speedup": 2.0}],
+        "chunks": chunks,
         "aggregate_speedup_event": 2.0,
         "aggregate_speedup_wall": 2.1,
         "target": 1.5,
         "meets_target": True,
-        "work_model": {},
-        "plan": {},
+        "work_model": {
+            "chunk_count": 16,
+            "eligible_chunks": 13,
+            "eligible_rows": 105968,
+        },
+        "plan": {
+            "chunk_count": 16,
+            "total_rows": 131072,
+            "eligible_chunks": 13,
+            "eligible_rows": 105968,
+            "production": True,
+            "correctness_rows": 256,
+            "path": "/tmp/plan.json",
+            "sha256": "f" * 64,
+        },
     }
 
 
@@ -484,10 +602,50 @@ def self_test() -> int:
     add("result_missing_uuid", gpu, lambda r: r.pop("gpu_uuid"))
     add("result_missing_run_id", gpu, lambda r: r.pop("run_id"))
     add("result_missing_idle", gpu, lambda r: r.pop("idle_before"))
+    add(
+        "result_eligible_without_correctness",
+        gpu,
+        lambda r: r.pop("correctness"),
+    )
 
     add("summary_missing_idle_after", summary, lambda r: r.pop("idle_after"))
     add("summary_bad_counts", summary, lambda r: r.__setitem__("passed", 3))
     add("summary_missing_headline", summary, lambda r: r.pop("headline"))
+    add(
+        "summary_fallback_only_pass",
+        summary,
+        lambda r: r.__setitem__("eligible_passed", 0),
+    )
+    add(
+        "summary_zero_passed_pass",
+        summary,
+        lambda r: r.__setitem__("passed", 0),
+    )
+    add(
+        "summary_missing_workload_count",
+        summary,
+        lambda r: r.pop("workload_count"),
+    )
+    add(
+        "summary_short_coverage",
+        summary,
+        lambda r: r.__setitem__("total", 2),
+    )
+    add(
+        "summary_missing_workload_sha",
+        summary,
+        lambda r: r.pop("workloads_sha256"),
+    )
+    add(
+        "deploy_unknown_arch_pass",
+        summary,
+        lambda r: r.__setitem__("gpu_arch", "unknown"),
+    )
+    add(
+        "summary_skipped_composite_pass",
+        summary,
+        lambda r: r.__setitem__("skipped_composite", ["chunk_aggregate_8k"]),
+    )
 
     add("aggregate_missing_chunks", aggregate, lambda r: r.pop("chunks"))
     add("aggregate_empty_chunks", aggregate, lambda r: r.__setitem__("chunks", []))
@@ -509,6 +667,37 @@ def self_test() -> int:
         lambda r: r.__setitem__("aggregate_speedup_wall", 0.5),
     )
     add("aggregate_no_event_speedup", aggregate, lambda r: r.pop("aggregate_speedup_event"))
+    add("aggregate_missing_plan", aggregate, lambda r: r.pop("plan"))
+    add(
+        "aggregate_plan_chunk_mismatch",
+        aggregate,
+        lambda r: r["plan"].__setitem__("chunk_count", 15),
+    )
+    add(
+        "aggregate_plan_rows_mismatch",
+        aggregate,
+        lambda r: r["plan"].__setitem__("total_rows", 131073),
+    )
+    add(
+        "aggregate_one_chunk",
+        aggregate,
+        lambda r: (
+            r.__setitem__("chunks", r["chunks"][:1]),
+            r["plan"].__setitem__("chunk_count", 1),
+            r["plan"].__setitem__("total_rows", 8368),
+            r["plan"].__setitem__("production", False),
+        ),
+    )
+    add(
+        "aggregate_nonproduction_pass",
+        aggregate,
+        lambda r: r["plan"].__setitem__("production", False),
+    )
+    add(
+        "aggregate_missing_work_model",
+        aggregate,
+        lambda r: r.pop("work_model"),
+    )
 
     blocked = copy.deepcopy(gpu)
     blocked["measurement_status"] = "blocked"

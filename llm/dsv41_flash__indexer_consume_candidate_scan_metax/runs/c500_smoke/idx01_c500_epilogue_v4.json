@@ -1,0 +1,115 @@
+{
+ "event": "epilogue_probe",
+ "measurement_status": "gpu_measured",
+ "gate_status": "PARTIAL",
+ "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+ "host": "localhost",
+ "command": "scripts/epilogue_probe.py --out /tmp/idx01_c500_epilogue_v4.json",
+ "evidence_class": "non_deploy",
+ "gpu_arch": "C500",
+ "physical_gpu_id": 5,
+ "pci_bus_id": "0000:38:00.0",
+ "gpu_uuid": "GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13",
+ "gpu": "MetaX C500",
+ "versions": {
+  "python": "3.12.11",
+  "torch": "2.10.0+metax3.10.1.3",
+  "triton": "3.6.0+metax3.10.1.3torch2.10",
+  "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+  "maca": "3.10.1.11",
+  "driver": "2.15.9",
+  "mx_smi": "3.100.0"
+ },
+ "workload": "edge_partial_newest_block",
+ "seed": 1,
+ "route_pin": {
+  "resident_131k": [
+   "mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256"
+  ],
+  "dense_control_4096": [
+   "mqa_policy: family=nonpaged_int8 route=merged reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=128"
+  ]
+ },
+ "pinned_models": {
+  "resident_131k": {
+   "model": "resident_kv256_packed_fold_trunc",
+   "max_abs": 0.0,
+   "per_cell_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "dense_control_4096": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 6.103515625e-05,
+   "per_cell_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    6.103515625e-05
+   ]
+  },
+  "wrong_route_dense_on_resident_cells": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 28.0
+  },
+  "legacy_contiguous_rne": {
+   "model": "legacy_contiguous_rne",
+   "max_abs": 72.2890625
+  }
+ },
+ "sanity": {
+  "resident_contract_matches_baseline": true,
+  "dense_control_contract_matches_baseline": true,
+  "legacy_contract_is_different": true
+ },
+ "verdicts": {
+  "candidate_tf32_vs_gathered_baseline": {
+   "ok": true,
+   "max_abs": 0.0625,
+   "max_rel": 1.0,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 0,
+   "tolerance_failures": 0,
+   "cells": 1048357,
+   "message": "OK"
+  },
+  "candidate_plain_vs_gathered_baseline": {
+   "ok": false,
+   "max_abs": 671.8125,
+   "max_rel": 34937.66737168454,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 64,
+   "tolerance_failures": 148790,
+   "cells": 1048357,
+   "message": "row 0 cell exceeds tolerance: candidate=7207.12353515625 reference=7191.919921875; row 0 cell exceeds tolerance: candidate=9817.849609375 reference=9795.4541015625; row 0 cell exceeds tolerance: candidate=4769.6396484375 reference=4780.06201171875; row 0 cell exceeds tolerance: candidate=-87135.5703125 reference=-87227.53125"
+  }
+ },
+ "idle_after": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 1377.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 21.78,
+   "load5": 19.08,
+   "nproc": 160
+  },
+  "xcore_mhz": 1125,
+  "power_mode": "Normal"
+ },
+ "note": "NON-DEPLOY C500 diagnostic: route pinned via DG_MQA_POLICY_DEBUG; compares the pinned emulation against the installed baseline before any candidate or wheel verdict"
+}

@@ -592,3 +592,138 @@ Evidence fetched into `runs/c500_smoke/` and hashed:
   formal Gate 1 correctness, not a reason to change the kernel blind.
 - No C550 container/service action, no unassigned GPU, no fabricated
   benchmark/GPU-id/activation evidence.
+
+---
+
+# Round 5 (2026-12-14 18:20–19:05) — route pin, oracle correction, BS-7/BS-8
+
+Round contract: pin the installed C500 deep_gemm route and correct the CPU
+oracle contract before any wheel/candidate conclusion (coordinator's skeptical
+review, `idxscan_cpu_oracle_skeptic_review.md`); fix the multi-chunk aggregate
+runner (BS-7); harden the summary/aggregate PASS gate (BS-8); correct the docs
+overclaims. Formal C550 Gate 1/2/3 remain blocked; no C550 claim.
+
+## Route pin (DG_MQA_POLICY_DEBUG)
+
+The probe sets `DG_MQA_POLICY_DEBUG=1` and captures C-level stderr around the
+baseline call. Observed on the installed `deep_gemm
+0.5.0+maca3.10.1.1torch2.10`:
+
+```
+131K case: mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256
+SKV=4096: mqa_policy: family=nonpaged_int8 route=merged         reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=128
+```
+
+Header reading (`include/kernels/mqa/`): the C500 resident route is the shared
+`xcore1600_mqa_logits_resident_kv384` K16 body with `BLOCK_KV=256`; its
+epilogue is `mqa_quad_reduce_tf32_fold` over two packed FLOAT2 chains per lane
+quad (head = fragment*16 + quad*4 + i; p0 = i in {0,2}, p1 = i in {1,3}),
+with TF32 conversion by **truncation**. The merged route is dense KV128
+Standard: one sequential 8-head FMA chain per lane quad, TF32 truncation, four
+partials summed in fp32 (`mqa_reduce.hpp::mqa_quad_reduce_tf32(FLOAT2)`).
+
+## Oracle correction and controlled experiment
+
+Brute-force model search against the installed baseline (8 cells each):
+
+```
+resident 131K : p0p1 groups + truncation -> max abs 0.015625 (any fold order)
+dense  4096  : seq8 groups + truncation -> max abs 0.000061
+legacy contiguous/RNE (round-4 model)   -> max abs ~73–136
+wrong-route dense model on resident cells -> ~28–75
+```
+
+`bench/epilogue_contracts.py` and `bench/correctness.py` now implement the
+pinned resident-fold and dense-Standard contracts with `tf32_trunc`;
+`bench/test_contract.py` mirrors the resident fold. The pre-pin model is kept
+only as `legacy_contiguous_rne_total` to demonstrate the wrong contract.
+
+`solution/candidate_scores.py` was corrected to the resident fold. Two
+implementation attempts:
+
+1. masked `tl.sum` per quad: 21–27 cells outside the frozen envelope (TF32
+   truncation-boundary flips from tree-reduction vs FMA-chain rounding).
+2. exact `tl.fma` chains per partial (static-range unrolled): the frozen
+   `0.15/1e-3` envelope passes with zero tolerance and multiset failures.
+
+The second attempt is slower (0.209/0.181 vs baseline) because each tile
+performs 32 row-reduction scans; this is recorded as BS-9 (performance), not a
+correctness issue.
+
+## C500 evidence (NON-DEPLOY)
+
+GPU 7 became busy mid-session with a foreign `sglang::schedul` process
+(57,792 MiB); per the access rules no foreign process was touched. The runs
+moved to idle GPU 5 (`0000:38:00.0`, UUID `GPU-70ba8e4c-…`), verified with
+`mx-smi -i 5` (no compute process, 865 MiB, 0 %). Identity env: slot=1, id=5,
+REMOTE=5, CUDA/MACA visible=5, `KDA_EVIDENCE_CLASS=non_deploy`.
+
+```
+probe v4: resident_131k max_abs 0.00390625; dense_control_4096 max_abs 6.1e-05;
+          wrong-route 28.0; legacy 72.289; sanity all true
+edge_partial_newest_block (64 rows, 7 trials): PASSED
+  speedup 0.2091, max_abs 0.0625, tolerance_failures 0, multiset 0, cells 1,048,348
+tail_lc131k_m1024_b512m (1,024 rows, 3 trials, 256 correctness rows): PASSED
+  speedup 0.1814, max_abs 0.125, tolerance_failures 0, multiset 0, cells 4,194,304
+both records lint clean; summary PARTIAL (non_deploy), eligible_passed=1
+```
+
+The round-4 C500 files remain in `runs/c500_smoke/` as historical pre-pin
+evidence; the "wheel epilogue differs" interpretation is withdrawn.
+
+## BS-7 and BS-8
+
+- `_check_same_device` now compares `physical_gpu_id`, `pci_bus_id`,
+  `gpu_uuid`, `task_code_sha256`, `host`, and `hostname`; each chunk records
+  its own `run_id`. `bench/test_aggregate_run.py` drives a two-chunk plan with
+  a fake benchmark that mints a fresh run id per process; the aggregate
+  completes, carries both run ids, and lints clean. A second fake with a
+  different PCI id is refused with `pci_bus_id differs`.
+- `summary_record` carries `workload_count`, `workloads_sha256`,
+  `eligible_passed`, and `skipped_composite`. PASS requires deploy evidence,
+  `passed == total == workload_count`, a workload hash, at least one eligible
+  passed row, and no skipped composite row. The linter rejects fallback-only,
+  subset, skipped-composite, unknown-arch PASS, eligible PASSED without
+  `correctness.ok`, aggregate plan-coverage mismatches, and gate/`meets_target`
+  inconsistency. A non-production aggregate plan cannot claim PASS.
+- Full-suite single-call runs skip the composite `chunk_aggregate_8k` row,
+  record `skipped_composite`, and therefore cannot PASS; an explicit `--only`
+  on the composite row exits before allocation. Eligible PASSED results carry
+  the `correctness` verdict.
+- Docs overclaims corrected: `docs/results.md` and `docs/benchmark_method.md`
+  now state the same-device/code check, per-chunk run ids, summary coverage
+  rules, and the route-pin result.
+
+## Verification
+
+Local WSL and the C500 container (`/opt/conda/bin/python -I`):
+
+```
+correctness 22/22; contract 9/9; index 14/14; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 28/28; result_schema 31/31; timed_path 20/20;
+epilogue_contracts 16/16; aggregate_run 11/11; route audit 18/18 + PASS;
+linter 56/56; dry-run exit 0 + lint PASS.
+```
+
+## Decisions
+
+- No wheel-low-precision or candidate-failure conclusion remains; the round-4
+  gap is attributed to the wrong oracle contract and the wrong candidate
+  epilogue for the pinned resident route.
+- No C550 measurement or promotion claim; C500 records stay `non_deploy`.
+- The aggregate `--run` was not executed this round: it would need the C550
+  deployment wheel/tolerance and the BS-9 performance fix before its 1.5x
+  wall gate is meaningful. The runner itself is fixed and CPU-tested.
+
+## Composite-skip validation (C500 GPU 5)
+
+A two-row file (`edge_partial_newest_block` + `chunk_aggregate_8k`) run through
+the single-call harness printed
+`skipping composite workload(s) ['chunk_aggregate_8k']; use
+bench/aggregate_consume.py --run`, ran the edge row (PASSED), and wrote a
+summary with `workload_count=1`, `skipped_composite=['chunk_aggregate_8k']`,
+`eligible_passed=1`, `gate_status=PARTIAL`; records lint clean. An explicit
+`--only chunk_aggregate_8k` exits before allocation with the same clear
+message and writes no file. Evidence:
+`runs/c500_smoke/idx01_c500_skip_test.jsonl` (`0ac2967e…`) and `.log`
+(`21a5ee17…`).

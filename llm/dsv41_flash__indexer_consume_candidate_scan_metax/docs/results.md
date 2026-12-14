@@ -1,27 +1,114 @@
 # Results and gate ledger — GAP-IDX-01 candidate-only consume score
 
-Status: **CPU lane complete; C500 NON-DEPLOY harness smoke measured
-(2026-12-14); formal C550 Gate 1/2/3 remain BLOCKED.** This file is the
-evidence ledger. The only GPU measurements are from the coordinator's C500
-test host and are labelled `evidence_class = non_deploy`, `gpu_arch = C500`,
-MACA 3.10.1.11, driver 2.15.9, torch 2.10.0+metax3.10.1.3. They are **not**
-C550 Gate 1 evidence or a promotion basis. No candidate speedup is claimed.
+Status: **CPU lane complete; C500 NON-DEPLOY functional smoke PASSED after the
+route/oracle correction (2026-12-14); formal C550 Gate 1/2/3 remain BLOCKED.**
+The only GPU measurements are from the coordinator's C500 test host and are
+labelled `evidence_class = non_deploy`, `gpu_arch = C500`, MACA 3.10.1.11,
+driver 2.15.9, torch 2.10.0+metax3.10.1.3. They are **not** C550 Gate 1
+evidence or a promotion basis. The C500 speeds are functional-smoke values,
+not a performance claim.
 
 ## Gate ledger
 
 | gate | status | evidence / missing item |
 |---|---|---|
-| Gate 0 — CPU source/formula audit | **PASS** | `docs/gap0.md`: deployed identity/call chain, golden formula, gate arithmetic, 128K trace protocol, frozen M grid, conditional GO |
+| Gate 0 — CPU source/formula audit | **PASS** | `docs/gap0.md`: deployed identity/call chain, golden formula, gate arithmetic, 128K trace protocol, frozen M grid, conditional GO. The epilogue formula is now route-qualified (see below) |
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
-| Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables. C550 target wheel `deep_gemm 0.6.0+maca3.10.0.4.dsv41torch2.10` is not installed on the C500 test host |
-| C500 NON-DEPLOY harness smoke | **PARTIAL (non_deploy)** | measured records serialize/lint clean; fallback row PASSED with timing; eligible row INCORRECT against a wheel whose epilogue differs from the planned model. Details below. Not a gate |
+| Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables. The C550 target wheel is not installed on the C500 host |
+| C500 NON-DEPLOY functional smoke | **PASSED (non_deploy, PARTIAL gate)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED two eligible rows at the frozen tolerance; summary is PARTIAL by evidence class |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
 Round `measurement_status`: `cpu_only` for the frozen CPU evidence;
-`gpu_measured` only for the C500 NON-DEPLOY smoke artifacts under
+`gpu_measured` only for the C500 NON-DEPLOY artifacts under
 `runs/c500_smoke/`.
+
+## C500 route pin and oracle correction (2026-12-14, round 5)
+
+The round-4 conclusion ("the C500 wheel's epilogue differs from the planned
+model, so the wheel cannot be the oracle") was **withdrawn**. The coordinator's
+skeptical re-check showed the route had never been pinned. The corrected
+findings:
+
+### Route pin
+
+With `DG_MQA_POLICY_DEBUG=1` on the installed `deep_gemm
+0.5.0+maca3.10.1.1torch2.10`:
+
+```text
+H32 / SKV=131072 -> mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256
+H32 / SKV=4096   -> mqa_policy: family=nonpaged_int8 route=merged         reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=128
+```
+
+The C500 `resident_kv256` route is implemented by the shared
+`xcore1600_mqa_logits_resident_kv384` K16 body (`block_kv=256`); the merged
+route is dense KV128 Standard.
+
+### Pinned epilogue contracts (installed headers)
+
+- **Resident KV256 packed fold** (`xcore1600_mqa_logits_resident_kv384.hpp`
+  K16 branch + `mqa_reduce.hpp::mqa_quad_reduce_tf32_fold`): head =
+  fragment*16 + quad*4 + i; `p0` chains i in {0,2} over both fragments,
+  `p1` chains i in {1,3}; each partial is converted to TF32 by **truncation**
+  and the eight values are folded in one fp32 MMA accumulation.
+- **Dense KV128 Standard** (`dense_kv128.hpp` Standard branch +
+  `mqa_reduce.hpp::mqa_quad_reduce_tf32(FLOAT2)`): one sequential fp32 FMA
+  chain over `q*4+0..3, 16+q*4+0..3` per lane quad; four TF32-truncated
+  partials summed in fp32.
+
+The round-4 CPU model used contiguous 8-head quads, pair-FMA order, and
+**RNE** TF32 rounding — the wrong grouping and the wrong conversion. The
+truncating pinned models were validated by `scripts/epilogue_probe.py` on the
+same 8 cells:
+
+| model | max abs vs installed baseline |
+|---|---:|
+| resident KV256 fold (pinned) | **0.00390625** |
+| dense KV128 Standard (pinned, SKV=4096 control) | **0.00006103515625** |
+| dense Standard model on resident cells (wrong route) | 28.0–74.6 |
+| legacy contiguous/RNE (wrong contract) | 72.3–136.0 |
+
+### Candidate correction and smoke
+
+`solution/candidate_scores.py` was updated to the pinned resident fold
+(exact `tl.fma` chains, head grouping, TF32 truncation). With the frozen
+tolerance (`atol 0.15`, `rtol 1e-3`):
+
+| run | status | correctness |
+|---|---|---|
+| `edge_partial_newest_block` (64 rows, 7 trials) | **PASSED** | max abs 0.0625; 0 tolerance failures; 0 multiset mismatches; 1,048,348 cells |
+| `tail_lc131k_m1024_b512m` (1,024 rows, 3 trials, 256 correctness rows) | **PASSED** | max abs 0.125; 0 tolerance failures; 0 multiset mismatches; 4,194,304 cells |
+
+Both runs report real identity/idle state and `evidence_class=non_deploy`; the
+summaries are `PARTIAL` by evidence class. The measured speeds (0.209 and
+0.181) are **slower than baseline** because the exact-chain epilogue uses 32
+row reductions per tile; this is a functional smoke, not a performance claim.
+The performance optimization is tracked as BS-9.
+
+Evidence (all fetched from the C500 container; GPU 5, PCI `0000:38:00.0`,
+UUID `GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13`):
+
+- `runs/c500_smoke/idx01_c500_epilogue_v4.json`
+  sha256 `910622adb42954a9d7c9fb3cf03522fba802bae97e3278b35e3d3252957da25a`
+- `runs/c500_smoke/idx01_c500_smoke5.jsonl`
+  sha256 `d38bb98a2dc3937349b2240acdecb47dc66dd4b84ae3e02f07f988ff721558fb`
+- `runs/c500_smoke/idx01_c500_smoke5.log`
+  sha256 `d3d7ec170b6f31ecd11d11f335db0d632451d1d152f3f479dbabecd6f9a615ba`
+- `runs/c500_smoke/idx01_c500_tail.jsonl`
+  sha256 `3cfe3c3e646970cc88ad42edae83d37d69eace5f6b89277436cb034116e0c051`
+- `runs/c500_smoke/idx01_c500_tail.log`
+  sha256 `4504ee448fa63d756146744d21b77d8f9e7c22ee1ecec8378c9cb770862e15fd`
+- `runs/c500_smoke/idx01_c500_skip_test.jsonl` (composite skipped in a
+  two-row file; summary PARTIAL with `skipped_composite`):
+  sha256 `0ac2967ebf6f125e52a58648d68eb8f9bc946e7e3d2ea924e260928e03651852`
+- `runs/c500_smoke/idx01_c500_skip_test.log`:
+  sha256 `21a5ee1736baf9703930587a0e20f218038262940df8aad5cf02e277ab8971d5`
+
+The earlier round-4 files (`idx01_c500_epilogue.json`, `idx01_c500_smoke1.*`,
+`idx01_c500_smoke_fallback.jsonl`) remain as historical evidence of the
+pre-pin run; their "wheel differs" interpretation is superseded by the route
+pin above. They remain lint-clean and NON-DEPLOY labelled.
 
 ## CPU dry-run record
 
@@ -32,117 +119,20 @@ python3 -I bench/benchmark.py --dry-run --out bench/results.jsonl
 ```
 
 The record (`bench/results.jsonl`, one JSONL line, sha256
-`3f8f14fa0324972d81a3fb1f28d8f58b2f7f7294a242b224abd5159999aa994f`) has
+`467f7421022177b5f0a67e9e2c5a8a576e578921db04ad8afdc491a868c6296f`) has
 `event = dry_run`, `measurement_status = cpu_only`, `gate_status = BLOCKED`,
 `missing_item = "coordinator GPU recovery and physical slot; 128K long1
 trace/counter"`, `workload_count = 13`, a validated workload hash, artifact
-hashes, versions (torch/triton marked not imported), the dispatch table below,
-and an `adapter_window_contract` block for all 13 workloads (per-row
-`starts`/`ends` lengths, starts-all-zero, ends min/max, and the
-`ceil_align(lc_max, 64)` width). It has no timing or speedup field.
-`scripts/check_results.py` accepts it; the linter self-test passes 42/42.
+hashes, versions, the dispatch table below, and an `adapter_window_contract`
+block for all 13 workloads. It has no timing or speedup field. The linter
+accepts it; the linter self-test passes 56/56.
 
 A non-dry-run invocation without the assigned-slot environment writes a
 `blocked` record and exits 2 before importing torch. The preflight enforces
-the same identity contract as `metax_gate.assert_device_identity`:
 `KDA_GPU_SLOT_ASSIGNED=1`, `KDA_GPU_ID`, `REMOTE_GPU_ID == KDA_GPU_ID`, a
 single `CUDA_VISIBLE_DEVICES` token equal to the id, and
-`MACA_VISIBLE_DEVICES` equal when set. Two negative invocations were recorded:
-
-```text
-KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=3 python3 -I bench/benchmark.py
-  -> exit 2; blocked; missing_item names REMOTE_GPU_ID
-
-KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=3 REMOTE_GPU_ID=3 CUDA_VISIBLE_DEVICES=3 \
-  python3 -I bench/benchmark.py
-  -> exit 2; blocked; "torch unavailable"
-```
-
-Both blocked records pass the result linter. The dry-run/preflight write path
-is single-line (write mode), and `_pre_window_contract` asserts
-`len(starts) == len(ends) == rows`.
-
-## C500 NON-DEPLOY harness smoke (2026-12-14)
-
-Environment (probed, not assumed): 8× MetaX C500 63 GiB, MACA 3.10.1.11,
-kernel driver 2.15.9, mx-smi 3.100.0, torch 2.10.0+metax3.10.1.3,
-triton 3.6.0+metax3.10.1.3, deep_gemm 0.5.0+maca3.10.1.1. GPU 7
-(`0000:3c:00.0`, UUID `GPU-ac5d20bd-6443-f1fe-94cf-60ef8c9d5b72`) was idle
-before and after every run (0 %, 864 MiB baseline, no compute process). Only
-this task's own processes were started/stopped; no container or service was
-touched. Identity contract: `KDA_GPU_SLOT_ASSIGNED=1`, `KDA_GPU_ID=7`,
-`REMOTE_GPU_ID=7`, `CUDA_VISIBLE_DEVICES=7`, `MACA_VISIBLE_DEVICES=7`, and
-explicit `KDA_EVIDENCE_CLASS=non_deploy`.
-
-### Fallback-row measured smoke (PASSED, timing taken)
-
-```bash
-python3 -I bench/benchmark.py --only fallback_8k_tail_lc8384 \
-  --correctness-rows 256 --num-trials 3 \
-  --out /tmp/idx01_c500_smoke_fallback.jsonl
-```
-
-- Workload status **PASSED**; correctness sample 256 of 2,539 rows; 3 trials.
-- Baseline median **1,044.992 µs**, candidate median **6,191.616 µs**
-  (speedup 0.1688). The candidate side here is the fallback arm: deployed call
-  plus the candidate-column gather. It is excluded from the headline
-  (`fallback: true`, `headline_workloads = 0`) and is **not** a candidate
-  performance claim; it proves that the measured path serializes, lints clean,
-  runs the pre-bound call boundary, and records real identity/idle state.
-- Records: `runs/c500_smoke/idx01_c500_smoke_fallback.jsonl`, sha256
-  `51eb27075209528b5fe8c62ddbbfa3bf5ec9b9ce1c99f4b609805dbadd33d0a9`;
-  linter PASS. Every line carries `evidence_class=non_deploy`,
-  `gpu_arch=C500`, PCI `0000:3c:00.0`, UUID
-  `GPU-ac5d20bd-6443-f1fe-94cf-60ef8c9d5b72`, `gate_status=PARTIAL`.
-
-### Eligible-row smoke (INCORRECT, no timing)
-
-```bash
-python3 -I bench/benchmark.py --only edge_partial_newest_block \
-  --out /tmp/idx01_c500_smoke1.jsonl
-```
-
-- Workload status **INCORRECT** after 7 trials: candidate calls ran
-  (`candidate_calls.eligible = 1`, no fallback dispatch), records serialized,
-  and no timing was written. Records:
-  `runs/c500_smoke/idx01_c500_smoke1.jsonl`, sha256
-  `cf837ed3b22258ad05c558f0cc24383ce0f738827eed4eb49aa867bc6dab6902`;
-  stdout: `idx01_c500_smoke1.log`, sha256
-  `c35f5a96714b394bee399b7639997371beefb04fd27b079902de650363b9d4fa`;
-  both lint clean.
-- Failure example: candidate `717.2775` vs reference `698.5613` at a cell
-  whose exact fp32 value is between them. `max_abs` 911.1, 179,326 of
-  1,048,360 valid cells outside the provisional `0.15 / 1e-3` envelope.
-
-### Epilogue probe: why the wheel cannot be the oracle
-
-`scripts/epilogue_probe.py` (sha256 `0e3da5a3…`) reruns the case, compares the
-candidate with and without the TF32 cross-quad epilogue, computes exact
-per-cell fp32 for 8 cells, and compares the installed baseline to that exact
-math. Output: `runs/c500_smoke/idx01_c500_epilogue.json`, sha256
-`2fb40067d1be403352949ec78544bb613285dbd54d58bee5e81a985554d5c234`.
-
-| comparison | max abs (8 cells) |
-|---|---:|
-| candidate TF32 vs its own emulation | **0.0036** |
-| candidate plain fp32 vs exact per-cell math | **0.0084** |
-| installed `deep_gemm.int8_mqa_logits` vs exact per-cell math | **76.07** |
-| installed baseline vs candidate plain (full row set) | **664.0** |
-
-Conclusion: the candidate kernel implements the planned epilogue (it matches
-its own emulation and the exact math), while the C500 wheel's epilogue is a
-different low-precision reduction. Both deviate from exact fp32; neither
-matches the other. The C500 wheel therefore cannot serve as the correctness
-oracle for the C550 semantics, and the provisional `0.15 / 1e-3` envelope is
-below that wheel's own epilogue spread on synthetic uniform-int8 data. The
-frozen tolerance must be re-derived from `E_baseline_oracle` against the
-deployment wheel. The eligible-row INCORRECT is a NON-DEPLOY finding, not a
-candidate-kernel failure claim.
-
-As a consequence the measured 8,368-chunk aggregate (`aggregate_consume.py
---run`) was **not** executed on C500: every eligible chunk would fail the
-correctness gate, and the runner refuses to aggregate failed chunks. The
-aggregate path is implemented and CPU-tested; it remains unmeasured.
+`MACA_VISIBLE_DEVICES` equal when set. Both preflight negatives were recorded
+and lint clean.
 
 ## Candidate/fallback dispatch table (from the dry-run)
 
@@ -162,126 +152,104 @@ aggregate path is implemented and CPU-tested; it remains unmeasured.
 | edge_partial_newest_block | yes | no | no | 131069 | 2048 |
 | edge_padded_blocks | yes | no | no | 131072 | 2048 |
 
-The gate is request-level on `lc_max`: every row of an eligible request takes
-the candidate path and short rows are masked by `pos < lens`. The
-`chunk_aggregate_8k` row is composite; the single-call harness must run its
-per-chunk rows through `aggregate_consume.py --run` and aggregate outside it.
+The gate is request-level on `lc_max`; the `chunk_aggregate_8k` row is
+composite and is skipped by a full-suite single-call benchmark with a recorded
+`skipped_composite` list (an explicit `--only` on it errors before
+allocation). Its per-chunk rows are measured by `aggregate_consume.py --run`.
 
 ## Frozen inputs and artifact hashes
 
 - Workloads: `bench/workloads.json`,
   sha256 `38b1960ef829168749883e9e9492e92e43639d84aadca962ad03443a94ab4b31`
-  (previous freeze `9bef7966…d471`, extended with `blocks`/`lens` dtypes and
-  `weights`/`k_scale`/`lens` strides).
-- `bench/correctness.py`:
-  `960301adab4b2f8bce28fc2ffa390d920e018f17d3ad99a55f6e5ba27b56e25f`
+- `bench/correctness.py` (pinned route contracts):
+  `d0ae7e1a64bea1faa97015d6af354976fb4a1c6e1d57042963350ffdee7937dd`
+- `bench/epilogue_contracts.py`:
+  `a3bae1dd50c2b6c0b0cc715cad0a7f4d3a467e85de16db7e4ba25e31c8f94db9`
 - `bench/adapter.py`:
   `13f61092f4b180cef3be89b0eb766a13eb78f2e93198ab81a09e9a9189299011`
 - `bench/result_schema.py`:
-  `72a196c0d6ccbecd8359c6f155dbb5992b2313db11c1ff4575dc0301c5a93e52`
-- `bench/candidate_index.py`:
-  `688690bc9750542ddff92a9b6056bab9ffb7e79454f90b8a87338697c9d9112d`
+  `fa709795825da7de366d65f5a2507f55a2c3c12b6e15733ccff7dfd7a90f65f0`
 - `bench/aggregate_consume.py`:
-  `af06ca1409abbbc74860a91219bc772d00464a2f99efaa4466ac6c589dc5b7c1`
-- `bench/compare_selected.py`:
-  `5e413b0abf69de2f5c5e1d8367e57fd2f4f93f227f3ec7b0214a35eeb31a5c4c`
+  `43808ca23afba658e34349539e661d6664d81c512ed1807cb87769ae26864584`
 - `bench/test_result_schema.py`:
-  `d0e6ee7e49e926bd809325a39a9023dc2c32b2bfa92418ef137c0f0422c40246`
+  `5016dc3fa65945750b48c87de431b505efe3f59db64ea59f17e3b764bbb0b31c`
 - `bench/test_timed_path.py`:
   `dae90091e940ea14b19d51ab4d4766ae2dcda5f1fe1c2fdb7328dbf2bcbb6bb0`
+- `bench/test_aggregate_run.py`:
+  `899930048bce19f4f400e722fcb3707a6f60be8ae13ade214fc0cc08433b438c`
+- `solution/candidate_scores.py` (pinned fold kernel):
+  `80ea2eee8846353e0a3d996a28d4ef7ffe956c19d6edb04443759353bc6d1f93`
 - `solution/contract.py`:
-  `f0a62156ee261e2a5f692274ff1de5a1c45fdfb3a8d99b542cec80012edc6a96`
-- `solution/candidate_scores.py`:
-  `a2eeefbc04d4d837e3a3ba299bc12ea6854eefdab891626abdc66e910fa8ae81`
-- `bench/benchmark.py` (template + preflight + record writers):
-  `1a0f3434a20676f59b80025c293dc6d132fa04420f846a9ee98d894626831c58`
-- `scripts/check_results.py` (event-specific linter):
-  `eab353c60b3624b949d819f9954f0a8a766b7b40c45f7ca152fc8adda8997d95`
+  `b20e42539401fc16ec3e1e3a2faaa5b35e83fadb392d8eea0e7c1cb1e9b67c3a`
+- `bench/benchmark.py`:
+  `cb81cf3eed564e40692272c2066de365174d47cc7baef986e85e5228441dbe59`
+- `scripts/check_results.py`:
+  `e8638fd8e533efd1f2ebee6bb5e4507a7730d2397475f4c6e6999646499e1524`
 - `scripts/epilogue_probe.py`:
-  `0e3da5a36ab370e08ad22db6b97e4b4b669abe735f058918ef66cacc7ad54d82`
-- `docs/gap0.md`:
-  `453ab58f7aa997be95acc62a51b0793e4e2c573b7a9b55cc1f9c097e9f0322bc`
-- `bench/results.jsonl` (dry-run record):
-  `3f8f14fa0324972d81a3fb1f28d8f58b2f7f7294a242b224abd5159999aa994f`
-- C500 smoke evidence (NON-DEPLOY), `runs/c500_smoke/`:
-  - `idx01_c500_epilogue.json`
-    `2fb40067d1be403352949ec78544bb613285dbd54d58bee5e81a985554d5c234`
-  - `idx01_c500_smoke_fallback.jsonl`
-    `51eb27075209528b5fe8c62ddbbfa3bf5ec9b9ce1c99f4b609805dbadd33d0a9`
-  - `idx01_c500_smoke1.jsonl`
-    `cf837ed3b22258ad05c558f0cc24383ce0f738827eed4eb49aa867bc6dab6902`
-  - `idx01_c500_smoke1.log`
-    `c35f5a96714b394bee399b7639997371beefb04fd27b079902de650363b9d4fa`
+  `83cba97b9bc9c800c4a3b7e5abad94a6c402b4e145dd62b3837fb1f0661e2f38`
+- `bench/results.jsonl`:
+  `467f7421022177b5f0a67e9e2c5a8a576e578921db04ad8afdc491a868c6296f`
 
-The candidate kernel is **not bitwise-aligned** with the modeled pair-FMA /
-sequential TF32 epilogue because its `tl.sum` reduction uses compiler-chosen
-trees. The comparison contract is the documented fallback in
-`docs/benchmark_method.md`: exact `-inf` masking, no NaN, valid-cell
-`max_abs`/`max_rel`, and the sorted finite candidate-view score multiset per
-row. Bitwise is not claimed.
+## Round 5 harness changes (CPU-verified)
 
-## Round 4 harness changes (all CPU-verified)
+- **BS-6 route/oracle correction**: `bench/epilogue_contracts.py` and
+  `bench/correctness.py` implement the pinned resident-fold and dense-Standard
+  contracts (TF32 truncation); `scripts/epilogue_probe.py` pins the route with
+  `DG_MQA_POLICY_DEBUG` and verifies both models plus the controlled SKV=4096
+  shape. `solution/candidate_scores.py` and `solution/contract.py` implement
+  the pinned resident fold. The pre-pin conclusion is withdrawn.
+- **BS-7 fixed**: `_check_same_device` compares physical id, PCI, UUID, task
+  code hash, host, and hostname; each chunk records its own `run_id`; a
+  committed fake-benchmark test drives a two-chunk plan with distinct run ids
+  and a mixed-PCI refusal (`bench/test_aggregate_run.py`, 11/11).
+- **BS-8 fixed**: `summary_record` carries `workload_count`,
+  `workloads_sha256`, `eligible_passed`, and `skipped_composite`; PASS requires
+  deploy evidence, `passed == total`, `total == workload_count`, a workload
+  hash, at least one eligible passed row, and no skipped composite row. The
+  linter rejects fallback-only/subset/skipped-composite PASS, unknown-arch
+  PASS, eligible PASSED without `correctness.ok`, aggregate plan-coverage and
+  gate/`meets_target` mismatches. Self-test 56/56.
+- **Queued items fixed where touched**: eligible PASSED rows carry the
+  `correctness` verdict; aggregate plan coverage is linted; the composite
+  `chunk_aggregate_8k` row is skipped by full-suite single-call runs and
+  recorded; the docs overclaims are corrected.
+- **BS-9 (new, performance)**: the exact-chain candidate is correct but
+  slower than baseline on C500 (0.209/0.181). Gate 1 A/B needs a vectorized
+  fold epilogue without the 32 row-reduction scans; not a current-round
+  correctness issue.
 
-- **BS-3 fixed**: every queued/JSON workload is filtered through
-  `result_schema.public_workload` (drops `_generated_case` and every private
-  key); the isolated runner reads the queue before joining and terminates on
-  timeout. `bench/test_result_schema.py` **23/23**, including a deliberately
-  unserializable `_generated_case`.
-- **BS-4 fixed**: provenance/result/summary/aggregate records are built by
-  `bench/result_schema.py` with common fields, versions, PCI/UUID probed from
-  the machine, idle state, `gpu_arch`, and `evidence_class`; a missing PCI or
-  UUID writes a blocked record and exits 2 before timing.
-  `scripts/check_results.py` now has event-specific schemas and C500/NON-DEPLOY
-  rules, **42/42** self-test.
-- **BS-5 fixed**: the adapter binds the deployed callable/kwargs and the
-  candidate launcher once per case; `call_baseline`/`call_candidate` are single
-  closure calls. `bench/test_timed_path.py` **20/20** static checks.
-- **MG-1 fixed (CPU)**: `chunk_workloads` (16 rows, 13 eligible, 105,968
-  eligible rows), `--plan`, and a `--run` driver that reuses
-  `bench/benchmark.py` per chunk and writes a lint-clean `event="aggregate"`
-  record with wall-judged `meets_target`. Aggregate self-test **28/28**. The
-  measured run is blocked by the C500 epilogue finding above.
-- **Adjacent queued items fixed**: dry-run write mode, window-contract length
-  assertion, baseline `shape[1] >= width` slice, dispatch-counter
-  `fallback >= 1`, headline selection excluding fallback, and the
-  `chunk_aggregate_8k` doc id.
+## Verification (round 5)
 
-## Verification (this round)
+Local workstation (Python 3.12.3, stdlib only) and the C500 container
+(`/opt/conda/bin/python -I`):
 
-Local workstation (Python 3.12.3, stdlib only):
-
+```text
+bench/correctness.py                          -> 22/22
+bench/test_contract.py                        ->  9/9
+bench/test_candidate_index.py                 -> 14/14
+bench/l2_working_set.py --self-test           -> 19/19
+bench/validate_workloads.py --self-test       -> 15/15
+bench/compare_selected.py --self-test         ->  7/7
+bench/aggregate_consume.py --self-test        -> 28/28
+bench/test_result_schema.py                   -> 31/31
+bench/test_timed_path.py                      -> 20/20
+bench/epilogue_contracts.py                   -> 16/16
+bench/test_aggregate_run.py                   -> 11/11
+scripts/candidate_route_audit.py --self-test  -> 18/18
+scripts/candidate_route_audit.py --path solution -> PASS
+scripts/check_results.py --self-test          -> 56/56
+bench/benchmark.py --dry-run                  -> exit 0; lint PASS
 ```
-bench/correctness.py                            -> 22/22 checks passed
-bench/test_contract.py                          ->  9/9 checks passed
-bench/test_candidate_index.py                   -> 14/14 checks passed
-bench/l2_working_set.py --self-test             -> 19/19 model checks passed
-bench/validate_workloads.py --self-test         -> 15/15 rejection checks passed
-bench/compare_selected.py --self-test           ->  7/7 comparator checks passed
-bench/aggregate_consume.py --self-test          -> 28/28 aggregate checks passed
-bench/test_result_schema.py                     -> 23/23 checks passed
-bench/test_timed_path.py                        -> 20/20 checks passed
-scripts/candidate_route_audit.py --self-test    -> 18/18 audit checks passed
-scripts/candidate_route_audit.py --path solution -> PASS no forbidden routes
-bench/benchmark.py --dry-run                    -> exit 0; 13 window rows; no timing
-scripts/check_results.py --self-test            -> 42/42 lint checks passed
-scripts/check_results.py bench/results.jsonl    -> PASS
-```
-
-C500 container (`/opt/conda/bin/python -I`, updated task copy staged by tar
-excluding `.humanize/.git/runs/__pycache__`): the same suite passes —
-22/22, 9/9, 14/14, 19/19, 15/15, 7/7, 28/28, 18/18, route audit PASS, 42/42,
-23/23, 20/20 — and the dry-run record lints clean. GPU smoke results are the
-two runs and the probe above.
 
 ## Non-claims
 
-- No `S_operator`, e2e delta, TFLOPS, bandwidth, or activation number is
-  claimed for the candidate. The fallback smoke's 0.1688 is the
-  deployed-plus-gather arm, excluded from the headline.
+- No candidate speedup is claimed. The C500 smoke speeds (0.209, 0.181) are
+  below baseline and are recorded as a functional result only; BS-9 tracks the
+  performance work.
 - No C550 measurement, GPU identity, or promotion claim exists. The C500
-  records are explicitly `non_deploy`; the linter rejects C500-as-`deploy` and
-  non-deploy `gate_status = PASS`.
-- The measured 8,368-chunk aggregate is not executed; its 1.5× wall gate is
-  unmeasured.
-- The L2 working-set model in `docs/l2_working_set.md` is synthetic and
-  modeled; it is not a measurement.
+  records are `non_deploy`; the linter rejects C500-as-`deploy` and
+  non-deploy/skipped-composite `gate_status = PASS`.
+- The measured 8,368-chunk aggregate is not executed (its chunks now pass
+  correctness on C500, but the aggregate run is still gated by the C550
+  deployment wheel/tolerance and BS-9 performance).
+- The L2 working-set model is synthetic and modeled; it is not a measurement.

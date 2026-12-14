@@ -722,6 +722,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "baseline_wall_us": baseline_wall_samples,
         "candidate_wall_us": candidate_wall_samples,
         "speedup": speedup,
+        "correctness": correctness,
         "correctness_rows": compare_rows,
         "rows": total_rows,
     }
@@ -874,7 +875,12 @@ def _gpu_arch(gpu_name: str) -> str:
     return "unknown"
 
 
-def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> dict[str, Any]:
+def _provenance(
+    args: argparse.Namespace,
+    workloads: list[dict[str, Any]],
+    *,
+    skipped_composite: list[str] | None = None,
+) -> dict[str, Any]:
     identity = metax_gate.run_identity(ROOT)
     gpu_name = _gpu_name()
     versions = {
@@ -903,6 +909,9 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
         "smi_tool": "mx-smi",
         "device_smi_before": _device_smi(),
         "workload_count": len(workloads),
+        "workloads_path": str(args.workloads),
+        "workloads_sha256": _pre_sha256(args.workloads),
+        "skipped_composite": list(skipped_composite or []),
         "sampling_policy": "common inner, alternating order",
         "settings": {
             "seed": args.seed,
@@ -1004,9 +1013,36 @@ def main() -> int:
             error="CUDA is required for this benchmark",
         )
         return 2
-    workloads = _load_workloads(args.workloads, args.only)
-    if not workloads:
+    selected = _load_workloads(args.workloads, args.only)
+    if not selected:
         raise SystemExit(f"no workloads selected from {args.workloads}")
+    composite = [
+        w for w in selected if w.get("function") == "consume_aggregate"
+    ]
+    if composite:
+        names = [
+            str(w.get("id") or w.get("name") or w.get("function"))
+            for w in composite
+        ]
+        if args.only:
+            raise SystemExit(
+                f"composite workload(s) {names} cannot run in the single-call "
+                "harness; use bench/aggregate_consume.py --plan/--run"
+            )
+        skipped_composite = names
+        workloads = [
+            w for w in selected if w.get("function") != "consume_aggregate"
+        ]
+        print(
+            f"skipping composite workload(s) {names}; "
+            "use bench/aggregate_consume.py --run for the chunk aggregate",
+            flush=True,
+        )
+        if not workloads:
+            raise SystemExit("no single-call workloads selected")
+    else:
+        skipped_composite = []
+        workloads = selected
 
     physical_id = metax_gate.assert_device_identity()
     if torch.cuda.device_count() != 1 or torch.device(args.device) != torch.device("cuda:0"):
@@ -1036,7 +1072,9 @@ def main() -> int:
     _poison_self_test()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    provenance = _provenance(args, workloads)
+    provenance = _provenance(
+        args, workloads, skipped_composite=skipped_composite
+    )
     provenance["physical_gpu_id"] = physical_id
     provenance["pci_bus_id"] = pci_bus_id
     provenance["gpu_uuid"] = gpu_uuid
@@ -1062,11 +1100,18 @@ def main() -> int:
                 print(f"{result.get('status')} {result.get('error') or result.get('correctness')}", flush=True)
 
         idle_after = metax_gate.assert_idle(physical_id, "end")
+        eligible_passed = sum(
+            1
+            for result in results
+            if result.get("status") == "PASSED"
+            and result.get("fallback") is not True
+        )
         summary = result_schema.summary_record(
             provenance,
             headline=_headline(results),
             passed=sum(r.get("status") == "PASSED" for r in results),
             total=len(results),
+            eligible_passed=eligible_passed,
             idle_after=idle_after,
         )
         summary["device_smi_after"] = _device_smi()
