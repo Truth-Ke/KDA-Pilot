@@ -32,15 +32,25 @@
       "tracked": false
     }
   ],
-  "content_sha256": "af53561b5648ef415d78ba2a2cbce6dec00f9f1b1910e6e9e4a641df552db1e5",
+  "content_sha256": "d6b9e511edbbdecfaa3af51df9fc8e9a92a3c34eb6ebc6e4f6278cb75176965b",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "f92f886667e4926426dc0c553eed4d7888b3510d",
+  "current_head": "90712b4a266cbc64e39eaea214ee2f844cb7a3e6",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
+      "path": "bench/provenance/official_api_compare_shapes.txt",
+      "sha256": "dc4a3e450e17282cbaef56896924b73499ccb49b048eb60aa133d51fdc36400c",
+      "size": 530
+    },
+    {
+      "path": "bench/provenance/validate_full.json",
+      "sha256": "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4",
+      "size": 87517
+    },
+    {
       "path": "bench/workloads.json",
-      "sha256": "51ddb90f13478c457d58b7c40099ac52877a35ac2cafccd84207ed56384b1a31",
-      "size": 20990
+      "sha256": "70177b97ceb3e83ef12e25a372dbc748cbf924fe7c4848f65a1b8b62fa9ad105",
+      "size": 21101
     },
     {
       "path": "config.toml",
@@ -99,8 +109,8 @@
     },
     {
       "path": "docs/evidence/workloads_validation_20261214.json",
-      "sha256": "ff3bb380d4f1ce3f69e178814c4b18ca7c4eda6086f6485fbb19f3fd65cf0222",
-      "size": 578
+      "sha256": "8436f9fdbb974ee01a554b82d2468749c6db0021017c660f7c1719327f1249e5",
+      "size": 612
     },
     {
       "path": "docs/gap0.md",
@@ -129,8 +139,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "4284e5ca72dc289e6463390334c7f8fca98be30eefe03a11e68b3e70c4929fcb",
-      "size": 35568
+      "sha256": "cccce02630aac68dccc146c5bf6cb34387d26868f8c85076f0aa15a2d370d128",
+      "size": 37604
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -149,8 +159,8 @@
     },
     {
       "path": "docs/workloads.md",
-      "sha256": "c2d972f6a07f78222d4a0ea4cac8e8d5dd7ec8753c4510fcb220db541fd8b1d1",
-      "size": 4055
+      "sha256": "da705a6cccaa612af90a440c91fc81e26599645488e630b2590c170588e35266",
+      "size": 4236
     },
     {
       "path": "prompt.md",
@@ -169,8 +179,8 @@
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "93e8628af5ee4f140bd0e6449de4ba7502ed8c0541f96f9277546e29a2063723",
-      "size": 7616
+      "sha256": "2c18a261fe7ee435834b8e2979f441c2b4e9eec1da292f56cd3f7604cf392570",
+      "size": 7638
     },
     {
       "path": "tools/check_consistency.py",
@@ -224,8 +234,8 @@
     },
     {
       "path": "tools/generate_workloads.py",
-      "sha256": "2721afe9f51baecbd3bb51e190fa812515f8b3a31eb55848cb94243f2aa72c2a",
-      "size": 6141
+      "sha256": "0634588fd447f5d2a6e7f9e0bb5756e39310ec63975623e877de8372971c4b92",
+      "size": 6792
     },
     {
       "path": "tools/golden_oracle.py",
@@ -264,8 +274,8 @@
     },
     {
       "path": "tools/test_validate_workloads.py",
-      "sha256": "4078405025c2932f720a06bbd4fe36235e431de0819f371748048570832091b0",
-      "size": 8034
+      "sha256": "9e81b9cfc25d2e728176f90b700fbbd7b219d481f0cee5272e7ac59e8ef75d2c",
+      "size": 8653
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
@@ -274,8 +284,8 @@
     },
     {
       "path": "tools/validate_workloads.py",
-      "sha256": "c1642b6e9d9c11f6dc070dacdf575ae57b0a2dd66d920a3509dae3bab37fb2ed",
-      "size": 12039
+      "sha256": "ed3cf842723c1bc9e82adc3baa232cb8ad608c74a341363111cfe1090122c5ef",
+      "size": 13025
     },
     {
       "path": "tools/verify_gate0_evidence.py",
@@ -283,7 +293,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T11:33:02.243189+00:00",
+  "generated_at": "2026-12-14T11:43:09.315802+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
