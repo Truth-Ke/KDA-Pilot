@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "b263d90ea769dc4ab39faf9a507d1f74e5ce788d2ac56997142b515b93102a64",
-  "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusion lets the process log record the final aggregate without changing it.",
-  "current_head": "bbde24ae653d71371a4a85cc42dc8c943b77d75a",
+  "content_sha256": "48e161d2955d9cc9ef44840ef53069f8ddefaca62ae948466a99b700f40329ee",
+  "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
+  "current_head": "9a0ec4904fb7824335597d85844d3c772349aed5",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -129,8 +129,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "b5be6001bdfef91832731cae216f4496563de435819d65b5ae8a9fec527ed0d3",
-      "size": 28223
+      "sha256": "e393631b04977c53c0abed3c85c44bb90ff243e21a4a563081d7648735f09bbb",
+      "size": 29116
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -169,8 +169,8 @@
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "7aed50dce283aa858e7c9222a6146738440a4dde868bf6fa80f7d5e68c39fd1f",
-      "size": 7445
+      "sha256": "93e8628af5ee4f140bd0e6449de4ba7502ed8c0541f96f9277546e29a2063723",
+      "size": 7616
     },
     {
       "path": "tools/check_consistency.py",
@@ -244,8 +244,8 @@
     },
     {
       "path": "tools/test_build_artifact_manifest.py",
-      "sha256": "ddae039786003d04713c12851cbe2c58fed2e2e053f65b2ab4c83efbacbff52f",
-      "size": 5211
+      "sha256": "3c3d9fe784233af2064baa466a6d0064b1991914ce1154ffd546604504feb22d",
+      "size": 5678
     },
     {
       "path": "tools/test_check_consistency.py",
@@ -283,7 +283,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T10:51:21.404181+00:00",
+  "generated_at": "2026-12-14T10:53:03.233302+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
