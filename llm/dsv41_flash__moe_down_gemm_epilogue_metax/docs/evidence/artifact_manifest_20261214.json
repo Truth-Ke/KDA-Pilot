@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "2fcd8e0e214f51dfa0238b215ba75c3baa5af83ad3e0d2ca101439c2dffaf0d1",
+  "content_sha256": "3d15c8812bbe240583e1a2c9ce9982b7159959b1ade970f12b5491ed0a8eb078",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "00ec5e871f026cb6cd33a8471b8f1a92f0815ab4",
+  "current_head": "6121de1475df59b82693ce5fbca1fac90496b7b2",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -139,8 +139,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "41c40dc69ba342735777d699af2dbca68f4b967188877ce04ca0f7b8d8ad6e0c",
-      "size": 40734
+      "sha256": "1d92406303488452b2af167d478f136d313ef6eff614e83c3f9b793388409150",
+      "size": 42050
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -234,8 +234,8 @@
     },
     {
       "path": "tools/generate_workloads.py",
-      "sha256": "0634588fd447f5d2a6e7f9e0bb5756e39310ec63975623e877de8372971c4b92",
-      "size": 6792
+      "sha256": "190e029a55288de1622bd65c4a654c8d82f4ae59b0abed29e4fa3ae1d7ea52c4",
+      "size": 6834
     },
     {
       "path": "tools/golden_oracle.py",
@@ -268,6 +268,11 @@
       "size": 15932
     },
     {
+      "path": "tools/test_generate_workloads.py",
+      "sha256": "225a5bec56caf2e330a7a7c85d419a5b172d720882559f1374e4b04bf4175990",
+      "size": 1583
+    },
+    {
       "path": "tools/test_golden_oracle.py",
       "sha256": "7603a2c8ca1d8908e7d89e46e192858bd813e4427428bf4295b0c846e66fd8b6",
       "size": 22788
@@ -293,7 +298,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T12:07:59.897395+00:00",
+  "generated_at": "2026-12-14T12:19:14.001777+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
