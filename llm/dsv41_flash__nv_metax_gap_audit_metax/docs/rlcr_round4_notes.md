@@ -59,7 +59,7 @@ Negative gates (temp copies, shared trees untouched):
 
 ## Remaining items
 
-- Codex review of this round is pending. No task is deferred.
+- Codex review of this round is pending. No task is deferred; the tracked notes chain continues in `docs/rlcr_round5_notes.md` and `docs/rlcr_round6_notes.md`.
 
 ## BitLesson Delta
 
