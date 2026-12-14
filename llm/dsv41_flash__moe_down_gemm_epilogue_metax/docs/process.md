@@ -620,9 +620,11 @@ Three code-review findings were fixed:
   string.
 
 The artifact bytes changed (validator, its tests, handoff, workload doc), so
-the manifest aggregate moves from `48e161d2...` to a new stable value. This
-entry records the new aggregate and the refresh chain; the first manifest
-commit with the new aggregate is recorded after that commit.
+the manifest aggregate moved from `48e161d2...` to
+`a03ecd62cc2fc2d290167ae5250a9bb1fbccac7df08a82bde1fe4e630a1ca361`. Its
+generation HEAD is `d96cea6` and it is first committed in `e599197`; a
+refreshed manifest after this entry keeps the same aggregate because the
+process log and volatile generation fields are excluded.
 
 Checks: 120 tests OK; verifier PASS; workload validator PASS; no-GPU audit
 PASS with zero attempted actions; consistency PASS.
