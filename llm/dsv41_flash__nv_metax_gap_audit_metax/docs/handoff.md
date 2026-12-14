@@ -1,8 +1,8 @@
 # Handoff — nv→metax gap audit (CPU-only)
 
-Date: 2026-12-13. Mode: `cpu_only_source_audit`; **no GPU, no service
-start/stop/signal, no SSH write, no code integration was performed.** All
-deliverables are under this task's `docs/`:
+Date: 2026-12-13 (updated 2026-12-14). Mode: `cpu_only_source_audit`.
+**No GPU, no service start/stop/signal, no remote write, no benchmark, and no
+integration was performed.** All deliverables are under this task's `docs/`:
 
 - `docs/gap_matrix.md` — ranked matrix, nv/metax file:line, trace shares,
   OWNED markers, prior-evidence and N/A sections.
@@ -67,7 +67,7 @@ direction.
 ## 1. Owner assignments
 
 | gap / direction | type | status | owner / next action | rationale / boundary |
-|---|---|---|---|
+|---|---|---|---|---|
 | GAP-MOE-01: weighted top-k sum fused into the W4A8 down-GEMM epilogue (mctlassEx/MCTlass) | owner | **UNOWNED → follow-up task created; Gate 0 re-run: RE-OPENED / vendor feasibility pending (conditional NO-GO for immediate deployment)** | `dsv41_flash__moe_down_gemm_epilogue_metax` (created; MCTlass/library owner). The 49477 re-probe found a new `MaskedGroupedGEMMCombine` API, but only C600U blockwise kernels are instantiated; narrowed ask = C500/C550 per-channel int8×int4 combine. Coordinate with the `kda-tasks/moe-gemm-c550` escalation owner (one vendor thread); `comm_overlap` C7 owns only the fused all-reduce follow-up. | This is the only measured >1 % unowned prefill item (1.17 %, `moe_sum_reduce` at the copy roofline). It is **not** `moe-gemm-c550` Option B (input-side silu+quant fusion), **not** `mhc_pre` F (mHC combine epilogue), and **not** `rmsnorm_quant_prefill` (MoE quant). Not deployable until a C550 per-channel combine exists; the follow-up docs specify the exact surface. |
 | GAP-IDX-01: candidate-only scoring for the prefill consume pass (new int8 scorer) | new task | **UNOWNED → new task** | `dsv41_flash__indexer_consume_candidate_scan_metax` (new). Must coordinate with `indexer_score_stream` (owns indexer_k + index_score_reduce + the score stream) and `prefill_sparse_attn` (owns P1 consume **selection**). Do not modify `topk_among_blocks`/selection in this task. If the coordinator reads `indexer_score_stream`'s objective ("prefill int8 indexer score path") as covering the whole score path, fold this gap into that task instead of creating one; the audit's ownership reading follows the prompt's parenthetical (indexer_k + index_score_reduce). | Distinct from P1 (selection/gather/top-k) and from indexer_k/index_score_reduce: this gap is the consume-pass **score contraction** (full width → candidate width). NV's `candidate_scores.py` is a bf16/torch-path reference only; the int8 kernel is new work. Gate 0 must first measure the 128K consume share (currently an extrapolation). |
 | GAP-MOE-02: `fill_padded_rows` strided variant | no-action | UNOWNED, low priority | **No action now.** Revisit only if a production trace shows `fill_padded_rows` >0.1 %. | <0.05 % estimated; no production trace item. |
@@ -75,12 +75,12 @@ direction.
 | GAP-HYG-01b: score-budget opt-in | owner | UNOWNED, hygiene | **`prefill_sparse_attn`** takes the 128K opt-in when it next touches `scoring.py`. | The committed score budget is already 2 GiB; 512 MiB is only a 128K explicit opt-in. |
 | GAP-GRAPH-01: decoder-tail graph / decode-projection overlap | new task | UNOWNED, graph-level | **Graph/backend session** owns a CPU Gate 0; coordinator schedules a service window only after that Gate 0. | Not a kernel; the report (§12.4 P1) leaves it open. Do not bundle with GAP-MOE-01. |
 | GAP-SCHED-01: HiCache/Gloo scheduler-loop sync | observe | UNOWNED, observation only | **Observe only.** Coordinator opens a task only if a 128K trace shows non-overlapped sync >0.5 %. | `0.72 ms/call` happens in idle spins and overlaps GPU work; changing it is a cross-rank consistency risk (report §10.4.4). |
-| `moe_align` extended args (`write_inactive_prefix_count`, `map_invalid_experts_to_sentinel`, `pad_expert_ids`) | N/A | **N/A** | — | Deployment is EP1 (384 local experts); the NV args serve EP/DeepEP layouts. |
-| `mask_topk_ids_to_int64` | N/A | **N/A** | — | NV SAIL hardware backend only (`NV: srt/hardware_backend/sail/moe/topk_ids.py:38-40`); MACA uses `mask_topk_ids`. |
-| `moe_finalize_fuse_shared` out/PDL args | N/A | **N/A** | — | Only reached from the trtllm-gen runner, not the deployed mctlass/MCCL path. |
-| `wo_a` groups=4 | N/A | **N/A** | — | Deployed checkpoint uses `n_local_groups=2` (`MX: srt/models/deepseek_v4.py:1350`); re-check only if the model config changes. |
-| `V41_NEW` interleaved KV layout | N/A | **N/A** | — | Deployed decode is `flash_mla` 1.0.1 on the union/512 path; `V41_NEW` belongs to the FlashMLA 2026.09.30 kernels. |
-| Router `moe_route_radix` / `moe_route_warp` | no-action | **NO GAP** | — | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's radix path needs `sigmoid` and the warp path needs `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`). Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
+| `moe_align` extended args (`write_inactive_prefix_count`, `map_invalid_experts_to_sentinel`, `pad_expert_ids`) | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Deployment is EP1 (384 local experts); the NV args serve EP/DeepEP layouts. |
+| `mask_topk_ids_to_int64` | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | NV SAIL hardware backend only (`NV: srt/hardware_backend/sail/moe/topk_ids.py:38-40`); MACA uses `mask_topk_ids`. |
+| `moe_finalize_fuse_shared` out/PDL args | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Only reached from the trtllm-gen runner, not the deployed mctlass/MCCL path. |
+| `wo_a` groups=4 | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Deployed checkpoint uses `n_local_groups=2` (`MX: srt/models/deepseek_v4.py:1350`); re-check only if the model config changes. |
+| `V41_NEW` interleaved KV layout | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Deployed decode is `flash_mla` 1.0.1 on the union/512 path; `V41_NEW` belongs to the FlashMLA 2026.09.30 kernels. |
+| Router `moe_route_radix` / `moe_route_warp` | no-action | **NO GAP** | No action: no reachable delta for the deployed model; report to the router owner only if grouped routing is enabled. | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's radix path needs `sigmoid` and the warp path needs `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`). Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
 | All directions in `docs/gap_matrix.md` §2 | owner | **OWNED** | `qk_norm_rope`, `indexer_mask_topk`, `rmsnorm_quant_prefill`, `indexer_score_stream`, `prefill_sparse_attn`, `decode_attn`, `mhc_pre`, `comm_overlap` | No new candidate was produced against these. |
 
 

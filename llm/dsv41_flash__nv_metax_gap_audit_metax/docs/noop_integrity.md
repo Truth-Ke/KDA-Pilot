@@ -20,13 +20,18 @@ the before/after evidence for both trees and the task worktree.
 
 ## 2. MX tree (`/home/tk/work_new/metax_sglang`)
 
-- HEAD `a5817cbe` before and after; no task writes.
-- `git status --short` is identical before (recorded in
-  `docs/evidence_index.md` §3 at Round 0) and after (this check): 11
-  staged/modified files (the KDA staged patch set), 3 `MM` files
-  (`candidate_blocks.py`, `environ.py`, `dense_blocks.py`), and 2 untracked
-  candidate modules. These belong to other sessions' in-flight work and were
-  only read.
+- **Audited content (pinned):** the immutable snapshot
+  `c6d3d9efa888f358f3c19e9bfd57dfdf04b556da` (parent
+  `a5817cbea75f11e59446c912f2d70145ad81a9af`), created by an external session
+  at `2026-12-14 16:20:14 +0800` from the audited `a5817cbe` + working-tree
+  state. The audit reads this snapshot with `git show`; it made no MX write.
+- **Live tree timeline (external, not a task write):** `a5817cbe` during the
+  audit → external WIP commit `c6d3d9efa` at 16:20:14 → checkout
+  `release/v1.0.0-local` at `6cbf08f72` at 16:20:20 with a cherry-pick (seven
+  unmerged paths during the review) → now `15ec9fce0` with a clean
+  `git status --short`.
+- The live tree is recorded in `docs/evidence_index.md` as an external
+  observation and is **not** gated; only the snapshot content is hashed.
 - Classification: no task-attributable change.
 
 ## 3. Negative command scan

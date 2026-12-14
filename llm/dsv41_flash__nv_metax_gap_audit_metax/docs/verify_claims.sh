@@ -9,14 +9,35 @@ set -euo pipefail
 NV=/home/tk/work_new/data/nv_sglang
 MX=/home/tk/work_new/metax_sglang
 MC=/home/tk/work_new/mcoplib-0.4.15
+NV_PIN=03f956eadd1956662cf85080dd2d64cd6a078ad2
 NV_PIN_SHORT=03f956ea
-NV_PIN=$(git -C "$NV" rev-parse "$NV_PIN_SHORT") || {
-  echo "ERROR: cannot resolve NV pin $NV_PIN_SHORT" >&2; exit 1; }
-MX_HEAD=$(git -C "$MX" rev-parse --short HEAD)
-if [[ "$MX_HEAD" != "a5817cbe" ]]; then
-  echo "ERROR: MX HEAD is $MX_HEAD, expected a5817cbe" >&2
+MX_BASE=a5817cbea75f11e59446c912f2d70145ad81a9af
+MX_SNAPSHOT=c6d3d9efa888f358f3c19e9bfd57dfdf04b556da
+MX_SNAPSHOT_SHORT=c6d3d9efa
+
+if [[ "$(git -C "$NV" rev-parse "$NV_PIN")" != "$NV_PIN" ]]; then
+  echo "ERROR: cannot resolve NV pin $NV_PIN" >&2; exit 1
+fi
+if [[ "$(git -C "$MX" rev-parse "$MX_SNAPSHOT^")" != "$MX_BASE" ]]; then
+  echo "ERROR: MX snapshot $MX_SNAPSHOT does not have parent $MX_BASE" >&2
   exit 1
 fi
+
+# Static guard: reject catch-all checks that can pass on comments/imports.
+guard_static() {
+  local d="def " c="class " g="__global__""|plan" bad=0
+  if grep -nF "'${d}'" "$0" >/dev/null 2>&1; then
+    echo "ERROR: catch-all pattern '${d}' found in $0" >&2; bad=1
+  fi
+  if grep -nF "'${c}'" "$0" >/dev/null 2>&1; then
+    echo "ERROR: catch-all pattern '${c}' found in $0" >&2; bad=1
+  fi
+  if grep -nF "${g}" "$0" >/dev/null 2>&1; then
+    echo "ERROR: catch-all alternation '${g}' found in $0" >&2; bad=1
+  fi
+  return "$bad"
+}
+guard_static || exit 1
 
 N=0
 FAIL=0
@@ -38,19 +59,25 @@ content_of() { # tree rel -> stdout; nonzero if missing
   case "$tree" in
     NV) git -C "$NV" cat-file -e "$NV_PIN:$rel" 2>/dev/null || return 1
         git -C "$NV" show "$NV_PIN:$rel" ;;
-    MX) [[ -f "$MX/$rel" ]] || return 1; cat "$MX/$rel" ;;
+    MX) git -C "$MX" cat-file -e "$MX_SNAPSHOT:$rel" 2>/dev/null || return 1
+        git -C "$MX" show "$MX_SNAPSHOT:$rel" ;;
     MC) [[ -f "$MC/$rel" ]] || return 1; cat "$MC/$rel" ;;
     *) return 1 ;;
   esac
 }
 
-cmd_of() { # tree rel [extra]
-  local tree="$1" rel="$2" extra="${3:-}"
+source_cmd() { # tree rel -> command that prints the audited content
+  local tree="$1" rel="$2"
   case "$tree" in
-    NV) printf 'git -C %s show %s:%s | grep %s' "$NV" "$NV_PIN_SHORT" "$rel" "$extra" ;;
-    MX) printf 'grep %s %s/%s' "$extra" "$MX" "$rel" ;;
-    MC) printf 'grep %s %s/%s' "$extra" "$MC" "$rel" ;;
+    NV) printf 'git -C %s show %s:%s' "$NV" "$NV_PIN" "$rel" ;;
+    MX) printf 'git -C %s show %s:%s' "$MX" "$MX_SNAPSHOT" "$rel" ;;
+    MC) printf 'cat %s/%s' "$MC" "$rel" ;;
   esac
+}
+
+cmd_of() { # tree rel pipeline
+  local tree="$1" rel="$2" pipe="${3:-}"
+  printf '%s | %s' "$(source_cmd "$tree" "$rel")" "$pipe"
 }
 
 # ck <label> <tree> <relpath> <pattern> <present|absent> [note]
@@ -58,7 +85,7 @@ ck() {
   N=$((N + 1))
   local label="$1" tree="$2" rel="$3" pat="$4" expect="$5" note="${6:-}"
   local observed verdict cmd
-  cmd=$(cmd_of "$tree" "$rel" "-n -m1 -E '$pat' -")
+  cmd=$(cmd_of "$tree" "$rel" "grep -n -m1 -E '$pat'")
   if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
     if [[ "$expect" == "absent" ]]; then verdict="PASS: file absent"
     else verdict="FAIL: file missing"; FAIL=$((FAIL + 1)); fi
@@ -87,14 +114,14 @@ ckrange() {
   N=$((N + 1))
   local label="$1" tree="$2" rel="$3" start="$4" end="$5" pat="$6" expect="$7" note="${8:-}"
   local observed verdict cmd
-  cmd="sed -n '${start},${end}p' | grep -n -E '$pat'"
+  cmd="$(source_cmd "$tree" "$rel") | sed -n '${start},${end}p' | grep -n -m1 -E '$pat'"
   if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
     if [[ "$expect" == "absent" ]]; then verdict="PASS: file absent"
     else verdict="FAIL: file missing"; FAIL=$((FAIL + 1)); fi
     observed="(file absent)"; rm -f /tmp/ck_content.$$
   else
     observed=$(sed -n "${start},${end}p" /tmp/ck_content.$$ 2>/dev/null \
-      | grep -n -m1 -E -- "$pat" - 2>/dev/null || true)
+      | grep -n -m1 -E -- "$pat" 2>/dev/null || true)
     rm -f /tmp/ck_content.$$
     if [[ -n "$observed" ]]; then
       local rel_line="${observed%%:*}"
@@ -118,7 +145,7 @@ ckcount() {
   N=$((N + 1))
   local label="$1" tree="$2" rel="$3" pat="$4" want="$5" note="${6:-}"
   local got verdict cmd
-  cmd="grep -c -E '$pat'"
+  cmd="$(source_cmd "$tree" "$rel") | grep -c -E '$pat'"
   if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
     got="(file absent)"; verdict="FAIL: file missing"; FAIL=$((FAIL + 1))
     rm -f /tmp/ck_content.$$
@@ -138,8 +165,9 @@ ckdiff() {
   N=$((N + 1))
   local label="$1" rel="$2" want="$3" note="${4:-}"
   local verdict cmd
-  cmd="diff -q <(git -C $NV show $NV_PIN_SHORT:$rel) $MX/$rel"
-  if diff -q <(git -C "$NV" show "$NV_PIN:$rel") "$MX/$rel" >/dev/null 2>&1; then
+  cmd="diff -q <(git -C $NV show $NV_PIN:$rel) <(git -C $MX show $MX_SNAPSHOT:$rel)"
+  if diff -q <(git -C "$NV" show "$NV_PIN:$rel") \
+       <(git -C "$MX" show "$MX_SNAPSHOT:$rel") >/dev/null 2>&1; then
     if [[ "$want" == "SAME" ]]; then verdict="PASS: SAME"
     else verdict="FAIL: expected DIFF, got SAME"; FAIL=$((FAIL + 1)); fi
   else
@@ -179,17 +207,41 @@ ckfile() {
     "$(esc "$cmd")" "$note"
 }
 
+# ckgrep_empty <label> <pattern> [paths...] — recursive absence proof in the
+# MX snapshot. `git grep` exits 1 on no match; that is PASS.
+ckgrep_empty() {
+  N=$((N + 1))
+  local label="$1" pat="$2"; shift 2
+  local paths=("$@") observed verdict cmd rc
+  cmd="git -C $MX grep -n -E '$pat' $MX_SNAPSHOT -- ${paths[*]}"
+  set +e
+  observed=$(git -C "$MX" grep -n -E "$pat" "$MX_SNAPSHOT" -- "${paths[@]}" 2>/dev/null)
+  rc=$?
+  set -e
+  if [[ "$rc" -eq 1 ]]; then
+    observed="(no match)"; verdict="PASS: absent (recursive)"
+  elif [[ "$rc" -eq 0 ]]; then
+    observed=$(printf '%s' "$observed" | head -1 | cut -c1-140 | sed 's/|/\\|/g')
+    verdict="FAIL: unexpected present"; FAIL=$((FAIL + 1))
+  else
+    observed="(git grep error rc=$rc)"; verdict="FAIL: grep error"; FAIL=$((FAIL + 1))
+  fi
+  printf '| %d | %s | MX | `(recursive)` | `%s` | `%s` | %s | `%s` | %s |\n' \
+    "$N" "$label" "$(esc "$pat")" "$observed" "$verdict" "$(esc "$cmd")" \
+    "recursive absence over python/sglang/srt + python/sglang/kernels/ops"
+}
+
 echo "# Verification log — nv→metax operator gap audit"
 echo
 echo "Generated by \`docs/verify_claims.sh\` against the pinned revisions: NV"
-echo "\`$NV_PIN_SHORT\` (content read with \`git show\`; the shared working tree"
-echo "later advanced to \`$(git -C "$NV" rev-parse --short HEAD)\` via an external"
-echo "pull) and MX \`a5817cbe\` working tree (per-file hashes in"
-echo "\`docs/evidence_index.md\`). Every row records the exact command, the"
-echo "observed line, and the verdict. \`PASS: found\` means the exact symbol is"
-echo "present (line numbers may drift; function names are authoritative);"
-echo "\`PASS: absent\` means the grep found nothing, matching the audit's absence"
-echo "claim; \`FAIL\` means the claim did not reproduce."
+echo "\`$NV_PIN\` and MX snapshot \`$MX_SNAPSHOT\` (parent \`$MX_BASE\`), both"
+echo "read with \`git show\`. The shared working trees may move; that is recorded"
+echo "in \`docs/evidence_index.md\` as an external observation and is not gated."
+echo "Every row records the exact input command, the observed line, and the"
+echo "verdict. \`PASS: found\` means the exact symbol is present (line numbers"
+echo "may drift; function names are authoritative); \`PASS: absent\` means the"
+echo "grep found nothing, matching the audit's absence claim; \`FAIL\` means the"
+echo "claim did not reproduce."
 echo
 echo "Recorded at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo
@@ -296,6 +348,7 @@ ckrange "OWNED rmsnorm_quant_prefill" MX "python/sglang/srt/models/deepseek_v4.p
 ck "OWNED indexer_score_stream" NV "python/sglang/kernels/ops/attention/dsv4/index_score_reduce.py" 'def fused_head_scores' present "NV fused head scores"
 ck "OWNED indexer_score_stream" NV "python/sglang/kernels/ops/attention/dsv4/index_score_reduce.py" 'def reduce_head_scores' present "NV head-score reduce"
 ck "OWNED indexer_score_stream" MX "python/sglang/kernels/ops/attention/dsv4/index_score_reduce.py" 'fused_head_scores' absent "MX has no equivalent"
+ckgrep_empty "OWNED indexer_score_stream" 'index_score_reduce|fused_head_scores' python/sglang/srt python/sglang/kernels/ops
 ck "OWNED indexer_score_stream" NV "python/sglang/kernels/ops/attention/dsa/indexer_k.py" 'def fused_k_indexer_norm_rope' present "matrix §2 indexer_k surface"
 ck "OWNED indexer_score_stream" NV "python/sglang/kernels/ops/attention/dsa/index_k_norm_store.py" 'def index_k_norm_store' present "matrix §2 index-K norm+store"
 ck "GAP-HYG-01" NV "python/sglang/srt/layers/attention/dsv4/indexer.py" '_arange_buffers' present "NV doubling buffer (matrix §1 rank 4)"
@@ -341,7 +394,7 @@ ck "equiv compress" NV "python/sglang/kernels/ops/attention/dsv4/compress.py" 'd
 ck "equiv compress" MX "python/sglang/kernels/ops/attention/dsv4/compress.py" 'fused_norm_rope_v2_maca' present "MX MACA-specific v2"
 ck "equiv compressor_v2" NV "python/sglang/srt/layers/attention/dsv4/compressor_v2.py" 'class CompressorBackendMixin' present "NV compressor_v2 (path corrected)"
 ck "equiv compressor_v2" MX "python/sglang/srt/layers/attention/dsv4/compressor_v2.py" 'class CompressorBackendMixin' present "MX compressor_v2 (path corrected)"
-ck "equiv compress_v2.h" NV "python/sglang/kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh" 'struct|class |__global__|plan' present "NV compress_v2.cuh plan structs"
+ck "equiv compress_v2.h" NV "python/sglang/kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh" 'struct alignas\((16|8)\) (DecodePlan|CompressPlan|WritePlan)' present "NV compress_v2.cuh plan structs"
 ck "equiv norm" NV "python/sglang/kernels/ops/layernorm/norm.py" 'class RMSNormMode' present "NV schedule/mode"
 ck "equiv norm" MX "python/sglang/kernels/ops/layernorm/norm.py" 'RMSNormWarpKernel' present "MX vendor JIT classes"
 ck "equiv quant" NV "python/sglang/kernels/ops/quantization/per_token_group_quant.py" 'def _per_token_group_quant_custom_op' present "NV group quant"
@@ -351,7 +404,7 @@ ck "GAP-MOE-02" MX "python/sglang/kernels/ops/moe/fill_padded_rows.py" '_use_str
 ck "GAP-HYG-01" NV "python/sglang/srt/environ.py" 'LARGE_PREFILL_SCORE_BUDGET' present "NV score budget env"
 ck "GAP-HYG-01" MX "python/sglang/srt/layers/attention/dsv4/indexer.py" '_arange_cache' present "MX unbounded cache"
 ck "GAP-GRAPH-01" NV "python/sglang/srt/models/deepseek_v4_replay_tail.py" 'def in_replay_tail_graph' present "NV replay tail"
-ck "GAP-GRAPH-01" MX "python/sglang/srt/models/deepseek_v4_replay_tail.py" 'def ' absent "MX has no replay tail"
+ck "GAP-GRAPH-01" MX "python/sglang/srt/models/deepseek_v4_replay_tail.py" 'decode_projection_overlap|replay_tail' absent "MX has no replay tail / projection overlap"
 ck "GAP-GRAPH-01" MX "python/sglang/srt/environ.py" 'DECODER_TAIL_GRAPH' absent "MX has no tail-graph env"
 ck "GAP-SCHED-01" NV "python/sglang/srt/managers/scheduler_components/dp_attn.py" 'use_all_reduce' present "NV scheduler-side sync"
 ckrange "GAP-SCHED-01" NV "python/sglang/srt/managers/scheduler_components/dp_attn.py" 288 300 'torch\.distributed\.all_reduce' present "NV gloo all-reduce path"
@@ -384,6 +437,7 @@ if [[ "$FAIL" -eq 0 ]]; then
 else
   echo "Some claims did not reproduce; see FAIL rows above and reconcile with"
   echo "the matrix/dossiers before relying on them."
+  exit 1
 fi
 echo
 echo "## Drift and reconciliation"
@@ -393,7 +447,8 @@ echo "|---|---|---|---|"
 echo "| MX score-budget accounting | \`_prefill_score_budget_bytes\`, \`scoring.py:370-401\` | symbol absent; actual constant \`_DEEP_GEMM_SCORE_BUDGET_BYTES\` at \`scoring.py:46\`, passed at \`:314\`; TODO at \`:44-45\` | dossier §6 citation corrected |"
 echo "| MX wo_a guard | \`(n_local_groups, o_lora_rank) == (2, 1024)\` | present at \`deepseek_v4.py:1350\` with \`self.\` prefixes | no doc change; check pattern corrected |"
 echo "| NV tied-max correction | \`vals >= top1\` | NV uses \`vals == top1\` + first-copy drop (\`moe_fused_gate.py:179-181\`); MX uses \`vals >= top1\` (\`:245\`) | no doc change; NV/MX contrast checks added |"
-echo "| NV tree advance after Round 0 | cited \`03f956ea\` working tree | shared tree pulled to \`$(git -C "$NV" rev-parse --short HEAD)\` at \`2026-12-14 15:46:13 +0800\`; NV checks now read \`git show 03f956ea:<path>\` | evidence re-pinned; external pull recorded (not this task's write) |"
+echo "| NV tree advance after Round 0 | cited \`03f956ea\` working tree | shared tree pulled to \`$(git -C "$NV" rev-parse --short HEAD)\` at \`2026-12-14 15:46:13 +0800\`; NV checks read \`git show 03f956ea:<path>\` | evidence re-pinned; external pull recorded (not this task's write) |"
+echo "| MX live tree moved during the audit | cited \`a5817cbe\` working tree | external WIP snapshot \`c6d3d9efa\` (parent \`a5817cbe\`) at 16:20:14; live checkout/cherry-pick continued to \`$(git -C "$MX" rev-parse --short HEAD)\` on \`$(git -C "$MX" rev-parse --abbrev-ref HEAD)\` | all MX evidence now reads \`git show c6d3d9efa:<path>\`; live tree is an external observation, not a gate |"
 echo "| compressor_v2 citation | \`kernels/ops/attention/dsv4/compressor_v2.py\` | actual path \`srt/layers/attention/dsv4/compressor_v2.py\`; the JIT header is \`kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh\` | matrix §4 path corrected |"
 echo
 echo "No tautological catch-all patterns are used; every check names an"

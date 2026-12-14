@@ -279,3 +279,59 @@ Command (Skill tool `humanize:gen-plan`):
   identical files 8/8 `diff -q` SAME; rank deltas ≤ 0.004.
 - `git status --short`: only `docs/`; `.humanize/` gitignored. No GPU,
   service, remote write, or benchmark was performed.
+
+### Round 1 review correction (2026-12-14, append-only)
+
+- **Manifest count correction.** The committed manifest was 104 rows because
+  `NV_FILES` listed `moe_fused_gate.py` twice. The duplicate was removed; the
+  manifest is now exactly **103 rows = 53 NV + 49 MX + 1 mcoplib**, 103 unique,
+  0 MISSING. Earlier "103 = 54+48+1" and "106 = 55+50+1" lines were grep
+  counts that included the two §1 tree-revision rows; they are superseded by
+  this entry.
+- **MX live-tree drift (external).** The audit snapshot is
+  `c6d3d9efa888f358f3c19e9bfd57dfdf04b556da` (parent
+  `a5817cbea75f11e59446c912f2d70145ad81a9af`), created at
+  `2026-12-14 16:20:14 +0800`. The external session then checked out
+  `release/v1.0.0-local` at `6cbf08f72` at 16:20:20 and started a cherry-pick
+  with seven unmerged paths; the live branch later advanced to `15ec9fce0`
+  with a clean status. This task made no MX write.
+- **Gate failure and fix.** The committed gates failed with
+  `ERROR: MX HEAD is 6cbf08f72, expected a5817cbe` because they read the live
+  working tree. Both scripts now read MX with
+  `git show c6d3d9efa:<path>`, assert `c6d3d9efa^ == a5817cbea`, and treat the
+  live HEAD/branch/status as an external observation only. All 49 MX manifest
+  hashes equal the values recorded from the audited working tree.
+- **Fail-closed fix.** `verify_claims.sh` now exits 1 when `Failures > 0` and
+  has a static guard against catch-all patterns; `collect_provenance.sh`
+  returns nonzero when the manifest contains `MISSING` and `--check` rejects
+  MISSING explicitly.
+- **Command provenance fix.** `ckrange` and `ckcount` command columns now
+  include `git show <full-sha>:<path>` (or `cat <path>` for mcoplib), and the
+  stray `grep ... - <file>` stdin operand was removed.
+- **Recursive absence proof.** One new recursive `git grep` row
+  (`index_score_reduce|fused_head_scores` over the MX snapshot) brings the
+  check count to 166; matrix §2 cites it and scopes the no-equivalent result
+  to `c6d3d9efa` (the newer `release/v1.0.0-local` contains an equivalent).
+- **Actual exit codes after the fix:** `collect_provenance.sh --check` → 0
+  (`PROVENANCE_CHECK_OK`); `verify_claims.sh` → 0 (166 checks, 0 failures);
+  `check_citation_coverage.py` → 0 (69/69 + 69/69);
+  `check_handoff_table.py` → 0 (14 rows, 5 columns). Negative tests are
+  recorded in the Round-2 summary.
+
+### Round 2 final gates (2026-12-14)
+
+- Duplicate NV manifest row removed: manifest is 103 rows = 53 NV + 49 MX +
+  1 mcoplib, 103 unique, 0 MISSING.
+- MX evidence re-pinned to snapshot
+  `c6d3d9efa888f358f3c19e9bfd57dfdf04b556da` (parent `a5817cbea...`);
+  49/49 MX files exist at the snapshot; live tree `15ec9fce0` on
+  `release/v1.0.0-local` is an external observation only.
+- Positive gates (actual exits): `collect_provenance.sh` twice identical
+  (excluding timestamp), `--check` exit 0 (`PROVENANCE_CHECK_OK`);
+  `verify_claims.sh` exit 0 (166 checks, 0 failures);
+  `check_citation_coverage.py` exit 0 (69/69 covered, 69/69 hashed);
+  `check_handoff_table.py` exit 0 (14 rows, 5 columns).
+- Negative gates (temp copies, shared trees untouched): mutated hash →
+  `PROVENANCE_CHECK_FAILED`, exit 1; mutated verification pattern → 1 FAIL
+  row, exit 1.
+- No GPU, service action, remote write, or benchmark.
