@@ -32,8 +32,8 @@
       "tracked": false
     }
   ],
-  "content_sha256": "014f467d7384f140831ae90df1e7a02c19e7b0e52391390b39f246fa6b1f787d",
-  "current_head": "dd5a93b33cd5814d50b8c557e272baa33c789cfd",
+  "content_sha256": "ff67650dab85e0b571e5d5d7ecd72553f45d4fb6163930b7d85c354ccb4fbdcb",
+  "current_head": "5e689effa6453a693dda286fadd697f728748b07",
   "files": [
     {
       "path": "bench/workloads.json",
@@ -57,8 +57,8 @@
     },
     {
       "path": "docs/evidence/final_blocked_vendor_audit.md",
-      "sha256": "28a3495778e23347068e7b785b9a94e5bb9d90d308533d14ac97ed25582fd56f",
-      "size": 6433
+      "sha256": "8cdc531cd16e7cc267b75d32c409337cca8307d4e10b41a0fc02f2f258cf85cf",
+      "size": 6451
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
@@ -117,8 +117,8 @@
     },
     {
       "path": "docs/handoff.md",
-      "sha256": "e3321e1da29afe0881353ab603c2129bf780b586af910b42f35802be8955fcdb",
-      "size": 12951
+      "sha256": "194c339429ab6dcd9711458725a6246dbcd7db4a67e8d63a293e899012168c56",
+      "size": 12962
     },
     {
       "path": "docs/plan_gate1_gate3.md",
@@ -127,8 +127,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "0c7284d1d46281102421253654318f7ddedb0a7a33a5a6ae7d40d8d66ef6752f",
-      "size": 24000
+      "sha256": "05d9e6fbed8c318a4ab0ed28296a0b66125840c6aad9034220eb6daa3e30e245",
+      "size": 23998
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -276,7 +276,7 @@
       "size": 35623
     }
   ],
-  "generated_at": "2026-12-14T09:33:30.326575+00:00",
+  "generated_at": "2026-12-14T09:35:22.868261+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
