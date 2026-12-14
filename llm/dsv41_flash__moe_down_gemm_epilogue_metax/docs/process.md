@@ -731,10 +731,12 @@ e8160b77d3f1d7b19001e2bf3a17c6bc1a8e727d599a51adaf37cc46e309404a  docs/evidence/
 Checks: 124 tests OK; verifier PASS; workload validator PASS; no-GPU audit
 PASS with zero attempted actions; consistency PASS.
 
-The evidence bytes changed, so the stable manifest aggregate moves from
+The evidence bytes changed, so the stable manifest aggregate moved from
 `d6b9e511...` to
-`8fc1e3c63c92f255380898b8b44c14d59bd74722f8cc7b77d42b4011c9f4b55c`;
-its generation HEAD and first manifest commit are recorded after that commit.
+`8fc1e3c63c92f255380898b8b44c14d59bd74722f8cc7b77d42b4011c9f4b55c`. Its
+generation HEAD is `16d8964` and it is first committed in `048a268`; a
+refreshed manifest after this entry keeps the same aggregate because the
+process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
