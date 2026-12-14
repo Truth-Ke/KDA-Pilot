@@ -1,0 +1,95 @@
+/opt/conda/lib/python3.12/site-packages/torch/profiler/profiler.py:217: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+{
+ "event": "window_calibration",
+ "measurement_status": "gpu_measured",
+ "gate_status": "PARTIAL",
+ "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+ "evidence_class": "non_deploy",
+ "gpu_arch": "C500",
+ "workload": "tail_lc131k_m1024_b512m",
+ "gpu": "MetaX C500",
+ "host": "localhost",
+ "hostname": "localhost",
+ "command": "KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=5 REMOTE_GPU_ID=5 CUDA_VISIBLE_DEVICES=5 MACA_VISIBLE_DEVICES=5 KDA_EVIDENCE_CLASS=non_deploy scripts/window_calibration.py --out /tmp/r11_calibration.json",
+ "run_id": "c75557e1c5c4454a829c92f937922609",
+ "task_code_sha256": "9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7",
+ "physical_gpu_id": 5,
+ "pci_bus_id": "0000:38:00.0",
+ "gpu_uuid": "GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13",
+ "idle_before": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 863.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 23.71,
+   "load5": 21.26,
+   "nproc": 160
+  },
+  "xcore_mhz": 428,
+  "power_mode": "Normal"
+ },
+ "idle_after": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 1248.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 23.37,
+   "load5": 21.27,
+   "nproc": 160
+  },
+  "xcore_mhz": 1125,
+  "power_mode": "Normal"
+ },
+ "versions": {
+  "python": "3.12.11",
+  "torch": "2.10.0+metax3.10.1.3",
+  "torch_cuda": "11.6",
+  "triton": "3.6.0",
+  "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+  "maca": "3.10.1.11",
+  "driver": "2.15.9",
+  "mx_smi": "3.100.0",
+  "task_code_sha256": "9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7"
+ },
+ "shape": {
+  "rows": 1024,
+  "n_blocks": 2048,
+  "candidate_width": 16384,
+  "bucket_shift": 8,
+  "bm": 8,
+  "bn": 256
+ },
+ "schedule_us": 1053.439974784851,
+ "schedule_alternatives": {
+  "scatter_inverse_us": 1036.8000268936157,
+  "argsort_inverse_us": 383.4879994392395,
+  "sort_blocks_us": 359.16799306869507
+ },
+ "permutation": {
+  "gather_rank_us": 225.15200078487396,
+  "segment_scatter_us": 4187.7760887146
+ },
+ "window": {
+  "closure_us": 2303.48801612854,
+  "compute_us": 2075.8186666666666,
+  "permute_us": 207.44533333333342,
+  "profiler": [
+   {
+    "name": "_candidate_kernel",
+    "self_device_us": 6227.455999999999,
+    "calls": 3
+   },
+   {
+    "name": "_permute_candidate",
+    "self_device_us": 622.3360000000002,
+    "calls": 3
+   }
+  ]
+ },
+ "note": "NON-DEPLOY C500 diagnostic. Event timings; probe outputs are not used as correctness evidence."
+}

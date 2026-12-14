@@ -659,8 +659,23 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         candidate_k_window_bytes = int(
             _case_get_optional(case, "candidate_k_window_bytes") or 0
         )
+        candidate_bn_k_bytes = int(
+            _case_get_optional(case, "candidate_bn_k_bytes") or 0
+        )
+        candidate_bucket_k_bytes = int(
+            _case_get_optional(case, "candidate_bucket_k_bytes") or 0
+        )
         candidate_permute_bytes = int(
             _case_get_optional(case, "candidate_permute_bytes") or 0
+        )
+        candidate_dispatch_path = str(
+            _case_get_optional(case, "candidate_dispatch_path") or "unknown"
+        )
+        candidate_dispatch_min_lc = int(
+            _case_get_optional(case, "candidate_dispatch_min_lc") or 0
+        )
+        candidate_hard_eligible = bool(
+            _case_get_optional(case, "candidate_hard_eligible")
         )
         candidate_width = int(
             _case_get_optional(case, "candidate_width") or 0
@@ -846,8 +861,13 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "candidate_bucket_shift": candidate_bucket_shift,
         "candidate_n_tiles": candidate_n_tiles,
         "candidate_k_window_bytes": candidate_k_window_bytes,
+        "candidate_bn_k_bytes": candidate_bn_k_bytes,
+        "candidate_bucket_k_bytes": candidate_bucket_k_bytes,
         "candidate_permute_bytes": candidate_permute_bytes,
         "candidate_width": candidate_width,
+        "candidate_dispatch_path": candidate_dispatch_path,
+        "candidate_dispatch_min_lc": candidate_dispatch_min_lc,
+        "candidate_hard_eligible": candidate_hard_eligible,
         "rows": total_rows,
     }
 

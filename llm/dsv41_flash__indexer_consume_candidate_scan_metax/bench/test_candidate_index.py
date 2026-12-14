@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -517,6 +518,91 @@ def test_window_permutation_rejects_bad_rank() -> None:
         raise AssertionError(f"accepted rank_of_col {bad!r}")
 
 
+def _independent_blocks(rows: int, n_blocks: int, pool: int, seed: int) -> list[list[int]]:
+    rng = random.Random(seed)
+    table = []
+    for _ in range(rows):
+        row = [rng.randrange(pool) for _ in range(n_blocks)]
+        row[-1] = pool - 1  # adapter's newest block
+        table.append(row)
+    return table
+
+
+def test_window_alignment_aligned() -> None:
+    rows = 16
+    n_blocks = 2_048
+    table = [list(range(n_blocks)) for _ in range(rows)]
+    stats = index.window_alignment(table, bucket_shift=8, bn=256)
+    _require(stats["n_windows"] == 64, f"windows {stats['n_windows']}")
+    _require(
+        stats["exact_windows"] == stats["n_windows"],
+        f"aligned exact {stats['exact_windows']}/{stats['n_windows']}",
+    )
+    _require(abs(stats["mean_jaccard"] - 1.0) < 1e-12, "aligned Jaccard")
+    _require(
+        abs(stats["mean_buckets_per_row_window"] - 1.0) < 1e-12,
+        "aligned buckets per window",
+    )
+
+
+def test_window_alignment_independent_is_partial() -> None:
+    rows = 64
+    table = _independent_blocks(rows, 2_048, 16_384, seed=1234)
+    stats = index.window_alignment(table, bucket_shift=8, bn=256)
+    _require(
+        stats["exact_windows"] < stats["n_windows"],
+        f"independent exact {stats['exact_windows']}/{stats['n_windows']}",
+    )
+    _require(
+        0.4 < stats["mean_jaccard"] < 0.95,
+        f"independent Jaccard {stats['mean_jaccard']}",
+    )
+    _require(
+        1.0 <= stats["mean_buckets_per_row_window"] <= 3.5,
+        f"independent buckets/window {stats['mean_buckets_per_row_window']}",
+    )
+    _require(
+        stats["mean_distinct_buckets_per_window"] >= 3.0,
+        f"independent distinct buckets {stats['mean_distinct_buckets_per_window']}",
+    )
+
+
+def test_window_none_shift_sorts_by_block_with_padding_last() -> None:
+    blocks_rows = [[3, -1, 1, 0], [4, 5, -1, 3]]
+    schedule = index.window_block_schedule(blocks_rows, bucket_shift=None)
+    _require(schedule["bucket_shift"] == -1, "None shift marker")
+    _require(schedule["bucket_blocks"] == 0, "None bucket width")
+    for row, blocks_row in enumerate(blocks_rows):
+        sorted_blocks = schedule["sorted_blocks"][row]
+        real = sorted(block for block in blocks_row if block >= 0)
+        _require(
+            sorted_blocks[: len(real)] == real,
+            f"row {row}: raw block sort {sorted_blocks}",
+        )
+        _require(
+            all(block < 0 for block in sorted_blocks[len(real) :]),
+            f"row {row}: padding is not last",
+        )
+        order = schedule["order"][row]
+        rank = schedule["rank_of_col"][row]
+        for col, value in enumerate(rank):
+            _require(order[value] == col, f"row {row}: inverse mismatch")
+
+
+def test_window_alignment_rejections() -> None:
+    for bn in (0, -8, 7, True):
+        try:
+            index.window_alignment([[0]], bucket_shift=8, bn=bn)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted bn={bn!r}")
+    try:
+        index.window_alignment([], bucket_shift=8, bn=256)
+    except ValueError:
+        return
+    raise AssertionError("accepted an empty block table")
+
+
 def test_window_bucket_rejections() -> None:
     for shift in (-1, True, 1.5):
         try:
@@ -559,6 +645,10 @@ TESTS = [
     test_window_permutation_round_trip,
     test_window_permutation_rejects_bad_rank,
     test_window_bucket_rejections,
+    test_window_alignment_aligned,
+    test_window_alignment_independent_is_partial,
+    test_window_none_shift_sorts_by_block_with_padding_last,
+    test_window_alignment_rejections,
     test_duplicate_blocks_are_valid,
     test_align_up,
     test_window_vectors_single_row,

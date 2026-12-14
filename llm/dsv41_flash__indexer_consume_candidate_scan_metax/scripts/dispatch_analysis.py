@@ -40,14 +40,20 @@ def analyse(record: dict) -> dict:
     for chunk, be, ce, bw, cw in zip(
         chunks, baseline_event, candidate_event, baseline_wall, candidate_wall
     ):
+        lc_max = int(chunk["end"])
         rows.append(
             {
                 "id": chunk["id"],
                 "chunk_index": chunk["chunk_index"],
                 "start": chunk["start"],
                 "end": chunk["end"],
+                "lc_max": lc_max,
                 "eligible": bool(chunk.get("eligible")),
+                "hard_eligible": bool(
+                    chunk.get("candidate_hard_eligible", chunk.get("eligible"))
+                ),
                 "schedule": chunk.get("candidate_schedule"),
+                "dispatch_path": chunk.get("candidate_dispatch_path", "unknown"),
                 "baseline_event_us": be,
                 "candidate_event_us": ce,
                 "event_speedup": be / ce if ce else 0.0,
@@ -58,11 +64,25 @@ def analyse(record: dict) -> dict:
         )
     measured_event = _ratio(baseline_event, candidate_event)
     measured_wall = _ratio(baseline_wall, candidate_wall)
+
+    def oracle(chunk, baseline, candidate):
+        # Ineligible chunks must keep the deployed path; only hard-eligible
+        # chunks are part of the dispatch opportunity.
+        return min(baseline, candidate) if chunk.get("eligible") else baseline
+
     oracle_event = _ratio(
-        baseline_event, [min(b, c) for b, c in zip(baseline_event, candidate_event)]
+        baseline_event,
+        [
+            oracle(chunk, b, c)
+            for chunk, b, c in zip(chunks, baseline_event, candidate_event)
+        ],
     )
     oracle_wall = _ratio(
-        baseline_wall, [min(b, c) for b, c in zip(baseline_wall, candidate_wall)]
+        baseline_wall,
+        [
+            oracle(chunk, b, c)
+            for chunk, b, c in zip(chunks, baseline_wall, candidate_wall)
+        ],
     )
     thresholds = []
     for threshold in THRESHOLDS:
@@ -71,7 +91,8 @@ def analyse(record: dict) -> dict:
         for chunk, be, ce, bw, cw in zip(
             chunks, baseline_event, candidate_event, baseline_wall, candidate_wall
         ):
-            use_candidate = bool(chunk.get("eligible")) and int(chunk["end"]) >= threshold
+            lc_max = int(chunk["end"])
+            use_candidate = bool(chunk.get("eligible")) and lc_max >= threshold
             selected_event.append(ce if use_candidate else be)
             selected_wall.append(cw if use_candidate else bw)
         thresholds.append(
@@ -82,12 +103,22 @@ def analyse(record: dict) -> dict:
             }
         )
     parity = next(
-        (row["end"] for row in rows if row["eligible"] and row["wall_speedup"] >= 1.0),
+        (
+            row["lc_max"]
+            for row in rows
+            if row["eligible"] and row["wall_speedup"] >= 1.0
+        ),
         None,
     )
+    dispatch_mix: dict[str, int] = {}
+    for row in rows:
+        dispatch_mix[row["dispatch_path"]] = (
+            dispatch_mix.get(row["dispatch_path"], 0) + 1
+        )
     return {
         "event": "dispatch_analysis",
         "source": "measured aggregate chunks; analysis only, not a new run",
+        "dispatch_mix": dispatch_mix,
         "measured_event_speedup": measured_event,
         "measured_wall_speedup": measured_wall,
         "oracle_min_dispatch_event_speedup": oracle_event,
@@ -98,11 +129,73 @@ def analyse(record: dict) -> dict:
     }
 
 
+def self_test() -> int:
+    checks = 0
+    failures = 0
+
+    def check(name: str, condition: bool) -> None:
+        nonlocal checks, failures
+        checks += 1
+        if condition:
+            print(f"PASS {name}")
+        else:
+            failures += 1
+            print(f"FAIL {name}")
+
+    def chunk(index, end, eligible, baseline, candidate):
+        return {
+            "id": f"c{index}",
+            "chunk_index": index,
+            "start": end - 1000,
+            "end": end,
+            "eligible": eligible,
+            "candidate_schedule": "per_row_identity" if eligible else "none",
+            "baseline_median_us": baseline,
+            "candidate_effective_median_us": candidate,
+            "baseline_wall_median_us": baseline,
+            "candidate_wall_median_us": candidate,
+        }
+
+    record = {
+        "chunks": [
+            chunk(0, 50_000, False, 10.0, 10.0),
+            chunk(1, 70_000, True, 20.0, 25.0),
+            chunk(2, 80_000, True, 30.0, 15.0),
+        ]
+    }
+    report = analyse(record)
+    check(
+        "measured_wall",
+        abs(report["measured_wall_speedup"] - 60.0 / 50.0) < 1e-12,
+    )
+    check(
+        "oracle_excludes_ineligible",
+        abs(report["oracle_min_dispatch_wall_speedup"] - 60.0 / 45.0) < 1e-12,
+    )
+    thresholds = {row["min_lc"]: row for row in report["thresholds"]}
+    check(
+        "threshold_70k",
+        abs(thresholds[70_000]["wall_speedup"] - 60.0 / 50.0) < 1e-12,
+    )
+    check(
+        "threshold_80k",
+        abs(thresholds[80_000]["wall_speedup"] - 60.0 / 45.0) < 1e-12,
+    )
+    check("parity_lc", report["wall_parity_lc"] == 80_000)
+    print(f"{checks - failures}/{checks} dispatch-analysis checks passed")
+    return 0 if failures == 0 else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--aggregate", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--aggregate", type=Path, default=None)
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if args.aggregate is None or args.out is None:
+        parser.error("--aggregate and --out are required unless --self-test")
     text = args.aggregate.read_text(encoding="utf-8").strip()
     record = json.loads(text.splitlines()[-1])
     report = analyse(record)

@@ -23,7 +23,7 @@ gate.
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
 | Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables, and the C550 `E_baseline_oracle`/tolerance. The C550 target wheel is not installed on the C500 host |
-| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order, round-7 code `251d5745`): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Round 10 added the two-dimensional bucket-window tile: it is correct but 1.1896 wall (kernel 2,336.5 us, schedule 996.4 us), so the bucket sort + permutation overhead exceeds the ~18% kernel gain; the final-code identity per-row tail is 1.5548 wall / 1.5653 event. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; ~3.75 TB/s is the sustained L2 read demand at the 1.5x aggregate target, a target-demand estimate rather than a measured hardware ceiling. Roofline: copy 1,360–1,436 GB/s, K-load-only floor 1.21–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
+| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order, round-7 code `251d5745`): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Round 10 added the two-dimensional bucket-window tile: it is correct but 1.1896 wall (kernel 2,336.5 us, schedule 996.4 us), so the bucket sort + permutation overhead exceeds the ~18% kernel gain, and its production 16-chunk aggregate is **0.6931 wall** because the sorts grow to ~10.3 ms per 8,368-row chunk; the final-code identity per-row tail is 1.5548 wall / 1.5653 event (7-trial winner 1.5561 wall); the 16-chunk production `lc>=70k` dispatch is 1.3457 wall, already at the oracle bound and below 1.5. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; ~3.75 TB/s is the sustained L2 read demand at the 1.5x aggregate target, a target-demand estimate rather than a measured hardware ceiling. Roofline: copy 1,360–1,436 GB/s, K-load-only 1.21–1.35 ms measured with L2 reuse (not a pure HBM floor), full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
@@ -735,8 +735,10 @@ scripts/check_results.py bench/results.jsonl  -> PASS
 
 Round 10 implemented the remaining design: a bucket-sorted per-row K window
 (`bucket_shift=8`, 256 KV blocks = 2,048 positions = 256 KiB) with q loaded
-once per row per BN window, tile-major launch order so every row processes
-the same bucket before moving on, and a separate candidate-order permutation
+once per row per BN window, tile-major launch order so each row processes its
+bucket-rank window before moving on (cross-row K reuse is exact only when
+bucket occupancy aligns; the independent synthetic tables used here align
+partially, mean Jaccard ~0.56), and a separate candidate-order permutation
 (rank gather). The inverse permutation is a second `argsort` (384.8 us) after
 a direct scatter measured 1,006.8 us; the gather permutation is 223.9 us and
 a segment scatter is 4,188.0 us, both rejected.
@@ -796,6 +798,129 @@ plan `e0c23a97…`; `dispatch_analysis.json` sha256 `331eb9f1…324b5`;
 manifest `SHA256SUMS` sha256 `b7ff5f0a…72a8`) and
 `runs/c500_smoke/roofline_r10/` (JSON sha256 `9a51f782…0baf`; manifest
 `f96741b7…af2d`). The tail manifest is `bac2045e…f93d`.
+
+## Round 11 — per-row grid, production dispatch, window aggregate
+
+Round 11 closes the round-10 evidence gaps on final code (task hash
+`9809affc…`): the identity per-row tuning grid, the host-side
+`KDA_CANDIDATE_MIN_LC=70,000` performance dispatch, the window 16-chunk
+aggregate with end-to-end traffic, and the cross-row bucket-alignment /
+BN-tile-vs-bucket model correction.
+
+### Identity per-row tuning grid (final code, 3 trials)
+
+16 configs on the frozen 131K tail, GPU 5, 256 stratified rows. Event
+speedups: BM=4/BN=256/w4/s1 **1.5638** (2,545.9 us), BM=8/BN=256 **1.5542**,
+BM=2 **1.5153**, BM=1 **1.4502**, warps 8 **0.9421**, BM=8/BN=64
+**0.8003**, warps 2 **0.7018**, BM=2/BN=512 **0.6798**, BM=4/BN=512
+**0.5988**, BM=8/BN=128/s2 **0.5927**, BN=128/s3 **0.5815**, BN=128/s2
+**0.5754**, BM=4/BN=64/s2 **0.5657**. BN=256 stages 2/3 fail with
+`Required 98304 > 65536` shared memory; BN=1024 fails with
+`Required 131072 > 65536`. The winner is unchanged; its 7-trial rerun is
+event **1.5616** / wall **1.5561** (candidate 2,539.5 us, `max_abs 0.125`).
+Evidence `runs/c500_smoke/tail_r10_identity_grid/` (manifest
+`5e27e55d…d163e`) and `runs/c500_smoke/tail_r11_winner/` (JSONL
+`c8160955…a736a`, manifest `b1de88b1…8106`).
+
+### Production dispatch aggregate (final code, 7 trials)
+
+`KDA_CANDIDATE_MIN_LC=70,000` (host-side scalar `lc_max`, with the hard
+`candidate_eligible` guard kept separate) marks 8/16 chunks and 64,128 rows
+candidate: c00–c02 are `fallback_ineligible`, c03–c07 are
+`fallback_dispatch` (hard-eligible but below the threshold), and c08–c15 run
+the candidate. Measured aggregate: event **1.346492** / wall **1.345747**
+(target 1.5, `meets_target=false`, PARTIAL, non-deploy C500, task
+`9809affc…`, plan `28f8b3ef…`).
+
+Per-regime wall times (microseconds) and wall speedup:
+
+| chunk | lc_max | path | baseline wall | chosen wall | wall S |
+|---:|---:|---|---:|---:|---:|
+| 0 | 8,368 | fallback_ineligible | 2,651.6 | 2,624.5 | 1.0103 |
+| 1 | 16,736 | fallback_ineligible | 4,858.0 | 4,878.3 | 0.9958 |
+| 2 | 25,104 | fallback_ineligible | 9,115.9 | 9,208.1 | 0.9900 |
+| 3 | 33,472 | fallback_dispatch | 12,012.9 | 12,096.9 | 0.9931 |
+| 4 | 41,840 | fallback_dispatch | 11,726.1 | 11,750.7 | 0.9979 |
+| 5 | 50,208 | fallback_dispatch | 17,937.4 | 17,877.0 | 1.0034 |
+| 6 | 58,576 | fallback_dispatch | 14,379.4 | 14,405.2 | 0.9982 |
+| 7 | 66,944 | fallback_dispatch | 18,678.8 | 18,706.8 | 0.9985 |
+| 8 | 75,312 | candidate | 26,835.4 | 19,863.5 | 1.3510 |
+| 9 | 83,680 | candidate | 20,356.7 | 19,934.5 | 1.0212 |
+| 10 | 92,048 | candidate | 32,777.4 | 20,136.0 | 1.6278 |
+| 11 | 100,416 | candidate | 35,725.5 | 20,172.8 | 1.7710 |
+| 12 | 108,784 | candidate | 26,549.6 | 20,244.9 | 1.3114 |
+| 13 | 117,152 | candidate | 41,625.0 | 20,318.7 | 2.0486 |
+| 14 | 125,520 | candidate | 34,827.3 | 20,407.3 | 1.7066 |
+| 15 | 131,072 | candidate | 21,269.6 | 13,577.6 | 1.5665 |
+
+The eight candidate chunks run at weighted wall speedup **1.5516**, while
+the plan work model requires S **1.8214**
+(`eligible_work / (full_work/1.5 - ineligible_work)`) to reach the 1.5
+aggregate, so the production dispatch misses. The analysis of the same
+record confirms the bound: oracle min-dispatch wall **1.346772**,
+`lc >= 70,000` wall **1.346772** (50k/60k identical), `lc >= 80,000`
+1.309657, 90k 1.307475, 100k 1.245350, 110k 1.150806; wall parity
+`lc=75,312`. The measured dispatch already realizes the oracle, and no `lc`
+threshold reaches 1.5. Evidence
+`runs/c500_smoke/aggregate_r11_dispatch/` (JSONL sha256
+`47964bc4…96a68`, plan `28f8b3ef…`, `dispatch_analysis.json` sha256
+`8585e9f4…5e2f1`, manifest `4ac0321e…d5cb1`).
+
+### Window aggregate (final code, 7 trials)
+
+Frozen hard-gate plan (13 eligible chunks, 105,968 rows), window
+BM=8/BN=256/w4/s1, `KDA_CANDIDATE_MIN_LC=0`, 7 trials/256 stratified.
+Aggregate event **0.692260** / wall **0.693067** (PARTIAL, non-deploy C500,
+task `9809affc…`, plan `e0c23a97…`). The 13 window chunks run at weighted
+wall S **0.6822**; the per-chunk schedule is ~10.3 ms (7.1 ms on the
+5,552-row last chunk) because the two per-row sorts scale with rows, and
+the kernel is 23,187.7–28,560.1 us (effective 33,476.9–38,914.6 us)
+against baselines of 12,094.5–41,544.2 us. The 1,024-row tail's 1.19 does
+not extrapolate: the end-to-end window path is a measured rejection, worse
+than the identity per-row aggregate 1.2416.
+
+Window traffic (`work_model.window_traffic`): 204,076,194 entries; q
+logical **27,778,875,392 B** (one 4 KiB q load per row per 256-block
+window, 64 windows/row), q table 434,044,928 B does not fit the 8 MiB L2
+and is modeled as per-tile HBM (q HBM model 27,778,875,392 B); k logical
+**208,974,022,656 B**, k unique/HBM **138,919,936 B** (sweep of
+262,144-byte buckets); permutation 13,889,437,696 B, sorted store
+6,944,718,848 B. The BN K tile **32,768 B** and bucket **262,144 B** are
+recorded separately. Evidence `runs/c500_smoke/aggregate_r10_window/`
+(JSONL sha256 `475440b8…5c5bc`, log `bae527fc…13236d`, plan
+`e0c23a97…`, manifest `b5b47e7b…d11dec`).
+
+### Baseline medians reproduced (final code, 7 trials)
+
+The non-monotonic baseline medians reproduce: c12 **26,549.6**, c13
+**41,625.0**, c14 **34,827.3** us in the 7-trial dispatch aggregate, versus
+the round-10 identity aggregate 26,486.8 / 41,586.7 / 34,673.9 (within
+0.4%); c15 is 21,269.6 vs 21,238.8. The oracle bound is therefore
+record-specific but reproducible, and the dispatch verdict does not depend
+on it: the measured dispatch is 1.345747. The five `fallback_dispatch`
+chunks (c03–c07) stay within ±0.7% of the deployed baseline, and c09 (a
+candidate chunk just above the threshold) is 1.02x, so the threshold
+choice is not hiding a regression; the candidate only wins consistently
+above `lc ~75,312`.
+
+### Cross-row alignment and K-window size
+
+`bench/candidate_index.window_alignment` on deterministic tables: an aligned
+table (all rows identical) gives 64/64 exact windows and Jaccard 1.0; the
+adapter-like independent draw (1,024 rows × 2,048 blocks from 16,384)
+gives **0/64 exact windows**, mean pairwise **Jaccard 0.5622**, **1.9511
+buckets per row-window**, and **5.5625 distinct buckets** in the window
+union (64-row table: 0.5452 / 1.9568 / 4.6719). The model and docs now say
+“within-row bucket grouping; cross-row sharing only when bucket occupancy
+aligns; independent synthetic overlap is partial”, not exact sharing.
+
+The 32 KiB **BN K tile** (`bn*128` bytes = 32 blocks × 8 × 128 at BN=256) is
+recorded separately from the 256 KiB **bucket**
+(`bucket_blocks*8*128`); `_window_traffic` uses the bucket bytes for the
+modeled K HBM sweep and records both `bn_k_bytes` and `bucket_k_bytes`.
+The `bucket_shift=None` path now sorts by raw block id with padding last and
+has behavioral tests; the public `validate_window_schedule` checks the
+`rank_of_col`/`order` bijection inverse.
 
 ## Remaining blockers
 

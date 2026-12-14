@@ -162,10 +162,13 @@ def build_window_schedule(
 
     The kernel launch is tile-major (``blockIdx.x`` is the row group,
     ``blockIdx.y`` the BN window), so every row processes window ``j`` before
-    window ``j+1``. Sorting each row by ``block >> bucket_shift`` makes window
-    ``j`` cover the same KV region for every row, which is what lets the K
-    window stay in L2 across rows. ``bucket_shift=None`` sorts by the raw
-    block id instead.
+    window ``j+1``. Sorting each row by ``block >> bucket_shift`` groups that
+    row's candidates into the same bucket-rank order; cross-row K reuse is
+    exact only when every row has the same bucket occupancy. Independent
+    synthetic block tables align partially (measured mean row-to-row Jaccard
+    ~0.60 over 1,024 rows), so the measured gain is within-row bucket grouping
+    plus partial cross-row overlap, not exact sharing. ``bucket_shift=None``
+    sorts by the raw block id instead (padding still last).
 
     Returns the kernel schedule ``(sorted_blocks, order)`` where ``order[j]``
     is the original block column of sorted column ``j``, plus
@@ -191,7 +194,11 @@ def build_window_schedule(
     rows, n_blocks = blocks.shape
     device = blocks.device
     if bucket_shift is None:
-        key = blocks
+        max_block = int(blocks.max()) if blocks.numel() else -1
+        sentinel = max_block + 1 if max_block >= 0 else 1
+        key = torch.where(
+            blocks >= 0, blocks, torch.full_like(blocks, sentinel)
+        )
     else:
         bucket = torch.div(blocks, 1 << bucket_shift, rounding_mode="floor")
         # Padding must land after the valid prefix; a per-row sentinel also
@@ -233,10 +240,10 @@ def build_window_schedule_with_timing(
     return schedule, float(start.elapsed_time(end) * 1000.0)
 
 
-def _validate_window_schedule(
+def validate_window_schedule(
     blocks: torch.Tensor,
     window: dict,
-) -> tuple[tuple[torch.Tensor, torch.Tensor], torch.Tensor, int]:
+) -> dict:
     if not isinstance(window, dict):
         raise ValueError("window schedule must be a dict")
     required = {
@@ -251,22 +258,7 @@ def _validate_window_schedule(
     if missing:
         raise ValueError(f"window schedule missing {sorted(missing)}")
     sorted_blocks, order = _validate_schedule(blocks, window["schedule"])
-    rank_of_col = window["rank_of_col"]
-    expected_shape = tuple(blocks.shape)
-    if not isinstance(rank_of_col, torch.Tensor):
-        raise ValueError("window rank_of_col must be a tensor")
-    if tuple(rank_of_col.shape) != expected_shape:
-        raise ValueError(
-            f"window rank_of_col shape {tuple(rank_of_col.shape)} != {expected_shape}"
-        )
-    if rank_of_col.dtype != torch.int32:
-        raise ValueError(f"window rank_of_col must be int32, got {rank_of_col.dtype}")
-    if not rank_of_col.is_contiguous():
-        raise ValueError("window rank_of_col must be contiguous")
-    if rank_of_col.device != blocks.device:
-        raise ValueError(
-            f"window rank_of_col device {rank_of_col.device} != {blocks.device}"
-        )
+    _validate_rank_of_col(blocks, window["rank_of_col"], order=order)
     if int(window["rows"]) != int(blocks.shape[0]):
         raise ValueError("window schedule row count mismatch")
     if int(window["n_blocks"]) != int(blocks.shape[1]):
@@ -277,7 +269,7 @@ def _validate_window_schedule(
         raise ValueError("window bucket_shift must be -1 or non-negative")
     if bucket_shift >= 0 and bucket_blocks != 1 << bucket_shift:
         raise ValueError("window bucket_blocks does not match bucket_shift")
-    return (sorted_blocks, order), rank_of_col, bucket_shift
+    return window
 
 
 def _cdiv(value: int, divisor: int) -> int:
@@ -879,6 +871,7 @@ def _check_block_tiling(dot_m: int) -> None:
 def _validate_rank_of_col(
     blocks: torch.Tensor,
     rank_of_col: torch.Tensor | None,
+    order: torch.Tensor | None = None,
 ) -> torch.Tensor:
     if rank_of_col is None:
         raise ValueError("sorted-output mode needs rank_of_col")
@@ -896,6 +889,23 @@ def _validate_rank_of_col(
         raise ValueError(
             f"rank_of_col device {rank_of_col.device} != {blocks.device}"
         )
+    if order is not None:
+        if (
+            not isinstance(order, torch.Tensor)
+            or tuple(order.shape) != tuple(blocks.shape)
+            or order.dtype != torch.int32
+            or order.device != blocks.device
+        ):
+            raise ValueError("rank_of_col inverse check needs the int32 order")
+        expected = torch.arange(
+            blocks.shape[1], dtype=torch.int32, device=blocks.device
+        ).expand_as(rank_of_col)
+        if not torch.equal(
+            torch.gather(rank_of_col, 1, order.to(torch.int64)), expected
+        ):
+            raise ValueError(
+                "rank_of_col is not the inverse of the sorted block order"
+            )
     return rank_of_col
 
 
@@ -994,7 +1004,9 @@ def candidate_scores_int8(
             schedule = build_candidate_schedule(blocks)
     sorted_blocks, slot_index = _validate_schedule(blocks, schedule)
     if mode == "window" or out_sorted:
-        rank_of_col = _validate_rank_of_col(blocks, rank_of_col)
+        rank_of_col = _validate_rank_of_col(
+            blocks, rank_of_col, order=slot_index
+        )
     if rows == 0 or width == 0:
         return out
     if out_sorted:
@@ -1106,7 +1118,9 @@ def make_candidate_launcher(
             schedule = build_candidate_schedule(blocks)
     sorted_blocks, slot_index = _validate_schedule(blocks, schedule)
     if mode == "window" or out_sorted:
-        rank_of_col = _validate_rank_of_col(blocks, rank_of_col)
+        rank_of_col = _validate_rank_of_col(
+            blocks, rank_of_col, order=slot_index
+        )
     if rows == 0 or width == 0:
         return lambda: None
     if out_sorted:

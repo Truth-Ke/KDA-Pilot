@@ -227,10 +227,12 @@ def window_block_schedule(
 ) -> dict:
     """Per-row bucket-aligned block order for the two-dimensional K window.
 
-    Every row is sorted by ``block >> bucket_shift`` (padding last), so the
-    same rank window covers the same KV region for every row. ``order`` is
-    rank -> original block column and ``rank_of_col`` its inverse; the latter
-    drives the candidate-order permutation of the sorted score buffer.
+    Every row is sorted by ``block >> bucket_shift`` (padding last), so rank
+    window ``j`` follows the same bucket-rank order for every row. Cross-row
+    K reuse is exact only when bucket occupancy aligns; independent tables
+    overlap partially (see :func:`window_alignment`). ``order`` is rank ->
+    original block column and ``rank_of_col`` its inverse; the latter drives
+    the candidate-order permutation of the sorted score buffer.
     """
     if bucket_shift is not None and (
         not isinstance(bucket_shift, int)
@@ -246,17 +248,20 @@ def window_block_schedule(
         raise ValueError("all block rows must have the same length")
     real = [block for row in blocks_rows for block in row if block >= 0]
     if bucket_shift is None:
-        sentinel = 0
+        sentinel = (max(real) + 1) if real else 1
     else:
         sentinel = (max(real) >> bucket_shift) + 1 if real else 1
     sorted_blocks = []
     order = []
     rank_of_col = []
     for blocks_row in blocks_rows:
-        keys = [
-            (block >> bucket_shift) if block >= 0 else sentinel
-            for block in blocks_row
-        ]
+        if bucket_shift is None:
+            keys = [block if block >= 0 else sentinel for block in blocks_row]
+        else:
+            keys = [
+                (block >> bucket_shift) if block >= 0 else sentinel
+                for block in blocks_row
+            ]
         row_order = sorted(range(n_blocks), key=lambda col: (keys[col], col))
         row_rank = [0] * n_blocks
         for rank, col in enumerate(row_order):
@@ -272,6 +277,77 @@ def window_block_schedule(
         "bucket_blocks": 0 if bucket_shift is None else 1 << bucket_shift,
         "rows": rows,
         "n_blocks": n_blocks,
+    }
+
+
+def window_alignment(
+    blocks_rows: list[list[int]],
+    bucket_shift: int | None = 8,
+    bn: int = 256,
+    block_size: int = BLOCK_SIZE,
+) -> dict:
+    """Measure how well one BN rank window aligns buckets across rows.
+
+    Each row is sorted independently by bucket, so rank window ``j`` does not
+    necessarily cover the same bucket ids for every row. For every window this
+    reports the exact-set count (all rows have the same bucket set), the mean
+    pairwise Jaccard, the mean buckets per row-window, and the mean distinct
+    buckets in the window's union. Padding (``-1``) is excluded from the sets.
+    """
+    if not isinstance(bn, int) or isinstance(bn, bool) or bn <= 0:
+        raise ValueError(f"bn must be a positive int, got {bn!r}")
+    if bn % block_size:
+        raise ValueError(f"bn {bn} is not a multiple of block_size {block_size}")
+    if not blocks_rows:
+        raise ValueError("blocks_rows must be non-empty")
+    blocks_per_window = bn // block_size
+    schedule = window_block_schedule(blocks_rows, bucket_shift)
+    n_blocks = schedule["n_blocks"]
+    rows = len(blocks_rows)
+    n_windows = _ceil_div(n_blocks, blocks_per_window)
+    if bucket_shift is None:
+        bucket_of = lambda block: block  # noqa: E731 - tiny local selector
+    else:
+        bucket_of = lambda block: block >> bucket_shift  # noqa: E731
+
+    exact_windows = 0
+    jaccards: list[float] = []
+    row_spans: list[int] = []
+    distinct: list[int] = []
+    for window in range(n_windows):
+        start = window * blocks_per_window
+        end = min(n_blocks, start + blocks_per_window)
+        row_sets = []
+        for row in range(rows):
+            segment = schedule["sorted_blocks"][row][start:end]
+            row_sets.append({bucket_of(block) for block in segment if block >= 0})
+        union = set().union(*row_sets)
+        distinct.append(len(union))
+        row_spans.extend(len(buckets) for buckets in row_sets)
+        for left in range(rows):
+            for right in range(left + 1, rows):
+                a = row_sets[left]
+                b = row_sets[right]
+                joined = a | b
+                jaccards.append(1.0 if not joined else len(a & b) / len(joined))
+        if all(buckets == row_sets[0] for buckets in row_sets[1:]):
+            exact_windows += 1
+    return {
+        "rows": rows,
+        "n_blocks": n_blocks,
+        "bn": int(bn),
+        "blocks_per_window": int(blocks_per_window),
+        "n_windows": int(n_windows),
+        "exact_windows": int(exact_windows),
+        "exact_fraction": exact_windows / n_windows if n_windows else 0.0,
+        "mean_jaccard": sum(jaccards) / len(jaccards) if jaccards else 0.0,
+        "mean_buckets_per_row_window": (
+            sum(row_spans) / len(row_spans) if row_spans else 0.0
+        ),
+        "mean_distinct_buckets_per_window": (
+            sum(distinct) / len(distinct) if distinct else 0.0
+        ),
+        "bucket_shift": -1 if bucket_shift is None else int(bucket_shift),
     }
 
 

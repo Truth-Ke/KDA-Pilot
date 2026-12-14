@@ -198,6 +198,21 @@ def _lint_result(record: dict) -> list[str]:
         problems.append("result record needs a boolean fallback")
     if fallback is True and headline is True:
         problems.append("fallback row must not be headline")
+    dispatch_path = record.get("candidate_dispatch_path")
+    if dispatch_path is not None:
+        if dispatch_path not in {
+            "candidate",
+            "fallback_dispatch",
+            "fallback_ineligible",
+            "fallback_plan",
+            "unknown",
+        }:
+            problems.append(f"invalid candidate_dispatch_path {dispatch_path!r}")
+        hard = record.get("candidate_hard_eligible")
+        if dispatch_path == "candidate" and hard is False:
+            problems.append("candidate dispatch path requires hard eligibility")
+        if dispatch_path == "fallback_ineligible" and hard is True:
+            problems.append("fallback_ineligible path requires hard ineligibility")
     if status == "PASSED":
         for key in ("baseline", "candidate", "baseline_wall", "candidate_wall"):
             value = record.get(key)
@@ -436,6 +451,38 @@ def _lint_aggregate(record: dict) -> list[str]:
                 problems.append(f"aggregate chunk[{index}] is not PASSED")
             if not isinstance(chunk.get("rows"), int):
                 problems.append(f"aggregate chunk[{index}] needs integer rows")
+    if isinstance(chunks, list) and any(
+        isinstance(chunk, dict) and chunk.get("candidate_schedule") == "window"
+        for chunk in chunks
+    ):
+        work_model = record.get("work_model")
+        window = (
+            work_model.get("window_traffic")
+            if isinstance(work_model, dict)
+            else None
+        )
+        if not isinstance(window, dict):
+            problems.append(
+                "aggregate with window chunks needs work_model.window_traffic"
+            )
+        else:
+            for key in (
+                "q_logical_bytes_total",
+                "q_hbm_modeled_bytes",
+                "k_unique_bytes",
+                "k_hbm_modeled_bytes",
+                "permute_bytes_total",
+                "sorted_store_bytes_total",
+            ):
+                value = window.get(key)
+                if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                    problems.append(
+                        f"window_traffic needs a positive integer {key}"
+                    )
+            for key in ("k_window_bytes", "bucket_k_bytes", "bn_k_bytes"):
+                value = window.get(key)
+                if not isinstance(value, list) or not value:
+                    problems.append(f"window_traffic needs a non-empty {key} list")
     plan = record.get("plan")
     if not isinstance(plan, dict):
         problems.append("aggregate needs a plan object")
@@ -468,11 +515,38 @@ def _lint_aggregate(record: dict) -> list[str]:
                 problems.append("production aggregate must have 16 chunks")
             if total_rows != 131072:
                 problems.append("production aggregate must cover 131,072 rows")
+            eligible_chunks = plan.get("eligible_chunks")
+            eligible_rows = plan.get("eligible_rows")
+            if (
+                not isinstance(eligible_chunks, int)
+                or isinstance(eligible_chunks, bool)
+                or not 0 <= eligible_chunks <= chunk_count
+            ):
+                problems.append("production plan needs integer eligible_chunks")
+            if (
+                not isinstance(eligible_rows, int)
+                or isinstance(eligible_rows, bool)
+                or not 0 <= eligible_rows <= total_rows
+            ):
+                problems.append("production plan needs integer eligible_rows")
             for source, name in ((plan, "plan"), (work_model, "work_model")):
-                if source.get("eligible_chunks") != 13:
-                    problems.append(f"production {name} must have 13 eligible chunks")
-                if source.get("eligible_rows") != 105968:
-                    problems.append(f"production {name} must have 105,968 eligible rows")
+                if source.get("eligible_chunks") != eligible_chunks:
+                    problems.append(
+                        f"production {name}.eligible_chunks does not match plan"
+                    )
+                if source.get("eligible_rows") != eligible_rows:
+                    problems.append(
+                        f"production {name}.eligible_rows does not match plan"
+                    )
+            chunk_eligible = sum(
+                1
+                for chunk in chunks
+                if isinstance(chunk, dict) and chunk.get("eligible") is True
+            )
+            if chunk_eligible != eligible_chunks:
+                problems.append(
+                    "production plan.eligible_chunks does not match chunk flags"
+                )
         if (
             record.get("gate_status") == "PASS"
             and plan.get("production") is not True
@@ -692,6 +766,7 @@ def _valid_aggregate() -> dict:
             "id": f"c{index}",
             "status": "PASSED",
             "speedup": 2.0,
+            "eligible": index >= 3,
             "rows": 5552 if index == 15 else 8368,
             "run_id": f"{index:02x}" * 16,
         }
@@ -758,6 +833,44 @@ def self_test() -> int:
     check("valid_gpu_measured", not lint_record(gpu))
     check("valid_summary", not lint_record(summary))
     check("valid_aggregate", not lint_record(aggregate))
+
+    window_aggregate = copy.deepcopy(aggregate)
+    window_aggregate["chunks"][0]["candidate_schedule"] = "window"
+    window_aggregate["work_model"]["window_traffic"] = {
+        "q_logical_bytes_total": 1,
+        "q_hbm_modeled_bytes": 1,
+        "k_unique_bytes": 1,
+        "k_hbm_modeled_bytes": 1,
+        "permute_bytes_total": 1,
+        "sorted_store_bytes_total": 1,
+        "k_window_bytes": [262144],
+        "bucket_k_bytes": [262144],
+        "bn_k_bytes": [32768],
+    }
+    check("valid_window_aggregate", not lint_record(window_aggregate))
+    missing_window_traffic = copy.deepcopy(window_aggregate)
+    missing_window_traffic["work_model"].pop("window_traffic")
+    check(
+        "window_aggregate_needs_traffic",
+        bool(lint_record(missing_window_traffic)),
+    )
+    missing_bucket = copy.deepcopy(window_aggregate)
+    missing_bucket["work_model"]["window_traffic"].pop("bucket_k_bytes")
+    check("window_traffic_needs_bucket_bytes", bool(lint_record(missing_bucket)))
+
+    dispatch_aggregate = copy.deepcopy(aggregate)
+    for index in range(3, 8):
+        dispatch_aggregate["chunks"][index]["eligible"] = False
+    for source in (dispatch_aggregate["plan"], dispatch_aggregate["work_model"]):
+        source["eligible_chunks"] = 8
+        source["eligible_rows"] = 64_128
+    check("valid_dispatch_aggregate", not lint_record(dispatch_aggregate))
+    dispatch_mismatch = copy.deepcopy(dispatch_aggregate)
+    dispatch_mismatch["work_model"]["eligible_chunks"] = 13
+    check(
+        "dispatch_eligible_chunks_must_match",
+        bool(lint_record(dispatch_mismatch)),
+    )
 
     non_deploy_miss = copy.deepcopy(aggregate)
     non_deploy_miss["evidence_class"] = "non_deploy"

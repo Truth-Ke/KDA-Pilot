@@ -1610,3 +1610,179 @@ Evidence: `runs/c500_smoke/aggregate_r10_ident/` (JSONL sha256
 `dispatch_analysis.json` sha256 `331eb9f1…324b5`, manifest `b7ff5f0a…72a8`)
 and `runs/c500_smoke/roofline_r10/` (JSON sha256 `9a51f782…0baf`, log,
 manifest `f96741b7…af2d`). Tail manifest `bac2045e…f93d`.
+
+---
+
+# Round 11 — per-row grid, production dispatch, window aggregate
+
+## Re-anchor and contract
+
+Read order: `.humanize/kernel-agent/refined-plan.md`,
+`.humanize/rlcr/2026-12-14_15-50-07/goal-tracker.md` (v23), the round-10
+review, and `.humanize/bitlesson.md`. Contract:
+`.humanize/rlcr/2026-12-14_15-50-07/round-11-contract.md` — one mainline
+objective (close the final-code per-row/dispatch/window evidence gaps),
+G-AC-5 + G-AC-4 targets, external C550 bundle and the non-monotonic baseline
+medians blocking, and the linter/P1/cleanup items queued. BitLesson selector
+returned the window/schedule, aggregate identity/coverage, measured-record,
+route-pin, and full-file evidence lessons.
+
+## Implementation
+
+- `bench/dispatch_policy.py` (stdlib): `DEFAULT_MIN_LC = 70,000` and
+  `dispatch_decision(lc_max, min_lc, hard_eligible, plan_fallback)` returning
+  `candidate` / `fallback_dispatch` / `fallback_ineligible` /
+  `fallback_plan`. No host sync; the decision uses the scalar `lc_max`.
+  `bench/test_dispatch_policy.py` 6/6 (66,944 fallback, 75,312 candidate,
+  70,000 boundary, hard guard separate, plan fallback, min_lc=0).
+- `bench/adapter.py`: computes `hard_eligible` with the contract guard, then
+  the performance policy; records `candidate_dispatch_path`,
+  `candidate_dispatch_min_lc`, `candidate_hard_eligible`; increments
+  `dispatch_fallback` for a performance fallback. `candidate_bn_k_bytes =
+  bn*128` (32 KiB at BN=256) and `candidate_bucket_k_bytes =
+  bucket_blocks*8*128` (256 KiB) are separate; `candidate_k_window_bytes`
+  aliases the bucket bytes.
+- `solution/candidate_scores.py`: public `validate_window_schedule` now
+  checks the schedule metadata and the `rank_of_col`/`order` bijection
+  inverse; the adapter calls it after the timed build. The
+  `bucket_shift=None` path sorts by raw block id with padding last.
+- `bench/candidate_index.py`: `window_alignment` measures exact windows,
+  pairwise Jaccard, buckets per row-window, and distinct buckets per window.
+  Deterministic 1,024-row independent draw: 0/64 exact, Jaccard 0.5622,
+  1.9511 buckets/row-window, 5.5625 distinct (64-row: 0.5452 / 1.9568 /
+  4.6719). Aligned table: 64/64 exact, Jaccard 1.0.
+- `bench/aggregate_consume.py`: work model now derives eligible
+  chunks/rows/work from the measured plan (a dispatch plan has fewer eligible
+  chunks), `_window_traffic` uses bucket bytes and records `bn_k_bytes` /
+  `bucket_k_bytes`; `bench/test_aggregate_run.py` drives a fake 2-chunk window
+  aggregate end to end and verifies the traffic fields, linter, and the
+  plan-derived required-operator-speedup field (22/22).
+- `scripts/check_results.py`: a production plan may have any consistent
+  eligible count (0..16); plan/work-model/chunk flags must agree. Aggregate
+  window chunks require `work_model.window_traffic` with positive q/K/permute
+  fields and non-empty byte lists (82/82).
+- `scripts/dispatch_analysis.py`: eligible-only oracle (ineligible chunks
+  keep the baseline), explicit `lc_max`, dispatch-path mix, self-test 5/5.
+- `scripts/window_calibration.py`: committed calibration artifact for the
+  inverse/permutation variants and the closure split.
+- Docs: cross-row sharing corrected to “within-row bucket grouping; partial
+  cross-row overlap (Jaccard ~0.56)”; BN K tile vs bucket separated;
+  `docs/results.md:26` K-load-only wording fixed.
+
+## Identity grid (final code `9809affc…`, 3 trials)
+
+16 configs on the frozen tail, 3 trials, 256 stratified, GPU 5; event
+speedups (candidate effective us in parentheses):
+
+```text
+BM=4 BN=256 w4 s1   1.5638 (2545.9)   <- winner
+BM=8 BN=256 w4 s1   1.5542 (2558.2)
+BM=2 BN=256 w4 s1   1.5153 (2635.3)
+BM=1 BN=256 w4 s1   1.4502 (2735.9)
+BM=4 BN=256 w8 s1   0.9421 (4225.8)
+BM=8 BN=64  w4 s1   0.8003 (4963.3)
+BM=4 BN=256 w2 s1   0.7018 (5692.4)
+BM=2 BN=512 w4 s1   0.6798 (5843.5)
+BM=4 BN=512 w4 s1   0.5988 (6656.3)
+BM=8 BN=128 w4 s2   0.5927 (6712.1)
+BM=4 BN=128 w4 s3   0.5815 (6899.7)
+BM=4 BN=128 w4 s2   0.5754 (6903.3)
+BM=4 BN=64  w4 s2   0.5657 (7012.4)
+```
+
+Compile/shared-memory outcomes: `BN=256 w4 s2` and `s3` fail with
+`OutOfResources: shared memory, Required: 98304, Hardware limit: 65536`;
+`BN=1024 w4 s1` fails with `Required: 131072`. The winner is unchanged:
+BM=4/BN=256/w4/s1. Seven-trial rerun: event **1.5616** / wall **1.5561**,
+candidate closure 2,539.5 us, `max_abs 0.125`, dispatch path `candidate`,
+hard eligible true, min_lc 70,000. Evidence
+`runs/c500_smoke/tail_r10_identity_grid/` (32 files, manifest
+`5e27e55d…d163e`) and `runs/c500_smoke/tail_r11_winner/` (JSONL
+`c8160955…a736a`, manifest `b1de88b1…8106`).
+
+## Dispatch aggregate
+
+`aggregate_consume.py --plan /tmp/r11_plan_dispatch.json
+--dispatch-min-lc 70000 --run --out /tmp/r11_aggregate_dispatch.jsonl
+--num-trials 7 --correctness-rows 256 --correctness-stratified`, GPU 5,
+`KDA_CANDIDATE_MIN_LC=70000`, per-row BM=4/BN=256/w4/s1:
+
+```text
+PLAN chunks=16 rows=131072 eligible=8 sha256=28f8b3ef…24a9
+AGGREGATE event 1.346492 wall 1.345747 target 1.5 meets=False PARTIAL
+work full 8,590,000,128 eligible 6,349,217,088 ineligible 2,240,783,040
+candidate_work 1,050,673,152 reduction 2.6098 required S 1.8214
+paths c00–c02 fallback_ineligible; c03–c07 fallback_dispatch; c08–c15 candidate
+eligible weighted wall S 1.5516 (239,966.4 / 154,655.2 us)
+```
+
+The first dispatch pass wrote `work_model.required_operator_speedup` as
+`candidate_work / denominator` (0.3014); the correct plan-derived value is
+`eligible_work / denominator` (1.8214). Fixed before committing, with a new
+`window_required_speedup_plan_derived` end-to-end check
+(`bench/test_aggregate_run.py` 22/22), and the aggregate was rerun from
+scratch (new run ids; 01:38–01:56). The run command, plan, log, 16 chunk
+records, and analysis are committed under
+`runs/c500_smoke/aggregate_r11_dispatch/` (JSONL sha256 `47964bc4…96a68`,
+plan `28f8b3ef…24a9`, `dispatch_analysis.json` sha256 `8585e9f4…5e2f1`,
+manifest `4ac0321e…d5cb1`). Post-hoc analysis: oracle min-dispatch wall
+1.346772; `lc>=50k/60k/70k` 1.346772, `80k` 1.309657, `90k` 1.307475,
+`100k` 1.245350, `110k` 1.150806; wall parity lc 75,312. The production
+dispatch is already at the oracle and no threshold reaches 1.5.
+
+## Window aggregate
+
+`aggregate_consume.py --plan /tmp/r11_window_plan.json --run --out
+/tmp/r11_aggregate_window.jsonl --num-trials 7 --correctness-rows 256
+--correctness-stratified`, GPU 5, window BM=8/BN=256/w4/s1,
+`KDA_CANDIDATE_MIN_LC=0`:
+
+```text
+PLAN chunks=16 rows=131072 eligible=13 sha256=e0c23a97…7788f
+AGGREGATE event 0.692260 wall 0.693067 target 1.5 meets=False PARTIAL
+eligible 13 chunks 105,968 rows; weighted wall S 0.6822
+schedule 10.3 ms/chunk (7.1 ms last chunk); kernel 23.2–28.6 ms
+work_model.window_traffic entries 204,076,194
+q logical/HBM 27,778,875,392 B (q table 434,044,928 B > 8 MiB L2)
+k logical 208,974,022,656 B; k unique/HBM 138,919,936 B
+permute 13,889,437,696 B; sorted store 6,944,718,848 B
+bn_k_bytes [32768]; bucket_k_bytes [262144]; bucket_shift 8
+```
+
+The 1,024-row tail's 1.19 does not extrapolate to production chunks: the
+per-row bucket sorts grow to ~10.3 ms per 8,368-row chunk, and the window
+kernel (23.2–28.6 ms) is already slower than most baselines before the
+schedule is added. This is the end-to-end rejection the round-10 tail
+needed. Evidence `runs/c500_smoke/aggregate_r10_window/` (JSONL sha256
+`475440b8…5c5bc`, log `bae527fc…13236d`, plan `e0c23a97…7788f`, manifest
+`b5b47e7b…d11dec`); the aggregate lints clean, 16 distinct chunk run ids,
+idle 0% after.
+
+## Baseline chunk medians
+
+The 7-trial dispatch rerun reproduces the round-10 non-monotonic baseline
+medians: c12 26,549.6 us (r10 26,486.8), c13 41,625.0 (41,586.7), c14
+34,827.3 (34,673.9), c15 21,269.6 (21,238.8), all within 0.4%. The oracle
+bound is record-specific but reproducible; the dispatch verdict is the
+measured 1.345747, not the oracle. Five fallback chunks c03–c07 stay within
+±0.7% of the deployed baseline.
+
+## Calibration
+
+`scripts/window_calibration.py` on GPU 5, code `9809affc…`, idle 0% before
+and after:
+
+```text
+bucket schedule total        1053.4 us
+scatter inverse              1036.8 us   (rejected)
+argsort inverse               383.5 us   (final builder)
+torch sort blocks             359.2 us
+gather permutation            225.2 us   (final)
+segment-scatter permutation  4187.8 us   (rejected)
+window closure               2303.5 us
+  _candidate_kernel          2075.8 us
+  _permute_candidate          207.4 us
+```
+
+Evidence `runs/c500_smoke/calibration_r11/` (JSON sha256
+`a8d5f784…f304bb`, log, manifest `b25080f7…5c90d`).

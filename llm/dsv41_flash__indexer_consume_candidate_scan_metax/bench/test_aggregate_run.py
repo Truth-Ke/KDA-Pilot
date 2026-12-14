@@ -74,6 +74,7 @@ identity = {
 }
 if not os.environ.get("FAKE_NO_HOSTNAME"):
     identity["hostname"] = hostname
+window = os.environ.get("FAKE_WINDOW") == "1"
 rows_out = [
     {"event": "provenance", **common, **identity},
     {
@@ -91,6 +92,21 @@ rows_out = [
         "correctness": {"ok": True},
         "correctness_rows": args.correctness_rows,
         "rows": int(row["shapes"]["rows"]),
+        "candidate_schedule": "window" if window else "per_row_identity",
+        "candidate_entries": 1000 if window else 0,
+        "candidate_bucket_shift": 8 if window else -1,
+        "candidate_n_tiles": 64 if window else 0,
+        "candidate_bm": 8 if window else 4,
+        "candidate_k_unique_bytes": 2 * 1024 * 1024 if window else 0,
+        "candidate_bucket_k_bytes": 256 * 1024 if window else 0,
+        "candidate_bn_k_bytes": 256 * 128 if window else 0,
+        "candidate_permute_bytes": (
+            2 * int(row["shapes"]["rows"]) * 16_384 * 4 if window else 0
+        ),
+        "candidate_width": 16_384 if window else 0,
+        "candidate_dispatch_path": "candidate",
+        "candidate_dispatch_min_lc": 70_000,
+        "candidate_hard_eligible": True,
     },
     {
         "event": "summary", **common, **identity,
@@ -163,6 +179,69 @@ def main() -> int:
         check("aggregate_lints_clean", not problems)
         if problems:
             print("  lint problems:", problems)
+
+        window_rows = aggregate_consume.chunk_workloads()[-2:]
+        window_plan = root / "window_plan.json"
+        window_plan.write_text(json.dumps(window_rows), encoding="utf-8")
+        os.environ["FAKE_WINDOW"] = "1"
+        try:
+            window_record = aggregate_consume.run_plan(
+                window_plan,
+                root / "aggregate_window.jsonl",
+                benchmark=fake,
+                correctness_rows=8,
+                timeout_seconds=120,
+            )
+        finally:
+            os.environ.pop("FAKE_WINDOW", None)
+        traffic = window_record.get("work_model", {}).get("window_traffic")
+        check("window_traffic_recorded", isinstance(traffic, dict))
+        rows_window = sum(row["shapes"]["rows"] for row in window_rows)
+        if isinstance(traffic, dict):
+            check(
+                "window_q_logical_once_per_row_tile",
+                traffic.get("q_logical_bytes_total") == rows_window * 64 * 4096,
+            )
+            check(
+                "window_q_hbm_per_tile",
+                traffic.get("q_hbm_modeled_bytes") == rows_window * 4096 * 64,
+            )
+            check(
+                "window_k_logical_entries",
+                traffic.get("k_logical_bytes_total") == 2_000 * 8 * 128,
+            )
+            check(
+                "window_k_hbm_bucket_sweep",
+                traffic.get("k_hbm_modeled_bytes") == 2 * 2 * 1024 * 1024,
+            )
+            check(
+                "window_bn_vs_bucket_bytes",
+                traffic.get("bucket_k_bytes") == [256 * 1024]
+                and traffic.get("bn_k_bytes") == [256 * 128],
+            )
+            check(
+                "window_permute_bytes",
+                traffic.get("permute_bytes_total")
+                == sum(
+                    2 * int(row["shapes"]["rows"]) * 16_384 * 4
+                    for row in window_rows
+                ),
+            )
+        check("window_aggregate_lints", not check_results.lint_record(window_record))
+        window_model = window_record.get("work_model", {})
+        expected_required = aggregate_consume.required_speedup_for_target(
+            window_model.get("full_work", 0),
+            window_model.get("ineligible_work", 0),
+            window_model.get("eligible_work", 0),
+        )
+        check(
+            "window_required_speedup_plan_derived",
+            abs(
+                window_model.get("required_operator_speedup", -1)
+                - expected_required
+            )
+            < 1e-9,
+        )
 
         # Second chunk on a different device must be refused.
         os.environ["FAKE_PCI_CHUNK1"] = "0000:3d:00.0"

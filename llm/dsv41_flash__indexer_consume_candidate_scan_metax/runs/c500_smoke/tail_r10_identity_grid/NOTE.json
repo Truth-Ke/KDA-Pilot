@@ -1,0 +1,19 @@
+{
+ "event": "round11_identity_grid_note",
+ "round": 11,
+ "code_hash": "9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7",
+ "gpu": "MetaX C500 physical GPU 5, NON-DEPLOY",
+ "workload": "tail_lc131k_m1024_b512m",
+ "settings": "KDA_CANDIDATE_SCHEDULE=per_row, KDA_CANDIDATE_SORTED=0, KDA_CANDIDATE_MIN_LC=70000, 3 trials, 256 stratified rows",
+ "configs": 16,
+ "outcome": {
+  "best": "BM=4 BN=256 warps=4 stages=1, event 1.5638, candidate 2545.9 us",
+  "runner_up": "BM=8 BN=256 warps=4 stages=1, event 1.5542",
+  "shared_memory_failures": [
+   "BN=256 warps=4 stages=2: Required 98304 > 65536",
+   "BN=256 warps=4 stages=3: Required 98304 > 65536",
+   "BN=1024 warps=4 stages=1: Required 131072 > 65536"
+  ],
+  "slower": "BN=64/128/512, warps 2/8, and BM 1/2 all below the BM=4/BN=256 one-stage median"
+ }
+}

@@ -1,0 +1,2 @@
+PLAN /tmp/r11_plan_dispatch.json chunks=16 rows=131072 eligible=8 sha256=28f8b3ef5235303c9c23191cfea17d419aeee743bee5eaf0f667526ddb3924a9
+AGGREGATE chunks=16 event_speedup=1.3465 wall_speedup=1.3457 target=1.5 meets=False evidence=non_deploy gpu_arch=C500 out=/tmp/r11_aggregate_dispatch.jsonl

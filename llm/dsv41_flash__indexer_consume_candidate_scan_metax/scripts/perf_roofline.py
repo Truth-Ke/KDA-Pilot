@@ -184,6 +184,15 @@ def _profiler_summary(launch, iterations: int = 3) -> list[dict]:
     return rows[:12]
 
 
+def _profiler_kernel_us(rows: list[dict], name: str) -> float:
+    """Per-call self device time for one profiler entry, or 0 if absent."""
+    for row in rows or []:
+        if row.get("name") == name:
+            calls = max(1, int(row.get("calls", 1)))
+            return float(row.get("self_device_us", 0.0)) / calls
+    return 0.0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", default=DEFAULT_WORKLOAD)
@@ -303,6 +312,7 @@ def main(argv=None) -> int:
     window_profiler = _profiler_summary(window_launch)
     window_entries = int((inputs["blocks"] >= 0).sum().item())
     window_n_tiles = (candidate_width + WINDOW_BN - 1) // WINDOW_BN
+    window_bn_bytes = WINDOW_BN * 128
     window_bytes = (1 << WINDOW_BUCKET_SHIFT) * 8 * 128
     window_buckets = (k_columns + window_bytes // 128 - 1) // (window_bytes // 128)
     window_traffic = {
@@ -320,6 +330,8 @@ def main(argv=None) -> int:
         "q_hbm_model": "q_table_per_tile",
         "bucket_shift": WINDOW_BUCKET_SHIFT,
         "k_window_bytes": window_bytes,
+        "bucket_k_bytes": window_bytes,
+        "bn_k_bytes": window_bn_bytes,
         "k_logical_bytes_total": window_entries * 8 * 128,
         "k_hbm_modeled_bytes": min(k_columns * 128, window_buckets * window_bytes),
         "k_unique_bytes": k_columns * 128,
@@ -560,7 +572,9 @@ def main(argv=None) -> int:
             "bm": WINDOW_BM,
             "bn": WINDOW_BN,
             "schedule_us": window_schedule_us,
-            "kernel_us": window_kernel_us,
+            "closure_us": window_kernel_us,
+            "compute_us": _profiler_kernel_us(window_profiler, "_candidate_kernel"),
+            "permute_us": _profiler_kernel_us(window_profiler, "_permute_candidate"),
             "effective_us": window_effective_us,
             "speedup_vs_baseline": window_speedup,
             "traffic_modeled_from_schedule": window_traffic,
@@ -579,6 +593,8 @@ def main(argv=None) -> int:
             "window_q_table_bytes": rows * 32 * 128,
             "window_q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
             "window_k_window_bytes": window_bytes,
+            "window_bucket_k_bytes": window_bytes,
+            "window_bn_k_bytes": window_bn_bytes,
             "window_k_window_fits_l2": window_bytes <= L2_BYTES,
         },
         "kernels": kernel_rows,

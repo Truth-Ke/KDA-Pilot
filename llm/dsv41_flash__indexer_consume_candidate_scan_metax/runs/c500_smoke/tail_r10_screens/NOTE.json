@@ -1,0 +1,9 @@
+{
+ "event": "round10_window_screen_note",
+ "round": 10,
+ "code_hash": "ac2d94b625352611bdeb898c3d5f301b92cb06c551df49bdeb66a5935620f99d",
+ "gpu": "MetaX C500 physical GPU 5, NON-DEPLOY",
+ "description": "Intermediate 3-trial window-mode tuning screens copied from the C500 container /tmp. These are round-10 code (hash above), not final round-11 evidence. Several BN=256 stages=2/3 rows are compile failures (shared memory 96 KiB > 64 KiB); the JSONL/log pair records them.",
+ "workload": "tail_lc131k_m1024_b512m",
+ "source": "/tmp/r10_tail_w*_{jsonl,log} on the C500 container"
+}

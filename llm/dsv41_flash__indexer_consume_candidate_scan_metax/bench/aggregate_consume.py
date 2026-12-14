@@ -154,7 +154,9 @@ def aggregate_from_times(baseline_us: list[float], candidate_us: list[float]) ->
 
 
 def chunk_workloads(
-    total_rows: int = TOTAL_ROWS, chunk_rows: int = CHUNK_ROWS
+    total_rows: int = TOTAL_ROWS,
+    chunk_rows: int = CHUNK_ROWS,
+    min_lc: int | None = None,
 ) -> list[dict]:
     """The 16 production-geometry chunk workloads for the measured aggregate.
 
@@ -170,9 +172,10 @@ def chunk_workloads(
         n_blocks = min(TOPK_BLOCKS, math.ceil(end / BLOCK_SIZE))
         candidate_width = n_blocks * BLOCK_SIZE
         eligible = chunk_eligible(end)
+        dispatched = eligible and (min_lc is None or end >= min_lc)
         full_work = chunk_full_work(start, end)
         reduction = (
-            full_work / (rows * CANDIDATE_WIDTH) if eligible else 1.0
+            full_work / (rows * CANDIDATE_WIDTH) if dispatched else 1.0
         )
         table.append(
             {
@@ -185,7 +188,7 @@ def chunk_workloads(
                     f"lc ramp {start + 1}..{end}"
                 ),
                 "aggregate": False,
-                "fallback": not eligible,
+                "fallback": not dispatched,
                 "aggregate_chunk": True,
                 "chunk_index": chunk_index,
                 "start": start,
@@ -233,8 +236,8 @@ def chunk_workloads(
     return table
 
 
-def write_plan(path: Path) -> dict:
-    rows = chunk_workloads()
+def write_plan(path: Path, min_lc: int | None = None) -> dict:
+    rows = chunk_workloads(min_lc=min_lc)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     return {
@@ -243,6 +246,7 @@ def write_plan(path: Path) -> dict:
         "chunk_count": len(rows),
         "total_rows": sum(row["shapes"]["rows"] for row in rows),
         "eligible_chunks": sum(not row["fallback"] for row in rows),
+        "dispatch_min_lc": min_lc,
     }
 
 
@@ -324,10 +328,23 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "candidate_k_window_bytes": int(
             result.get("candidate_k_window_bytes", 0)
         ),
+        "candidate_bn_k_bytes": int(result.get("candidate_bn_k_bytes", 0)),
+        "candidate_bucket_k_bytes": int(
+            result.get("candidate_bucket_k_bytes", 0)
+        ),
         "candidate_permute_bytes": int(
             result.get("candidate_permute_bytes", 0)
         ),
         "candidate_width": int(result.get("candidate_width", 0)),
+        "candidate_dispatch_path": str(
+            result.get("candidate_dispatch_path", "unknown")
+        ),
+        "candidate_dispatch_min_lc": int(
+            result.get("candidate_dispatch_min_lc", 0)
+        ),
+        "candidate_hard_eligible": bool(
+            result.get("candidate_hard_eligible", False)
+        ),
         "speedup": float(result["speedup"]),
         "baseline_wall_median_us": statistics.median(
             float(value) for value in baseline_wall
@@ -380,10 +397,14 @@ def _check_same_device(measurements: list[dict]) -> None:
 def _window_traffic(measurements: list[dict]) -> dict | None:
     """Model the bucket-window q/K traffic across measured chunks.
 
-    q is loaded once per row per BN window; the bucket-sorted K window is
-    shared by every row of a chunk, so modeled K HBM traffic is one sweep of
-    the bucket regions. The permutation moves each block column's eight
-    scores from the sorted buffer to candidate order.
+    q is loaded once per row per BN window. Each row is sorted into bucket
+    order independently, so K reuse is exact only when every row's bucket
+    occupancy aligns; for independent synthetic tables the overlap is partial
+    (measured mean Jaccard 0.5622 at 1,024 rows, 0.5452 at 64 rows). The
+    modeled K HBM term is therefore an
+    upper bound that assumes the bucket region is swept once and shared by
+    every row. The permutation moves each block column's eight scores from the
+    sorted buffer to candidate order.
     """
     window_measurements = [
         m
@@ -408,10 +429,13 @@ def _window_traffic(measurements: list[dict]) -> dict | None:
     for m in window_measurements:
         table = m["rows"] * 32 * 128
         q_hbm += table if table <= 8 * 1024 * 1024 else table * m["candidate_n_tiles"]
-        window_bytes = m["candidate_k_window_bytes"]
+        window_bytes = m["candidate_bucket_k_bytes"]
         if window_bytes > 0:
             buckets = (m["candidate_k_unique_bytes"] + window_bytes - 1) // window_bytes
             k_hbm += min(m["candidate_k_unique_bytes"], buckets * window_bytes)
+        else:
+            # No finite bucket (raw block sort): each block is its own window.
+            k_hbm += m["candidate_k_unique_bytes"]
         permute += m["candidate_permute_bytes"]
     return {
         "entries": sum(m["candidate_entries"] for m in window_measurements),
@@ -426,7 +450,13 @@ def _window_traffic(measurements: list[dict]) -> dict | None:
         "q_hbm_model": "q_table_per_tile",
         "bucket_shift": next(iter(bucket_shifts), -1),
         "k_window_bytes": sorted(
-            {m["candidate_k_window_bytes"] for m in window_measurements}
+            {m["candidate_bucket_k_bytes"] for m in window_measurements}
+        ),
+        "bucket_k_bytes": sorted(
+            {m["candidate_bucket_k_bytes"] for m in window_measurements}
+        ),
+        "bn_k_bytes": sorted(
+            {m["candidate_bn_k_bytes"] for m in window_measurements}
         ),
         "k_logical_bytes_total": sum(
             m["candidate_entries"] * 8 * 128 for m in window_measurements
@@ -514,20 +544,37 @@ def run_plan(
     )
     event_speedup = total_baseline_us / total_candidate_us
     wall_speedup = total_baseline_wall_us / total_candidate_wall_us
-    static = model(operator_speedup=1.0)
+    # Derive the work model from the measured plan, not the hard-gate table:
+    # a production lc-threshold dispatch marks more chunks fallback.
+    plan_full_work = sum(chunk_full_work(row["start"], row["end"]) for row in rows)
+    plan_eligible_rows = sum(
+        int(row["shapes"]["rows"]) for row in rows if not row["fallback"]
+    )
+    plan_eligible_work = sum(
+        chunk_full_work(row["start"], row["end"])
+        for row in rows
+        if not row["fallback"]
+    )
+    plan_candidate_work = plan_eligible_rows * TOPK_BLOCKS * BLOCK_SIZE
+    plan_ineligible_work = plan_full_work - plan_eligible_work
+    plan_reduction = plan_full_work / (plan_candidate_work + plan_ineligible_work)
+    target_denominator = (
+        plan_full_work / TARGET_AGGREGATE_SPEEDUP - plan_ineligible_work
+    )
     work_model = {
-        key: static[key]
-        for key in (
-            "chunk_count",
-            "eligible_chunks",
-            "eligible_rows",
-            "full_work",
-            "candidate_work",
-            "ineligible_work",
-            "eligible_work",
-            "aggregate_reduction",
-            "required_operator_speedup",
-        )
+        "chunk_count": len(rows),
+        "eligible_chunks": sum(1 for row in rows if not row["fallback"]),
+        "eligible_rows": plan_eligible_rows,
+        "full_work": plan_full_work,
+        "candidate_work": plan_candidate_work,
+        "ineligible_work": plan_ineligible_work,
+        "eligible_work": plan_eligible_work,
+        "aggregate_reduction": plan_reduction,
+        "required_operator_speedup": (
+            plan_eligible_work / target_denominator
+            if target_denominator > 0
+            else float("inf")
+        ),
     }
     work_model["target"] = TARGET_AGGREGATE_SPEEDUP
     work_model["measured_chunk_count"] = len(measurements)
@@ -760,6 +807,23 @@ def self_test() -> int:
         == model(1.0)["eligible_work"],
     )
     check("plan_json_roundtrip", json.loads(json.dumps(plan)) == plan)
+    dispatch_plan = chunk_workloads(min_lc=70_000)
+    check(
+        "dispatch_plan_eligible_chunks_8",
+        sum(not row["fallback"] for row in dispatch_plan) == 8,
+    )
+    check(
+        "dispatch_plan_eligible_rows_64128",
+        sum(
+            row["shapes"]["rows"] for row in dispatch_plan if not row["fallback"]
+        )
+        == 64_128,
+    )
+    check(
+        "dispatch_plan_threshold_boundary",
+        all(row["fallback"] for row in dispatch_plan[:8])
+        and all(not row["fallback"] for row in dispatch_plan[8:]),
+    )
     check(
         "plan_public_workload_keeps_chunk_fields",
         all(
@@ -778,6 +842,8 @@ def self_test() -> int:
             "candidate_bucket_shift": 8,
             "candidate_n_tiles": 64,
             "candidate_k_window_bytes": 256 * 1024,
+            "candidate_bn_k_bytes": 256 * 128,
+            "candidate_bucket_k_bytes": 256 * 1024,
             "candidate_k_unique_bytes": 2 * 1024 * 1024,
             "candidate_permute_bytes": 2 * 8_368 * 16_384 * 4,
             "candidate_bm": 4,
@@ -796,6 +862,11 @@ def self_test() -> int:
     check(
         "window_k_hbm_one_bucket_sweep",
         traffic["k_hbm_modeled_bytes"] == 2 * 1024 * 1024,
+    )
+    check(
+        "window_bn_and_bucket_bytes_separate",
+        traffic["bn_k_bytes"] == [256 * 128]
+        and traffic["bucket_k_bytes"] == [256 * 1024],
     )
     check(
         "window_k_logical",
@@ -858,13 +929,22 @@ def main(argv=None) -> int:
         default=7,
         help="timing trials per chunk (the production performance run uses 7)",
     )
+    parser.add_argument(
+        "--dispatch-min-lc",
+        type=int,
+        default=None,
+        help=(
+            "when writing the plan, mark chunks with lc_max below this value "
+            "fallback (production performance dispatch)"
+        ),
+    )
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
 
     if args.plan is not None:
-        info = write_plan(args.plan)
+        info = write_plan(args.plan, min_lc=args.dispatch_min_lc)
         print(
             f"PLAN {info['path']} chunks={info['chunk_count']} "
             f"rows={info['total_rows']} eligible={info['eligible_chunks']} "

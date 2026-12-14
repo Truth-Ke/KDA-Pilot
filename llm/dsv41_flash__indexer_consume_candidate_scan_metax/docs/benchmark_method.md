@@ -88,7 +88,7 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 | event | payload |
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
-| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both event `Stats` (`baseline`/`candidate`) **and both wall `Stats` (`baseline_wall`/`candidate_wall`)**, raw event/wall samples, `speedup`, `wall_speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_effective_wall_us`, `candidate_fill_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`/`candidate_row_tile`/`candidate_dot_m`/`candidate_entries`/`candidate_segments`/`candidate_bucket_shift`/`candidate_n_tiles`/`candidate_k_window_bytes`/`candidate_permute_bytes`/`candidate_width`, `rows`; a `PASSED` row must carry both sides and positive event/wall speedups, and a fallback row may not be headline. `speedup = baseline.median_us / candidate_effective_median_us` and `wall_speedup = baseline_wall.median_us / candidate_effective_wall_us`, where the effective values add `schedule_median_us` to the kernel/wall sample; a fallback row's schedule and fill costs are zero. The block-major closure prefills `OUT` with `-inf` inside the timed call, so `candidate_fill_us` is diagnostic and is **not** added a second time |
+| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both event `Stats` (`baseline`/`candidate`) **and both wall `Stats` (`baseline_wall`/`candidate_wall`)**, raw event/wall samples, `speedup`, `wall_speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_effective_wall_us`, `candidate_fill_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`/`candidate_row_tile`/`candidate_dot_m`/`candidate_entries`/`candidate_segments`/`candidate_bucket_shift`/`candidate_n_tiles`/`candidate_k_window_bytes`/`candidate_bn_k_bytes`/`candidate_bucket_k_bytes`/`candidate_permute_bytes`/`candidate_width`/`candidate_dispatch_path`/`candidate_dispatch_min_lc`/`candidate_hard_eligible`, `rows`; a `PASSED` row must carry both sides and positive event/wall speedups, and a fallback row may not be headline. `speedup = baseline.median_us / candidate_effective_median_us` and `wall_speedup = baseline_wall.median_us / candidate_effective_wall_us`, where the effective values add `schedule_median_us` to the kernel/wall sample; a fallback row's schedule and fill costs are zero. The block-major closure prefills `OUT` with `-inf` inside the timed call, so `candidate_fill_us` is diagnostic and is **not** added a second time |
 | `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_total`/`selected_workload_ids` + `workloads_path`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count == workloads_total`, the selected ids equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a positive geomean, no skipped composite row, and a workload hash matching the readable `workloads_path`; otherwise PARTIAL. A full 13-row single-call suite is therefore always PARTIAL (the composite is skipped); a deploy PASS needs a full 12-row non-composite file plus the separate aggregate record |
 | `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` (including `block_major_traffic` or `window_traffic` and the 8 MiB `l2_bytes`) + `plan` |
 
@@ -164,7 +164,12 @@ The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
   `sorted_blocks` and `rank_of_col`. The kernel is the per-row kernel with
   `KDA_CANDIDATE_BM`/`KDA_CANDIDATE_BN`/`KDA_CANDIDATE_WARPS`; q is loaded
   once per row per BN window, and the tile-major launch order makes every row
-  process bucket `j` before `j+1`, so the K window stays in L2 across rows.
+  process its bucket-rank window `j` before `j+1`. Cross-row K reuse is exact
+  only when every row's bucket occupancy aligns; independent synthetic block
+  tables align partially (CPU diagnostic: 0/64 exact windows, mean pairwise
+  Jaccard ~0.56, 1.95 buckets per row-window, 5.6 distinct buckets in the
+  window union). The 32 KiB BN K tile (`bn*128` bytes, 32 blocks at BN=256)
+  is distinct from the 256 KiB bucket (`bucket_blocks*8*128`).
   The kernel writes traversal-rank-contiguous output and a separate
   `_permute_candidate` gather copies each block column's eight scores to
   candidate order. `schedule_median_us` is the bucket sort plus the
@@ -181,20 +186,44 @@ ROW_TILE*32*128` tile fits L2 (`q_table_once`); otherwise it is
 `q_table_bytes * n_tiles` (`q_table_per_tile`). `k_bytes_total = segments*8*128`
 and `k_unique_bytes = k_columns*128`; `store_bytes_total = entries*8*4`.
 The window model records `q_logical_bytes_total = rows*n_tiles*4096` (q once
-per row per window), `q_table_bytes = rows*4096`, `k_window_bytes =
-bucket_blocks*8*128`, `k_logical_bytes_total = entries*8*128`,
+per row per window), `q_table_bytes = rows*4096`, `bn_k_bytes = bn*128` (the BN K
+tile), `bucket_k_bytes = bucket_blocks*8*128` (the bucket; 32 KiB vs
+256 KiB at BN=256/shift=8), `k_logical_bytes_total = entries*8*128`,
 `k_hbm_modeled_bytes` as one sweep of the bucket regions,
 `permute_bytes_total = 2*rows*width*4`, and the sorted-store bytes. The model
 makes the design tradeoff explicit: per-row order reuses q and streams the
 candidate K logical load volume once per row, block-major reuses K but issues
 a q row load per entry even when that q row is an L2 hit, and the window
 design reuses q per window and the K bucket across rows but pays two sorts
-plus a permutation pass.
+plus a permutation pass. Measured at production chunk geometry, the two
+per-row sorts grow to ~10.3 ms per 8,368-row chunk, so the 16-chunk window
+aggregate is 0.6931 wall even though the 1,024-row tail is 1.19; the window
+design is rejected end to end.
 
 `scripts/dispatch_analysis.py` reads a measured aggregate record and reports
 each chunk's measured speedup, the oracle `min(baseline, candidate)` bound,
 and `lc >= T` dispatch thresholds. It is an analysis of already-measured
 chunk medians, not a new benchmark run; wall latency is the judging metric.
+
+## Performance dispatch
+
+`KDA_CANDIDATE_MIN_LC` (default 70,000) is a host-side performance policy on
+top of the hard `candidate_eligible` guard. The decision uses only the scalar
+`lc_max` (no host sync): `candidate` requires the hard guard, `lc_max >=
+min_lc`, and no plan fallback; otherwise the path is `fallback_dispatch`
+(legal request below the threshold), `fallback_ineligible` (hard guard), or
+`fallback_plan` (caller exclusion). The adapter records
+`candidate_dispatch_path`, `candidate_dispatch_min_lc`, and
+`candidate_hard_eligible`; a dispatch fallback increments both the fallback
+and `dispatch_fallback` counters, and the correctness comparator still checks
+the deployed/gather output. Default 70,000 is the measured wall-parity
+threshold (75,312) rounded down; the C500 aggregate still misses 1.5 after
+dispatch, so the policy is a truthful regression guard, not a promotion.
+
+An aggregate plan for a dispatch run marks `fallback=True` for chunks below
+the threshold; the aggregate work model derives eligible chunks/rows/work
+from that plan rather than the hard-gate table, and the linter requires the
+plan, work model, and chunk flags to agree.
 
 ## Frozen workloads
 
@@ -404,8 +433,9 @@ with `no_go=true`.
 The candidate is not faster at production chunk geometry: the per-chunk
 speedup crosses 1.0 only around `lc >= 92k`, and the 8,368-row eligible chunks
 take about 18.5–20.0 ms each in the best configuration. The measured
-K-load-only floor is 1.22–1.35 ms for the tail's 2.15 GB payload and the
-measured copy bandwidth is ~1.44 TB/s; the exact fold adds ~0.96–1.15 ms.
+K-load-only kernel takes 1.22–1.35 ms for the tail's 2.15 GB payload with
+L2 reuse (it is not a pure HBM floor); the measured copy bandwidth is
+~1.44 TB/s and the exact fold adds ~0.96–1.15 ms.
 The deployed baseline tiles many query rows over one KV tile and reuses K; the
 candidate reloads candidate positions per row. The sorted-block/BM grouping
 does not create cross-row reuse on the synthetic independent per-row block

@@ -35,24 +35,27 @@ import candidate_index  # noqa: E402
 import compare_selected  # noqa: E402
 from candidate_launch import make_correctness_launch, make_timed_launch  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
+from dispatch_policy import DEFAULT_MIN_LC, dispatch_decision  # noqa: E402
 from candidate_scores import (  # noqa: E402
     build_block_major_schedule_with_timing,
     build_schedule_with_timing,
     build_window_schedule_with_timing,
     make_candidate_launcher,
     measure_fill_with_timing,
+    validate_window_schedule,
 )
 
 GENERATED_KEY = "_generated_case"
 CHUNK_ROWS = 256
 WIDTH_ALIGN = 64  # FLAT_LOGITS_WIDTH_ALIGN in the deployed index_logits.py
 
-_CALL_COUNTS = {"eligible": 0, "fallback": 0}
+_CALL_COUNTS = {"eligible": 0, "fallback": 0, "dispatch_fallback": 0}
 
 
 def reset_call_counts() -> None:
     _CALL_COUNTS["eligible"] = 0
     _CALL_COUNTS["fallback"] = 0
+    _CALL_COUNTS["dispatch_fallback"] = 0
 
 
 def call_counts() -> dict:
@@ -175,7 +178,15 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     blocks = _make_blocks(lens, n_blocks, block_size, lc_max, seed).to(device)
     lens = lens.to(device)
 
-    eligible = candidate_eligible(lc_max, block_size, n_blocks, 1)
+    hard_eligible = candidate_eligible(lc_max, block_size, n_blocks, 1)
+    min_lc = int(os.environ.get("KDA_CANDIDATE_MIN_LC", str(DEFAULT_MIN_LC)))
+    decision = dispatch_decision(
+        int(lc_max),
+        min_lc=min_lc,
+        hard_eligible=bool(hard_eligible),
+        plan_fallback=bool(workload.get("fallback", False)),
+    )
+    eligible = decision["candidate"]
     baseline_outputs = torch.empty((rows, width), dtype=torch.float32, device=device)
     candidate_outputs = torch.empty(
         (rows, candidate_width), dtype=torch.float32, device=device
@@ -190,6 +201,9 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "width": width,
         "block_size": block_size,
         "eligible": eligible,
+        "hard_eligible": bool(hard_eligible),
+        "dispatch_path": decision["path"],
+        "dispatch_min_lc": min_lc,
     }
     reset_call_counts()
     inputs = {
@@ -222,6 +236,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     bucket_shift = -1
     n_tiles = 0
     k_window_bytes = 0
+    bn_k_bytes = 0
+    bucket_k_bytes = 0
     permute_bytes = 0
     if eligible:
         schedule_mode = os.environ.get(
@@ -262,6 +278,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
             window, schedule_us = build_window_schedule_with_timing(
                 blocks, bucket_shift if bucket_shift >= 0 else None
             )
+            window = validate_window_schedule(blocks, window)
             bucket_shift = int(window["bucket_shift"])
             sorted_output = torch.empty_like(candidate_outputs)
             kernel_launch = make_candidate_launcher(
@@ -286,11 +303,13 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
             block_entries = int((blocks >= 0).sum().item())
             block_k_unique_bytes = int(k_payload.shape[0]) * 128
             n_tiles = (candidate_width + bn - 1) // bn
-            k_window_bytes = (
+            bn_k_bytes = bn * 128
+            bucket_k_bytes = (
                 int(window["bucket_blocks"]) * block_size * 128
                 if int(window["bucket_blocks"])
-                else bn * 128
+                else 0
             )
+            k_window_bytes = bucket_k_bytes
             permute_bytes = 2 * rows * candidate_width * 4
             fill_us = 0.0
         elif schedule_mode == "per_row":
@@ -328,7 +347,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
             )
         else:
             raise ValueError(
-                "KDA_CANDIDATE_SCHEDULE must be per_row or block_major, got "
+                "KDA_CANDIDATE_SCHEDULE must be per_row, block_major, or window, got "
                 f"{schedule_mode!r}"
             )
 
@@ -346,6 +365,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
 
         def _count_fallback() -> None:
             _CALL_COUNTS["fallback"] += 1
+            if decision["path"] == "fallback_dispatch":
+                _CALL_COUNTS["dispatch_fallback"] += 1
 
         candidate_correctness_launch = make_correctness_launch(
             fallback_deployed,
@@ -380,8 +401,13 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "candidate_bucket_shift": bucket_shift,
         "candidate_n_tiles": n_tiles,
         "candidate_k_window_bytes": k_window_bytes,
+        "candidate_bn_k_bytes": bn_k_bytes,
+        "candidate_bucket_k_bytes": bucket_k_bytes,
         "candidate_permute_bytes": permute_bytes,
         "candidate_width": candidate_width,
+        "candidate_dispatch_path": decision["path"],
+        "candidate_dispatch_min_lc": min_lc,
+        "candidate_hard_eligible": bool(hard_eligible),
         "tolerance": {
             "atol": float(workload.get("atol", 0.15)),
             "rtol": float(workload.get("rtol", 1e-3)),

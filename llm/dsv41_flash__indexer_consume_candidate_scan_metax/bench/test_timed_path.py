@@ -182,6 +182,16 @@ def main() -> int:
         "make_case_does_not_probe_signature",
         "signature" not in make_case_calls,
     )
+    adapter_source = ADAPTER.read_text(encoding="utf-8")
+    check("adapter_dispatch_policy", "dispatch_decision(" in adapter_source)
+    check(
+        "adapter_dispatch_path_recorded",
+        "candidate_dispatch_path" in adapter_source,
+    )
+    check(
+        "adapter_dispatch_fallback_counter",
+        'decision["path"] == "fallback_dispatch"' in adapter_source,
+    )
 
     timed_factory_calls = [
         node

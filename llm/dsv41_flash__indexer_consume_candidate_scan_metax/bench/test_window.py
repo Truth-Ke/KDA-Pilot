@@ -80,6 +80,10 @@ def main() -> int:
         "builder_rank_inverse",
         "rank_of_col = torch.argsort(order, dim=1)" in builder,
     )
+    check(
+        "public_window_validator",
+        "validate_window_schedule" in fns,
+    )
     check("builder_returns_schedule", '"schedule": (sorted_blocks, order)' in builder)
 
     row = _segment(source, "_candidate_row", ("_candidate_kernel",))
@@ -155,6 +159,15 @@ def main() -> int:
         'schedule_mode="window"' in adapter and "out_sorted=True" in adapter,
     )
     check(
+        "adapter_validates_window",
+        "validate_window_schedule(blocks, window)" in adapter,
+    )
+    check(
+        "adapter_window_byte_fields",
+        "candidate_bn_k_bytes" in adapter
+        and "candidate_bucket_k_bytes" in adapter,
+    )
+    check(
         "adapter_tuning_knobs",
         "KDA_CANDIDATE_WARPS" in adapter
         and "KDA_CANDIDATE_STAGES" in adapter
@@ -172,6 +185,8 @@ def main() -> int:
         "benchmark_window_metadata",
         "candidate_bucket_shift" in benchmark
         and "candidate_k_window_bytes" in benchmark
+        and "candidate_bn_k_bytes" in benchmark
+        and "candidate_bucket_k_bytes" in benchmark
         and "candidate_permute_bytes" in benchmark,
     )
 
