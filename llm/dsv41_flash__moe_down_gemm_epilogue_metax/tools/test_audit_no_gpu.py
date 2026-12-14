@@ -16,8 +16,8 @@ TASK_ROOT = TOOLS_DIR.parent
 AUDIT = TOOLS_DIR / "audit_no_gpu.py"
 
 
-def run(extra: list[str] | None = None) -> subprocess.CompletedProcess:
-    command = [sys.executable, str(AUDIT), "--root", str(TASK_ROOT)]
+def run(extra: list[str] | None = None, root: Path = TASK_ROOT) -> subprocess.CompletedProcess:
+    command = [sys.executable, str(AUDIT), "--root", str(root)]
     if extra:
         command.extend(extra)
     return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -39,6 +39,26 @@ class NoGpuAuditTests(unittest.TestCase):
         self.assertIn("launch.sh", result["excluded_metadata_present"])
         self.assertIn("launch.sh", result["scope_note"])
         self.assertNotIn("none exists", result["scope_note"])
+        scanned = " ".join(result["scanned_quoted_files"])
+        for relative in (
+            "docs/evidence/probe_summary_49477_20261214.md",
+            "docs/plan_gate1_gate3.md",
+            "docs/evidence/final_blocked_vendor_audit.md",
+        ):
+            self.assertIn(relative, scanned)
+        self.assertNotIn("docs/status_resume_20261214.md", scanned)
+
+    def test_docs_glob_scans_a_new_markdown_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp) / "docs"
+            docs.mkdir()
+            (docs / "new_note.md").write_text("The command was `mx-smi -L`.\n", encoding="utf-8")
+            completed = run(root=Path(tmp))
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            result = json.loads(completed.stdout)
+            hits = [hit for hit in result["hits"] if hit["file"].endswith("new_note.md")]
+            self.assertTrue(hits)
+            self.assertTrue(all(hit["classification"] == "quoted" for hit in hits), hits)
 
     def test_attempted_command_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

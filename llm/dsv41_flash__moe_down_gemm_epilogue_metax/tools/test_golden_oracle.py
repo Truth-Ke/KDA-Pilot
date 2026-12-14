@@ -151,6 +151,14 @@ class ReducerTests(unittest.TestCase):
         self.assertNotEqual(fast, bf16_accumulated)
         self.assertNotEqual(oracle.combine_fast(contributions, 1.5), oracle.bf16_rne_bits(bf16_accumulated))
 
+    def test_fast_exact_cancellation_exceeds_one_ulp(self) -> None:
+        contributions = [1000.0, -999.0, 0.0, 0.0, 0.0, 0.0]
+        exact = oracle.bf16_bits_to_float(oracle.combine_exact(contributions, 1.5))
+        fast = oracle.bf16_bits_to_float(oracle.combine_fast(contributions, 1.5))
+        self.assertEqual(exact, 0.0)
+        self.assertEqual(fast, 1.5)
+        self.assertGreater(abs(fast - exact) / oracle.bf16_ulp(1.5), 1.0)
+
     def test_contract_a_rejects_nonunit_weights(self) -> None:
         with self.assertRaises(oracle.ContractError):
             oracle.combine_contract_a([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 1.5, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], "exact")

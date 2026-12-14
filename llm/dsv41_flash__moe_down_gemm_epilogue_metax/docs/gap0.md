@@ -356,8 +356,8 @@ Because `C` is bf16, the deployed sum adds **bf16-rounded** contributions.
 | mode | arithmetic | parity |
 |---|---|---|
 | **EXACT** | keep the existing per-expert scale/weight math, round each contribution to bf16 RNE, accumulate in fp32 in ascending k order, multiply by `scale`, cast once | `max_abs_diff == 0` target |
-| **FAST-STAGED** | deterministic fp32 k-ascending staged accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability required |
-| **FAST-ATOMIC** | order-nondeterministic fp32 accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; only if a replay bound is demonstrated; never bitwise |
+| **FAST-STAGED** | deterministic fp32 k-ascending staged accumulation, scale at the final cast | same-bf16-`C` case: 0 ULP (the skipped cast is a no-op); fp32-`C` case: a declared measured band + model QA, not a one-ULP claim; graph-replay stability required |
+| **FAST-ATOMIC** | order-nondeterministic fp32 accumulation, scale at the final cast | measured ULP distribution + model QA; no one-ULP guarantee; only if a replay bound is demonstrated; never bitwise |
 
 The vendor must not change the `a_scale * b_scale * w` arithmetic that
 produces the deployed `C`; the safest contract is "keep the per-expert value
@@ -505,7 +505,7 @@ M values. Then Gate 2 runs the A/B against the deployed
 4. **Numerics/determinism.** Atomic order is not guaranteed; the EXACT mode
    must preserve k order; a deterministic fast-staged mode must pass graph
    replay bitwise, while a fast-atomic mode can only be accepted under a
-   measured at-most-one-ULP replay bound (never a bitwise claim) plus model QA.
+   measured replay ULP distribution (never a bitwise claim) plus model QA.
 5. **Contention.** topk=6 into a 5,120-wide output; benchmark, do not assume.
 6. **Output aliasing / inplace.** `out` may alias `hidden_states`; state the
    zero-init contract.

@@ -104,11 +104,13 @@ outputs before correctness; same inputs both arms.
 
 ### 3.3 Correctness gates
 
-1. `max_abs_diff`, ULP histogram, mismatch count vs Arm A. Prefer 0; if not
-   bitwise, ≤1 ULP of the bf16 output and the model QA gate.
+1. `max_abs_diff`, ULP histogram, mismatch count vs Arm A. Prefer 0. A
+   one-ULP bound applies only when both arms consume the same bf16 `C` (the
+   skipped cast is then a no-op); an fp32-`C` or contract-B fast path is not
+   ULP-bounded and requires a declared measured band plus the model QA gate.
 2. Graph capture + 10 replays: for a deterministic fast-staged or exact
    combine, bitwise identical across replays; for fast-atomic, a measured
-   at-most-one-ULP replay distribution and no drift beyond it. A mode that
+   replay ULP distribution and no drift beyond the declared band. A mode that
    misses its rule falls back to Arm A for graph capture.
 3. `-1`/filtered experts no-op; per-channel scales; `combine_scale` exactly
    once; shared add, `no_combine`, LoRA hooks unchanged.
@@ -174,7 +176,8 @@ Rules references: `RULES: llm/docs/metax_kernel_optimization_rules.md` §2
   `BLOCKED-VENDOR`; keep the deployed path; do not enable the flag.
 - A vendor surface that still materializes `C` and only fuses the reduce
   launch → reject; it does not close GAP-MOE-01.
-- Numerics exceed 1 ULP and model QA fails → reject; keep baseline.
+- Numerics exceed the declared measured band or model QA fails → reject; keep
+  baseline.
 - Any attempt to bundle the TP all-reduce → stop; that is comm C7.
 - Any plan to hand-write a CUDA/mcTriton candidate for this epilogue → stop;
   `RULES` §3 forbids it.

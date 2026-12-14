@@ -63,7 +63,8 @@ the coordinator assigns a single-GPU operator slot.
 | Output shape/dtype/stride | `(M, 5120)` bf16, stride matches Arm A |
 | Poison-before-run | output buffer filled with NaN/sentinel before each arm; every written element must be non-poisoned |
 | Exact-mode comparison | `max_abs_diff == 0` and mismatch count 0 vs Arm A on every row |
-| Fast-mode comparison | at most one bf16 ULP per element; ULP histogram and mismatch count recorded; model-QA gate required |
+| Fast-mode comparison (same bf16 `C`) | at most one bf16 ULP per element (0 expected; the skipped per-contribution cast is a no-op); ULP histogram and mismatch count recorded; model-QA gate required |
+| Fast-mode comparison (fp32 `C` or contract B) | no one-ULP pass criterion: cancellation can amplify the skipped cast by orders of magnitude; record `max_abs_diff`, the ULP histogram, and the mismatch count, and require a declared measured band plus the model-QA gate |
 | NaN/Inf policy | out-of-contract inputs are documented; no silent NaN propagation into the deployed path |
 | Sentinel rows | for Arm B (candidate combine), `token_id == -1` / padded rows contribute nothing and changing sentinel values leaves the output unchanged; for Arm A (deployed reducer), filtered slots must be zero in `C` because the reducer sums all `topk` slots |
 | Route order | ascending `k` accumulation for exact mode; a descending or tile-order result is rejected |
@@ -73,9 +74,9 @@ the coordinator assigns a single-GPU operator slot.
 | Per-channel scales | the vendor's B-scale layout matches the deployed per-channel int4 checkpoint (`group_size=null`) |
 | Alias/in-place | `out` may alias `hidden_states` under `inplace=True`; zero-init before the combine; no row is read after overwrite |
 | Strided/misaligned | the captured stride contract is honored or the row falls back to Arm A |
-| Repeated runs | fast-staged: same inputs produce the same bits across at least 10 runs; fast-atomic: a declared at-most-one-ULP replay distribution, or the run is rejected |
-| Graph capture | exact or fast-staged: capture + 10 replays are bitwise identical; fast-atomic: a measured at-most-one-ULP replay distribution with no drift beyond it. A mode that misses its rule is rejected for graph capture and falls back to Arm A |
-| Fast-mode determinism | the vendor declares deterministic fast-staged or order-nondeterministic fast-atomic; atomic is accepted only under a measured at-most-one-ULP replay bound, never a bitwise claim |
+| Repeated runs | fast-staged: same inputs produce the same bits across at least 10 runs; fast-atomic: a declared measured replay ULP distribution, or the run is rejected |
+| Graph capture | exact or fast-staged: capture + 10 replays are bitwise identical; fast-atomic: a measured replay ULP distribution with no drift beyond the declared band. A mode that misses its rule is rejected for graph capture and falls back to Arm A |
+| Fast-mode determinism | the vendor declares deterministic fast-staged or order-nondeterministic fast-atomic; atomic is accepted only under a measured replay ULP distribution, never a bitwise claim |
 | `topk_weights` layout | the flattened `(M*topk,)` tensor with `w = topk_weights.view(-1)[token_ids[i]]`, not a 2-D index |
 | `C` rank/shape | the vendor's accepted rank is declared (2-D `(M*topk, N)` or 3-D `(M, topk, N)`) and asserted; no silent flattening |
 | NaN/FTZ/subnormal probe | Gate 2 measures the deployed and candidate NaN-payload, FTZ/DAZ, and subnormal behavior; the CPU oracle does not certify hardware behavior |
@@ -104,7 +105,7 @@ unverified, mismatched, or missing condition falls back to Arm A.
 | LoRA hooks | absent or preserved | any after-down hook |
 | Output alias | declared and tested | unverified alias |
 | Workspace/symmetric memory | declared and sufficient | missing or unverified |
-| Graph capture | declared and meets its mode rule: bitwise replay for exact/fast-staged, measured at-most-one-ULP replay for fast-atomic | misses its mode rule or is not replay-stable |
+| Graph capture | declared and meets its mode rule: bitwise replay for exact/fast-staged, measured replay ULP distribution for fast-atomic | misses its mode rule or is not replay-stable |
 | TP/EP | deployed TP8/EP1 | any other topology |
 | Shape | inside the verified set | outside the set |
 | Dtype/layout | bf16 C, per-token int8 A, per-channel int4 B | any other dtype/layout |

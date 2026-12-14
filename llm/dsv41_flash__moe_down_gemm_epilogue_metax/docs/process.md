@@ -423,7 +423,7 @@ per-item resolution table are in
   combine exports; synthetic provenance rejected except under the explicit
   test-only `--allow-test-fixtures` flag;
 - graph capture split into exact/fast-staged bitwise and fast-atomic measured
-  at-most-one-ULP rules across gate2 spec, plan, gap0, and dispatch matrix;
+  ULP-distribution rules across gate2 spec, plan, gap0, and dispatch matrix;
 - oracle rejects unknown contracts, requires `out` for `accumulate=True`,
   requires exact flattened `topk_weights` length, and rejects non-unit
   contract-A weights at the wrappers (6 new tests);
@@ -513,11 +513,12 @@ verification:
   and a negative control; `docs/golden_oracle.md` states the coverage.
 - BSI-5: `docs/vendor_request_moe_down_gemm_epilogue.md` §5.3 is
   mode-specific (exact contract A `max_abs_diff == 0` and mismatch 0;
-  fast-staged ≤1 ULP + bitwise graph replay; fast-atomic measured
-  at-most-one-ULP, never bitwise); §6 says "reported external 1.17 %,
-  unverified". The consistency checker requires the mode strings and rejects
-  the stale blanket sentence and unqualified `(measured` text, with negative
-  fixtures.
+  fast-staged same-bf16-`C` 0 ULP with an fp32-`C` measured band plus
+  graph-replay stability; fast-atomic measured ULP distribution, never
+  bitwise); §6 says "reported external 1.17 %, unverified". The consistency
+  checker requires the mode strings and rejects the stale blanket sentence
+  and unqualified `(measured` text, with negative fixtures. (The Round 12
+  correction replaced the earlier one-ULP wording; see P-122.)
 - Queued hardening: `combine_sorted_rows` infers a uniform contiguous topk
   for contract A with weights and raises `ContractError` when ambiguous; the
   classifier audit records the exact test-only current-fixture recipe; the
@@ -856,6 +857,64 @@ so the stable manifest aggregate moved from `3d15c881...` to
 (52 files). Its generation HEAD is `5475316` and it is first committed in
 `bd8a0e2`; a refreshed manifest after this entry keeps the same aggregate
 because the process log and volatile generation fields are excluded.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-122 — Round 12 review fixes (ULP criterion, audit scope, dtype checks, test portability, config note)
+
+The Round 12 review found five accuracy/coverage defects:
+
+- The fast-mode "at most one bf16 ULP" claim is false when a candidate keeps
+  an fp32 `C`: cancellation can amplify the skipped per-contribution bf16
+  cast by orders of magnitude. The claim was corrected in
+  `docs/golden_oracle.md`, `docs/gate2_harness_spec.md`, `docs/gap0.md`,
+  `docs/vendor_request_moe_down_gemm_epilogue.md`, and
+  `docs/plan_gate1_gate3.md`: it applies only when the fast path consumes the
+  same bf16 `C` as exact (0 ULP; the skipped cast is a no-op); an fp32-`C` or
+  contract-B path requires a declared measured band plus the model-QA gate,
+  never a one-ULP pass criterion. A new oracle test
+  (`test_fast_exact_cancellation_exceeds_one_ulp`, contributions
+  `[1000.0, -999.0, 0, ...]`, scale 1.5: exact 0.0, fast 1.5) demonstrates
+  the divergence. `tools/check_consistency.py` now requires the
+  `same bf16` and `measured band` wording instead of the removed
+  `at-most-one-ULP` token.
+- `tools/audit_no_gpu.py` scanned a hardcoded document subset. It now scans
+  every `docs/**/*.md` file (the historical status log stays a separate
+  classification) and the scope note says so; a new test proves an added
+  `docs/*.md` file is scanned by default, and the real-run test asserts the
+  previously omitted probe summary, Gate 1/3 plan, and final vendor audit are
+  included.
+- `tools/validate_workloads.py` checked `topk/n/k/experts_local` per row but
+  not the dtype contract. It now also requires `output_dtype=bf16`,
+  `input_a_dtype=int8_per_token`, and `weight_b_dtype=int4_per_channel`; a
+  new test corrupts each field and expects exit 2.
+- `tools/test_verify_gate0_evidence.py`'s real-spec tests required the
+  author's `/home/tk/work_new/...` checkouts. The 14 real-spec/CLI tests are
+  now guarded by `skipUnless(REAL_CHECKOUTS_PRESENT, ...)`; the temp-repo and
+  import tests still run everywhere.
+- `config.toml` `[selection].note` said "W4A16 only" and quoted a bare
+  "Measured 1.17%". It now states the Gate 0 surface
+  (MaskedGroupedGEMMCombine arch3/C600U FP4/FP8-blockwise only; no
+  xcore1000/C550 per-channel combine; BLOCKED-VENDOR) and labels 1.17% as
+  reported external, unverified.
+
+Checks (CPU only):
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 132 tests ... OK
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0
+python3 tools/validate_workloads.py --json-out docs/evidence/workloads_validation_20261214.json
+  -> PASS
+python3 tools/audit_no_gpu.py --root . --json-out docs/evidence/no_gpu_audit_20261214.json
+  -> PASS, attempted 0
+python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency_check_20261214.json
+  -> PASS
+```
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.

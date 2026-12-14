@@ -158,8 +158,8 @@ Measured symbol `moe_sum_reduce_kernel<1,6>`.
 | mode | requirement | expected parity |
 |---|---|---|
 | `exact` | keep the per-expert arithmetic, round each contribution to bf16 RNE, accumulate in fp32 in k order, apply 1.5, cast once | `max_abs_diff == 0` target |
-| `fast-staged` | deterministic fp32 k-ascending staged accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability |
-| `fast-atomic` | fp32 atomic accumulation, order not fixed, scale at the final cast | ≤1 bf16 ULP + model QA; a measured replay bound; never bitwise |
+| `fast-staged` | deterministic fp32 k-ascending staged accumulation, scale at the final cast | same-bf16-`C` case: 0 ULP (the skipped cast is a no-op); fp32-`C` case: a declared measured band + model QA; graph-replay stability |
+| `fast-atomic` | fp32 atomic accumulation, order not fixed, scale at the final cast | measured ULP distribution + model QA; no one-ULP guarantee; a measured replay bound; never bitwise |
 
 bf16 atomics are not acceptable as the default (rounding at every add).
 Prefer a per-token serialized fp32 accumulator or a deterministic
@@ -170,10 +170,17 @@ unlikely to win and must be accounted for in the vendor's repro.
 **Deterministic fast-staged versus order-nondeterministic atomic.** The
 `fast-staged` row above covers a deterministic fp32 k-ascending staged
 combine. An atomic combine whose order varies between runs is a separate
-`fast-atomic` design: it can only be accepted under a declared at-most-one-ULP
-bound and the model-QA gate, never under a bitwise-exact claim or a
-graph-replay bitwise claim. The vendor must say which design the API
-implements.
+`fast-atomic` design: it can only be accepted under a measured replay ULP
+distribution and the model-QA gate, never under a bitwise-exact claim, a
+graph-replay bitwise claim, or a one-ULP guarantee. The vendor must say which
+design the API implements.
+
+A one-ULP bound is only meaningful when the fast candidate consumes the same
+bf16 `C` values as the exact path; then the skipped per-contribution cast is a
+no-op and the difference is 0 ULP. If the candidate keeps an fp32 `C` or
+applies the routed weight before the sum (contract B), cancellation can make
+the difference orders of magnitude larger than one ULP; such a design needs a
+declared measured band and the model-QA gate, not a one-ULP pass criterion.
 
 **Deployed reducer versus candidate combine.** The deployed
 `moe_sum_reduce` reads a contiguous `(M, topk, N)` buffer, sums all `topk`
@@ -190,10 +197,13 @@ Acceptance is mode-specific; a single blanket ULP rule is not acceptable.
 
 - **Exact contract A:** `max_abs_diff == 0` and mismatch count 0 on every
   production row; no ULP tolerance. This is the only bitwise target.
-- **Fast-staged:** at most one bf16 ULP plus the model-QA gate; deterministic
-  k-ascending fp32 accumulation; graph capture + 10 replays bitwise identical.
-- **Fast-atomic:** at most one bf16 ULP under a measured replay distribution;
-  never a bitwise or graph-replay bitwise claim; model QA is required.
+- **Fast-staged:** 0 bf16 ULP when it consumes the same bf16 `C` as Arm A
+  (the skipped cast is a no-op); deterministic k-ascending fp32 accumulation;
+  graph capture + 10 replays bitwise identical. If the candidate keeps an
+  fp32 `C`, no one-ULP bound applies: a declared measured band plus the
+  model-QA gate is required instead.
+- **Fast-atomic:** a measured replay ULP distribution plus model QA; never a
+  one-ULP guarantee, a bitwise claim, or a graph-replay bitwise claim.
 - **Shared acceptance:** `-1`/filtered experts no-op; per-channel scales;
   `combine_scale` exactly once; shared add / no-combine / LoRA untouched.
 - **Model QA if not bitwise:** ≥100 prompts byte compare, GSM8K noise band,
@@ -298,11 +308,12 @@ out[t, n]          = bf16_rne( ( sum_{k=0..5} float(C_B[t*topk + k, n]) * w[t,k]
   bf16 RNE cast. This is the only mode that can be bitwise identical to the
   deployed reducer, and it applies to contract A only.
 - `fast-staged` mode: fp32 staged accumulation without the
-  per-contribution bf16 rounding, scale after the sum, one cast; at most one
-  bf16 ULP, plus the model-QA gate.
+  per-contribution bf16 rounding, scale after the sum, one cast; 0 ULP when
+  it consumes the same bf16 `C` as exact, otherwise a declared measured band,
+  plus the model-QA gate.
 - `fast-atomic` mode: fp32 atomic accumulation, order not fixed; accepted only
-  under a measured at-most-one-ULP replay bound and model QA, never a bitwise
-  claim.
+  under a measured replay ULP distribution and model QA, never a one-ULP
+  guarantee or a bitwise claim.
 - Contract A (preferred for exactness): the deployed GEMM keeps
   `mul_routed_weight=True`, so the weight is already inside `C`; the combine
   must not multiply by `topk_weights` again.

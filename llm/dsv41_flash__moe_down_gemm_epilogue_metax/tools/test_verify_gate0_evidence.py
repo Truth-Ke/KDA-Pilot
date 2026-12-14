@@ -33,6 +33,19 @@ def load_spec() -> dict:
     return json.loads(SPEC.read_text(encoding="utf-8"))
 
 
+def real_checkouts_present() -> bool:
+    try:
+        repos = load_spec().get("repos", {})
+    except (OSError, ValueError):
+        return False
+    roots = [repos.get(name) for name in ("mx", "mcoplib")]
+    return all(isinstance(root, str) and Path(root).is_dir() for root in roots)
+
+
+REAL_CHECKOUTS_PRESENT = real_checkouts_present()
+SKIP_REAL_CHECKOUTS = "the recorded deployment checkouts are not present on this host"
+
+
 def write_spec(spec: dict, directory: Path, name: str) -> Path:
     path = directory / name
     path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -101,6 +114,7 @@ def provenance_by_id(spec: dict, fact_id: str) -> dict:
 
 
 class Gate0EvidenceVerifierTests(unittest.TestCase):
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_real_spec_passes_and_records_full_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "manifest.json"
@@ -145,6 +159,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIsNotNone(dist["found_line"])
             self.assertEqual(dist["classification"], "source-consistent-binary-unverified")
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_markdown_records_commands_paths_and_expected_hashes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "manifest.json"
@@ -162,6 +177,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
                 self.assertIn(row["path"], text, row["id"])
                 self.assertIn(row["reproduction_command"], text, row["id"])
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_flipped_hash_fails_with_named_entry(self) -> None:
         spec = load_spec()
         entry = entry_by_id(spec, "mx_fused_moe_py")
@@ -174,6 +190,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn("deployment_reproduction_failed", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_missing_anchor_fails(self) -> None:
         spec = load_spec()
         entry_by_id(spec, "mx_fused_moe_py")["anchors"][0]["text"] = "THIS ANCHOR DOES NOT EXIST"
@@ -184,6 +201,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn("line_mismatch", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_out_of_range_citation_fails(self) -> None:
         spec = load_spec()
         entry_by_id(spec, "mx_fused_moe_py")["anchors"][0]["expected_line"] = 999999
@@ -193,6 +211,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn("out_of_range", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_missing_file_fails_and_is_not_skipped(self) -> None:
         spec = load_spec()
         entry_by_id(spec, "mx_fused_moe_py")["path"] = "python/sglang/this_file_does_not_exist.py"
@@ -246,6 +265,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
             self.assertIn("worktree_missing_reason_missing", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_combined_hash_and_anchor_failure_does_not_traceback(self) -> None:
         spec = load_spec()
         entry = entry_by_id(spec, "mx_fused_moe_py")
@@ -258,6 +278,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn("deployment_reproduction_failed", completed.stdout)
             self.assertIn("line_mismatch", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_recorded_artifact_mismatch_fails(self) -> None:
         spec = load_spec()
         spec["recorded_artifacts"][0]["expect_contains"][0] = "deadbeef"
@@ -267,6 +288,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn("recorded_mismatch", completed.stdout)
             self.assertIn("deploy_libmctlassex", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_recorded_evidence_mismatch_fails(self) -> None:
         spec = load_spec()
         spec["recorded_evidence"][0]["expect_contains"].append("this-string-is-not-in-the-probe")
@@ -275,6 +297,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
             self.assertIn("recorded_mismatch", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_provenance_mismatch_fails(self) -> None:
         spec = load_spec()
         provenance_by_id(spec, "mx_pinned_commit")["expect_object"] = "0" * 40
@@ -283,6 +306,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn(completed.returncode, (2, 3), completed.stdout + completed.stderr)
             self.assertIn("provenance_object_missing", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_missing_staged_diff_fails(self) -> None:
         spec = load_spec()
         provenance_by_id(spec, "staged_diff_kernel_key")["recorded_staged_diff_path"] = "tools/fixtures/does_not_exist.patch"
@@ -291,6 +315,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIn(completed.returncode, (2, 3), completed.stdout + completed.stderr)
             self.assertIn("staged_diff", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_missing_initial_state_fails(self) -> None:
         spec = load_spec()
         provenance_by_id(spec, "initial_tree")["base_commit"] = "0" * 40
@@ -299,6 +324,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
             self.assertIn("initial_tree_error", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_missing_dist_info_fails(self) -> None:
         spec = load_spec()
         provenance_by_id(spec, "deployment_dist_info")["expect_text"] = "mcoplib: 9.9.9"
@@ -307,6 +333,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
             self.assertIn("provenance_text_missing", completed.stdout)
 
+    @unittest.skipUnless(REAL_CHECKOUTS_PRESENT, SKIP_REAL_CHECKOUTS)
     def test_cli_task_root_and_repo_overrides_work(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             completed = run_verifier(

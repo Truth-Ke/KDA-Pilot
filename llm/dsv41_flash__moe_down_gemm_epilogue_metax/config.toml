@@ -15,7 +15,7 @@ rules_doc = "llm/docs/metax_kernel_optimization_rules.md"
 [selection]
 method = "new candidate from nv->metax gap audit GAP-MOE-01 (CPU-only Gate 0 first)"
 dataset = "M=176/2539/8368/16384 down-GEMM rows; prefill 2539 tokens/14 req"
-note = "Measured 1.17% prefill share (moe_sum_reduce 5.04 ms/step in the 20-step EXTEND window). Public mctlassEx currently exposes W4A16 only; Gate 0 must prove an epilogue/output-mode hook before any kernel work."
+note = "Reported external, unverified: 1.17% prefill share (moe_sum_reduce 5.04 ms/step in the 20-step EXTEND window at M=2,539). MACA 3.10.0.10 exposes MaskedGroupedGEMMCombine only for arch3/C600U FP4/FP8-blockwise; no xcore1000/C550 per-channel combine is instantiated, so Gate 1A is BLOCKED-VENDOR."
 [build]
 language = "mctlass_ex_or_mcotin"
 note = "No candidate until the vendor surface is confirmed; otherwise convert to a vendor/mcoplib integration request."

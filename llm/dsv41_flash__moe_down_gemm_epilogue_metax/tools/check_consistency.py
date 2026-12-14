@@ -110,7 +110,7 @@ def check_docs(docs: dict[str, str], root: Path) -> list[str]:
             errors.append(f"vendor request: missing {value!r}")
     if "mul_routed_weight=true" not in vendor:
         errors.append("vendor request: contract A weight point is missing")
-    for value in ("fast-staged", "fast-atomic", "max_abs_diff == 0", "at-most-one-ULP", "reported external"):
+    for value in ("fast-staged", "fast-atomic", "max_abs_diff == 0", "same bf16", "measured band", "reported external"):
         if value not in vendor_raw:
             errors.append(f"vendor request: missing mode-specific acceptance or qualification {value!r}")
     if "bitwise stable (or reject for graph capture)" in re.sub(r"\s+", " ", vendor_raw):

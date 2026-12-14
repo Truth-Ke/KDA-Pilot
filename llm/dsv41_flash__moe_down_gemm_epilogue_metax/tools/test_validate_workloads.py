@@ -84,6 +84,19 @@ class WorkloadValidatorTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2)
             self.assertIn("n must be 5120", completed.stdout)
 
+    def test_wrong_row_dtype_fails(self) -> None:
+        for key, bad in (
+            ("output_dtype", "fp16"),
+            ("input_a_dtype", "int4_per_channel"),
+            ("weight_b_dtype", "int8_per_token"),
+        ):
+            payload = load()
+            payload["rows"][0][key] = bad
+            with tempfile.TemporaryDirectory() as tmp:
+                completed = run_validator(write(payload, Path(tmp), f"wrong_{key}.json"))
+                self.assertEqual(completed.returncode, 2, key)
+                self.assertIn(f"{key} must be", completed.stdout, key)
+
     def test_wrong_topk_fails(self) -> None:
         payload = load()
         payload["rows"][0]["topk"] = 8

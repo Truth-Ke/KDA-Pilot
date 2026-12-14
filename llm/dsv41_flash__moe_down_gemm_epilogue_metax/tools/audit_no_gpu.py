@@ -36,18 +36,7 @@ COMPILED = [(pattern, re.compile(pattern)) for pattern in PATTERNS]
 DEFAULT_EXEC_GLOBS = ["tools/*.py", "bench/*.json", "tools/fixtures/*.json"]
 EXCLUDED_EXEC = {"tools/audit_no_gpu.py", "tools/test_audit_no_gpu.py"}
 EXCLUDED_METADATA_FILES = ["config.toml", "task.yaml", "prompt.md", "launch.sh"]
-DEFAULT_DOC_FILES = [
-    "docs/process.md",
-    "docs/gap0.md",
-    "docs/handoff.md",
-    "docs/gate2_harness_spec.md",
-    "docs/golden_oracle.md",
-    "docs/workloads.md",
-    "docs/reentry_checklist.md",
-    "docs/vendor_request_moe_down_gemm_epilogue.md",
-    "docs/evidence/wiki_queries_20261214.md",
-    "docs/evidence/verify_gate0_local_20261214.md",
-]
+DEFAULT_DOC_GLOB = "docs/**/*.md"
 # Pre-Gate-1A work-item logs that record actions from earlier coordinator
 # windows. Their hits are historical context, not Gate 1A quotations and not
 # Gate 1A actions; each such document must say so in its header.
@@ -98,10 +87,14 @@ def main(argv: list[str] | None = None) -> int:
             relative = path.relative_to(root).as_posix()
             if relative not in EXCLUDED_EXEC and path.is_file():
                 exec_files.append(path)
-    doc_files = [root / relative for relative in DEFAULT_DOC_FILES]
-    doc_files.extend(args.quoted_file)
     historical_files = [root / relative for relative in DEFAULT_HISTORICAL_FILES]
     historical_files.extend(args.historical_file)
+    historical_set = set(historical_files)
+    doc_files = [
+        path
+        for path in sorted(set(root.glob(DEFAULT_DOC_GLOB)) | set(args.quoted_file))
+        if path.is_file() and path not in historical_set
+    ]
     exec_files.extend(args.scan_file)
 
     hits = []
@@ -135,12 +128,13 @@ def main(argv: list[str] | None = None) -> int:
         "excluded_metadata_present": metadata_present,
         "excluded_metadata_absent": metadata_absent,
         "scope_note": (
-            "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: the "
-            "listed docs, split into quoted, statement, and historical hits. Excluded metadata files "
-            f"present in the tree: {metadata_present or 'none'}; declared but absent: "
-            f"{metadata_absent or 'none'}. They are task metadata, not artifacts executed in this "
-            "run. prompt.md states the CPU-only policy, which is a constraint, not an action. This "
-            "is a scope check, not a package-wide proof."
+            "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: every "
+            "docs/**/*.md file plus any --quoted-file path, split into quoted and statement hits; the "
+            "explicitly historical log is counted separately. Excluded metadata files present in the "
+            f"tree: {metadata_present or 'none'}; declared but absent: {metadata_absent or 'none'}. "
+            "They are task metadata, not artifacts executed in this run. prompt.md states the "
+            "CPU-only policy, which is a constraint, not an action. This is a scope check, not a "
+            "package-wide proof."
         ),
         "statement": (
             "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). "

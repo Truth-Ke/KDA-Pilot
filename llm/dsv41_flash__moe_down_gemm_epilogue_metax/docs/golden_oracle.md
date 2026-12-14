@@ -46,10 +46,16 @@ the deployed binary.
 | mode | per-contribution rounding | accumulation | parity expectation |
 |---|---|---|---|
 | `exact` | each contribution is rounded to bf16 RNE before accumulation | fp32, k ascending, scale after the sum | the only mode that can be bitwise identical to the deployed reducer |
-| `fast` | none | fp32, k ascending, scale after the sum | at most one bf16 ULP, plus the model-QA gate; not bitwise |
+| `fast` | none | fp32, k ascending, scale after the sum | 0 ULP when it consumes the same bf16 `C` as exact (the skipped cast is a no-op); with an fp32 `C` no ULP bound holds — cancellation can amplify the difference, so a declared measured band plus the model-QA gate is required; not bitwise |
 
 The frozen `fast_vs_exact_rounding_*` vectors demonstrate a concrete case
-where the two modes produce different bf16 outputs (`0x4110` versus `0x4111`).
+where the two modes produce different bf16 outputs (`0x4110` versus `0x4111`);
+they feed non-bf16 fp32 contributions so the rounding difference is visible.
+In the deployed contract A path `C` is already bf16, so exact and fast produce
+the same result. The divergence matters for an fp32-`C` or contract-B
+candidate, where a cancellation case can exceed one bf16 ULP by orders of
+magnitude and must be covered by a measured band, never by a one-ULP pass
+criterion.
 
 **Deterministic fast-staged versus order-nondeterministic atomic.** The
 oracle's `fast` mode is *deterministic fast-staged*: fp32 accumulation in

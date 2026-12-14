@@ -29,7 +29,7 @@ source-consistent but binary-unverified) and compared it with
 | contract B accepted non-bf16 contributions | rejects non-bf16 C values; test added |
 | `_weight_is_one` ignored length | checks the contribution length; test added |
 | double-weight test conflated mode and weight | rewritten as a single-vs-double contract-B test |
-| fast mode was documented as atomic/order-free while the oracle is deterministic | split into deterministic fast-staged (oracle) and order-nondeterministic fast-atomic (ULP-only, never bitwise); `combine_fast_with_order` and a test added |
+| fast mode was documented as atomic/order-free while the oracle is deterministic | split into deterministic fast-staged (oracle) and order-nondeterministic fast-atomic (measured ULP distribution only, never bitwise); `combine_fast_with_order` and a test added |
 | sentinel/zero-init claims conflated the deployed reducer and a candidate combine | `deployed_reducer_contiguous` models the overwrite/all-slots reducer; `combine_sorted_rows` models the candidate sentinel skip; `accumulate=True` requires a zeroed output; tests added |
 | padded/topk-major strides were overclaimed as deployed behavior | the deployed reducer requires a contiguous `(M, topk, N)` buffer; the padded test is labelled a candidate-API contract; `deployed_reducer_contiguous` rejects non-contiguous input |
 | route completeness was not enforced | `combine_sorted_rows` requires exactly `topk` unique k values in `[0, topk)`; duplicate/missing-k tests added |

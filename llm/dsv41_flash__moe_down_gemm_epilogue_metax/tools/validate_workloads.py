@@ -132,7 +132,15 @@ def validate(
 
     for row in valid_rows:
         row_id = row.get("id")
-        for key, expected in (("topk", TOP_K), ("n", N), ("k", K), ("experts_local", EXPERTS)):
+        for key, expected in (
+            ("topk", TOP_K),
+            ("n", N),
+            ("k", K),
+            ("experts_local", EXPERTS),
+            ("output_dtype", "bf16"),
+            ("input_a_dtype", "int8_per_token"),
+            ("weight_b_dtype", "int4_per_channel"),
+        ):
             if row.get(key) != expected:
                 errors.append(f"{row_id}: {key} must be {expected}, got {row.get(key)}")
         m = row.get("m")

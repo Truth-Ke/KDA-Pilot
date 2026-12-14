@@ -72,7 +72,7 @@ is addressed below.
 9. **Graph-capture rules.** `gate2_harness_spec.md`, `plan_gate1_gate3.md`,
    `gap0.md`, the vendor request §5.3, and the dispatch/fallback matrix now
    separate exact/fast-staged (bitwise replay) from fast-atomic (measured
-   at-most-one-ULP replay bound, never bitwise), with an Arm A fallback when
+   replay ULP distribution, never bitwise), with an Arm A fallback when
    the mode rule is missed. The vendor request §6 "measured" wording is
    qualified as reported external/unverified.
 10. **Oracle hardening.** `tools/golden_oracle.py` now rejects unknown
