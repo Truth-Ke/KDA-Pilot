@@ -2,8 +2,10 @@
 
 Status: **CPU lane complete; formal C550 GPU lane BLOCKED; C500 NON-DEPLOY
 functional smoke PASSED after the route/oracle correction (2026-12-14), and
-the round-6 production-geometry aggregate measured wall speedup 0.6960 against
-the 1.5 target (PARTIAL, non-deploy).** The
+the round-7 production-geometry performance run measured the best correct tail
+at 1.5695x against the 2.0x target and the corrected 16-chunk aggregate wall
+at 1.2458 against 1.5x. The roofline-backed NO-GO is recorded below; no C550
+claim is made.** The
 coordinator opened the shared C500 test host `10.201.6.8` / container
 `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
 torch 2.10.0+metax3.10.1.3, mx-smi 3.100.0, triton 3.6.0+metax3.10.1.3,
@@ -26,7 +28,7 @@ provenance below; a row without it is invalid.
 | baseline tiling | deployed score budget `512 << 20` bytes; `rows = 1024` per tile at `lc = 131,072` |
 | candidate | task-local mcTriton int8 scorer (`solution/candidate_scores.py`), score-only, candidate/block order output |
 | candidate route | mcTriton (Reduction) unless the coordinator classifies the fused op as a GEMM, in which case MCTlassEx then MCTlass Base per `llm/docs/metax_kernel_optimization_rules.md` |
-| output policy | the candidate writes into a preallocated `[rows, 8n]` fp32 buffer with no allocation in the timed path; the deployed API returns its own full-width output, so the baseline closure copies it into the preallocated baseline buffer. That allocation+copy is part of the baseline call and is reported as an allocation/copy cost; it is not hidden. The fallback arm runs the deployed call into a preallocated scratch and gathers the candidate columns |
+| output policy | the candidate writes into a preallocated `[rows, 8n]` fp32 buffer with no allocation in the timed path; the deployed API returns its own full-width output, so the baseline closure copies it into the preallocated baseline buffer. That allocation+copy is part of the baseline call and is reported as an allocation/copy cost; it is not hidden. The fallback **correctness** arm runs the deployed call into a preallocated scratch and gathers the candidate columns; the fallback **timed** arm runs only the deployed call, matching production. The candidate block schedule is built once per case and its measured cost is added to the candidate median |
 | wrapper symmetry | both sides are **bound once per case** in `make_case`: `_bind_deployed` imports the wheel, inspects `max_seqlen_k` once, and fixes kwargs; `make_candidate_launcher` validates once and returns a zero-argument kernel closure. `call_baseline`/`call_candidate` only invoke those closures; `bench/test_timed_path.py` enforces statically that the timed bodies contain no import, `inspect`, validation, or grid construction. A Python-dispatch-heavy candidate that wins on event but loses on wall is reported as such |
 
 ## Deployed window and width contract
@@ -81,7 +83,7 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 | event | payload |
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
-| `result` | common fields + the pident/identity block + `id`, `status`, `production`, `headline`, `fallback`, both `Stats`, raw event/wall samples, `speedup`, `correctness_rows`, `rows`; a `PASSED` row must carry both sides and a positive speedup, and a fallback row may not be headline |
+| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both `Stats`, raw event/wall samples, `speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`, `rows`; a `PASSED` row must carry both sides and a positive speedup, and a fallback row may not be headline. `speedup = baseline.median_us / (candidate_kernel_median_us + schedule_median_us)`; a fallback row's schedule cost is zero |
 | `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_total`/`selected_workload_ids` + `workloads_path`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count == workloads_total`, the selected ids equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a positive geomean, no skipped composite row, and a workload hash matching the readable `workloads_path`; otherwise PARTIAL. A full 13-row single-call suite is therefore always PARTIAL (the composite is skipped); a deploy PASS needs a full 12-row non-composite file plus the separate aggregate record |
 | `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` + `plan` |
 
@@ -144,7 +146,7 @@ delete old results and remeasure both sides.
 | masking | every invalid candidate column exactly `-inf`, no NaN; a finite value at an invalid column fails |
 | fallback rows | candidate not dispatched; the deployed path runs and the candidate columns are gathered for a bit-identical comparison (poisoned buffers) |
 | current `atol`/`rtol` | `0.15` / `1e-3` in the workload file are provisional; they are re-frozen only after `E_baseline_oracle` is measured against the deployed operator |
-| correctness sample | `--correctness-rows N` compares only the first N rows per trial (timing still covers all rows). The default is 0 = all rows; the aggregate driver uses 256 because a full 8,368-row CPU comparison is ~137M cells per trial. The aggregate record declares its sample size |
+| correctness sample | `--correctness-rows N` bounds the CPU comparator; timing still covers all rows. The default is 0 = all rows. With `--correctness-stratified`, the sample is the first N/2 and last N/2 rows (the longest-`lc` rows are included); otherwise it is a prefix. The aggregate driver uses 256 stratified rows because a full 8,368-row comparison is ~137M cells per trial. The result carries `correctness_rows`/`correctness_policy`; the aggregate record declares both |
 
 The deployed int8 epilogue (int32 dot, integer ReLU, fp32 weighted head sum in
 four contiguous quads, TF32 cross-quad reduction, K scale after the head sum)
@@ -266,44 +268,67 @@ aggregate is always `PARTIAL`, even when it misses the target. **Wall is the jud
 fail correctness exits nonzero and writes no aggregate timing row — no
 skipping and no synthetic fill.
 
-### Measured aggregate result (C500 NON-DEPLOY, round 6)
+### Measured aggregate result (C500 NON-DEPLOY)
 
-The corrected runner completed all 16 chunks on C500 GPU 5 with the six
-identity keys matching and distinct per-chunk run ids. The measured result:
-event aggregate speedup **0.6952**, wall aggregate speedup **0.6960**,
+The round-6 aggregate (event 0.6952 / wall 0.6960) is **superseded** by BS-17:
+its fallback candidate closure ran the correctness-only gather, so the three
+ineligible chunks were charged 19.2/30.6/35.1 ms instead of their deployed
+times. The round-7 run uses the split correctness/timed closures and the best
+correct candidate configuration (original slot order, BN=256/BM=4), 7 trials
+per chunk and 256 stratified correctness rows. Its corrected result is
+recorded in `docs/results.md` and the aggregate evidence directory; the old
+record remains historical non-deploy evidence only.
+
+The corrected round-7 aggregate completed all 16 chunks on C500 GPU 5 with 7
+trials per chunk, the first-128/last-128 stratified correctness sample, and
+the six identity keys matching: event **1.2459**, wall **1.2458**,
 `meets_target=false`, `gate_status=PARTIAL` (non-deploy), 13 eligible chunks,
 105,968 eligible rows, work reduction 4.1876, and required per-call operator
-speedup 1.5291 for the 1.5x target. The record is
-`runs/c500_smoke/aggregate_r6/idx01_c500_r6_aggregate.jsonl` (sha256
-`d41e29f0b381def8d9b4a2458e62c7be64b6ddf02914af39cbdb045ef4fe275a`); the 16
-per-chunk records, plan, and log are in the same directory with a
-`SHA256SUMS` manifest.
+speedup 1.5291. The fallback chunks measure ~1.00 (candidate deployed-only
+times 2,615.8/4,817.4/9,054.7 us vs baseline 2,590.2/4,844.5/9,114.1 us).
+The eligible-only event speedup is 1.2620. The record is
+`runs/c500_smoke/aggregate_r7_orig/idx01_r7_aggregate_orig.jsonl` sha256
+`691523fbd91c560b9d508013e168455f582b95236f0f4636954e5f75b951b88e`; the log,
+plan, 16 per-chunk records, and a `SHA256SUMS` manifest are in the same
+directory.
+
+The committed roofline artifact (`runs/c500_smoke/roofline_r7/`, `no_go=true`)
+measures a 1 GiB copy at 787.5 us (1,363.6 GB/s read+write), stable schedule
+construction at 370.7 us (one-shot 377.3 us), K-load-only 1,213.6 us, best
+full kernel 2,501.4 us, and `torch.profiler` `_candidate_kernel` 7,472.1 us
+over 3 calls (2,490.7 us/call). The earlier 2 GiB copy screen measured
+1,436.3 GB/s. MACA has no hardware counters; these are measured copy,
+load-only, and profiler device times.
+
 
 The candidate is not faster at production chunk geometry: the per-chunk
 speedup crosses 1.0 only around `lc >= 92k`, and the 8,368-row eligible chunks
-take about 30.2–31.4 ms each. That time is consistent with streaming the
-candidate K payload once per query row at roughly 560–580 GB/s
-(`rows × 16,384 × 128 bytes / time`; an arithmetic-intensity inference, not a
-hardware counter). The deployed baseline tiles many query rows over one KV
-tile and reuses K; the candidate reloads candidate positions per row, so the
-4.19x work reduction is largely offset by K traffic. The 64-row/1,024-row
-smoke speedups (1.169/1.017) do not extrapolate to 8,368-row chunks. A
-cross-row K-reuse / candidate-block-grouping change (BS-16) is required before
-the aggregate can approach 1.5x; the formal C550 A/B remains blocked.
+take about 18.5–20.0 ms each in the best configuration. The measured
+K-load-only floor is 1.22–1.35 ms for the tail's 2.15 GB payload and the
+measured copy bandwidth is ~1.44 TB/s; the exact fold adds ~0.96–1.15 ms.
+The deployed baseline tiles many query rows over one KV tile and reuses K; the
+candidate reloads candidate positions per row. The sorted-block/BM grouping
+does not create cross-row reuse on the synthetic independent per-row block
+tables, so the 4.19x work reduction is largely offset by K traffic. The best
+correct tail is 1.5695x against the 2.0x target; the performance verdict is
+NO-GO. A block-major sparse schedule is the next design, and it needs
+production block tables to evaluate realistic cross-row overlap. The formal
+C550 A/B remains blocked.
 
 ## Fallback dispatch counter
 
-`bench/adapter.py` counts `call_candidate` dispatches and resets the counts per
-case. `compare_outputs` fails an eligible row with zero eligible calls or any
+`bench/adapter.py` counts candidate dispatches and resets the counts per case.
+`compare_outputs` fails an eligible row with zero eligible calls or any
 fallback call, and a fallback row with zero fallback calls or any eligible
 call, so a silently skipped or mis-dispatched launch is rejected. The fallback
-arm runs the deployed path and gathers its candidate columns into the candidate
-buffer; it proves the fill/mask behavior and the dispatch guard, not an
-independent candidate execution. The bit-identity of that arm is therefore by
-construction and is reported as such. The fallback arm is excluded from the
-headline geomean (`fallback: true` rows cannot be headline), and its measured
-time includes the deployed call plus the gather, so it is not a candidate
-performance claim.
+path is split into two closures: the **correctness** closure runs the deployed
+call and then gathers its candidate columns into the candidate buffer (a
+comparator mapping, not production work); the **timed** closure runs only the
+deployed call, matching the production fallback. The benchmark uses the
+correctness closure for the initial verdict, resets the dispatch counters, then
+uses the timed closure for warmup, calibration, and both timed sides. The
+fallback row is excluded from the headline geomean (`fallback: true` rows
+cannot be headline), and its timed candidate is the deployed call.
 
 ## Bench assets (resolved)
 
@@ -314,7 +339,7 @@ file (the benchmark copy also contains the stdlib preflight):
 
 | task file | source | source sha256 | local copy sha256 |
 |---|---|---|---|
-| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `0092d9e39be79299b1d57375bc915539456963c54948971f5780dbe1fb21610c` |
+| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `c241958fa585650e1580ddccf71b0bcf45bec73fbb624c70569d0b7dc775d7e5` |
 | `bench/metax_gate.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
 | `bench/metax_bench_common/README.md` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/README.md` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` |
 | `bench/metax_bench_common/metax_gate.py` | same as `bench/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
@@ -337,11 +362,13 @@ separate, NON-DEPLOY harness environment; its records cannot satisfy those
 missing items. `scripts/run_gpu7.sh` is a manual environment fallback from the
 earlier single-GPU probe, not a replacement for the official platform probe.
 
-Gate 1 also still needs the **BS-16 performance follow-up**: the candidate-only
-kernel reloads K per query row and the production-geometry aggregate is 0.6960
-wall, so the 1.5x A/B gate is not met. Cross-row K reuse or candidate-block
-grouping must be measured before a Gate 1 A/B claim; the C500 number is
-NON-DEPLOY evidence only.
+Gate 1 also still needs the **block-major K-reuse design**: BS-17 is fixed and
+the corrected production-geometry aggregate is 1.2458 wall, but the best
+correct tail is 1.5695, so the 2.0x/1.5x A/B gate is not met. The C500
+roofline shows the per-row sorted/BM schedule cannot create cross-row reuse on
+independent synthetic block tables (BM=4 union saves ~10%). A block-major
+sparse schedule (BS-18) is the next design; the C500 number is NON-DEPLOY
+evidence only.
 
 ## Commands (CPU-only, current phase)
 

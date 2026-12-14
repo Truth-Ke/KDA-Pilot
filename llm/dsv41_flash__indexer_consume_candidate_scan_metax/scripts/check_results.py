@@ -208,6 +208,52 @@ def _lint_result(record: dict) -> list[str]:
         speedup = record.get("speedup")
         if not _is_number(speedup) or speedup <= 0:
             problems.append("PASSED result needs a finite positive speedup")
+        schedule = record.get("schedule_median_us")
+        effective = record.get("candidate_effective_median_us")
+        if schedule is not None or effective is not None:
+            if not _is_number(schedule) or schedule < 0:
+                problems.append(
+                    "PASSED result needs a finite non-negative schedule_median_us"
+                )
+            if not _is_number(effective) or effective <= 0:
+                problems.append(
+                    "PASSED result needs a positive candidate_effective_median_us"
+                )
+            if _is_number(schedule) and _is_number(effective):
+                candidate_stats = record.get("candidate")
+                baseline_stats = record.get("baseline")
+                kernel = (
+                    candidate_stats.get("median_us")
+                    if isinstance(candidate_stats, dict)
+                    else None
+                )
+                baseline = (
+                    baseline_stats.get("median_us")
+                    if isinstance(baseline_stats, dict)
+                    else None
+                )
+                if _is_number(kernel):
+                    expected_effective = kernel + schedule
+                    if abs(effective - expected_effective) > max(
+                        1e-6, 1e-6 * abs(expected_effective)
+                    ):
+                        problems.append(
+                            "candidate_effective_median_us != candidate.median_us "
+                            "+ schedule_median_us"
+                        )
+                if _is_number(baseline) and _is_number(speedup):
+                    expected_speedup = baseline / effective
+                    if abs(speedup - expected_speedup) > max(
+                        1e-6, 1e-6 * abs(expected_speedup)
+                    ):
+                        problems.append(
+                            "PASSED result speedup != baseline.median_us / "
+                            "candidate_effective_median_us"
+                        )
+            if fallback is True and _is_number(schedule) and schedule != 0:
+                problems.append(
+                    "fallback result must not charge a candidate schedule cost"
+                )
         if fallback is False:
             correctness = record.get("correctness")
             if (
@@ -728,6 +774,55 @@ def self_test() -> int:
         "result_eligible_without_correctness",
         gpu,
         lambda r: r.pop("correctness"),
+    )
+    scheduled_gpu = copy.deepcopy(gpu)
+    scheduled_gpu.update(
+        schedule_median_us=10.0,
+        candidate_effective_median_us=60.0,
+        speedup=100.0 / 60.0,
+    )
+    check("valid_result_with_schedule", not lint_record(scheduled_gpu))
+    fallback_gpu = copy.deepcopy(gpu)
+    fallback_gpu.update(
+        fallback=True,
+        headline=False,
+        candidate={"median_us": 100.0},
+        speedup=1.0,
+    )
+    check("valid_fallback_result", not lint_record(fallback_gpu))
+    add(
+        "result_schedule_negative",
+        gpu,
+        lambda r: r.update(
+            schedule_median_us=-1.0,
+            candidate_effective_median_us=49.0,
+        ),
+    )
+    add(
+        "result_effective_mismatch",
+        gpu,
+        lambda r: r.update(
+            schedule_median_us=10.0,
+            candidate_effective_median_us=50.0,
+        ),
+    )
+    add(
+        "result_speedup_mismatch_with_schedule",
+        gpu,
+        lambda r: r.update(
+            schedule_median_us=10.0,
+            candidate_effective_median_us=60.0,
+            speedup=2.0,
+        ),
+    )
+    add(
+        "result_fallback_schedule_nonzero",
+        fallback_gpu,
+        lambda r: r.update(
+            schedule_median_us=5.0,
+            candidate_effective_median_us=105.0,
+            speedup=100.0 / 105.0,
+        ),
     )
 
     add("summary_missing_idle_after", summary, lambda r: r.pop("idle_after"))

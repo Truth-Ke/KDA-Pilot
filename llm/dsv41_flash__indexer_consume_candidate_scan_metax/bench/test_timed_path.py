@@ -26,6 +26,9 @@ ADAPTER = BENCH_DIR / "adapter.py"
 CANDIDATE = TASK_DIR / "solution" / "candidate_scores.py"
 BENCHMARK = BENCH_DIR / "benchmark.py"
 
+sys.path.insert(0, str(BENCH_DIR))
+import candidate_launch  # noqa: E402
+
 FORBIDDEN_CALLS = {
     "candidate_scores_int8",
     "candidate_fallback_reason",
@@ -119,7 +122,13 @@ def main() -> int:
     candidate_fns = _functions(candidate)
     benchmark_fns = _functions(benchmark)
 
-    for name in ("call_baseline", "call_candidate", "make_case", "_bind_deployed"):
+    for name in (
+        "call_baseline",
+        "call_candidate",
+        "call_candidate_timed",
+        "make_case",
+        "_bind_deployed",
+    ):
         check(f"adapter_defines_{name}", name in adapter_fns)
 
     check(
@@ -128,9 +137,15 @@ def main() -> int:
     )
     check(
         "call_candidate_is_bound_closure",
-        _single_closure_key(adapter_fns["call_candidate"]) == "candidate_launch",
+        _single_closure_key(adapter_fns["call_candidate"])
+        == "candidate_correctness_launch",
     )
-    for name in ("call_baseline", "call_candidate"):
+    check(
+        "call_candidate_timed_is_bound_closure",
+        _single_closure_key(adapter_fns["call_candidate_timed"])
+        == "candidate_timed_launch",
+    )
+    for name in ("call_baseline", "call_candidate", "call_candidate_timed"):
         check(
             f"{name}_has_no_validation_or_import",
             not (FORBIDDEN_CALLS & set(_call_names(adapter_fns[name])))
@@ -147,8 +162,49 @@ def main() -> int:
         make_case_calls.count("make_candidate_launcher") == 1,
     )
     check(
+        "make_case_binds_timed_and_correctness_factories",
+        make_case_calls.count("make_timed_launch") >= 1
+        and make_case_calls.count("make_correctness_launch") == 1,
+    )
+    check(
+        "make_case_builds_schedule_with_timing_once",
+        make_case_calls.count("build_schedule_with_timing") == 1,
+    )
+    check(
         "make_case_does_not_probe_signature",
         "signature" not in make_case_calls,
+    )
+
+    timed_factory_calls = [
+        node
+        for node in ast.walk(adapter_fns["make_case"])
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "make_timed_launch"
+    ]
+    check("timed_factory_call_found", len(timed_factory_calls) == 2)
+    timed_factory_has_gather = any(
+        isinstance(node, ast.Name)
+        and node.id in {"_fill_candidate_from_baseline", "gather"}
+        for call in timed_factory_calls
+        for node in ast.walk(call)
+    )
+    check("timed_factory_excludes_correctness_gather", not timed_factory_has_gather)
+    correctness_factory_calls = [
+        node
+        for node in ast.walk(adapter_fns["make_case"])
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "make_correctness_launch"
+    ]
+    check(
+        "correctness_factory_includes_gather",
+        len(correctness_factory_calls) == 1
+        and any(
+            isinstance(node, ast.Name)
+            and node.id == "_fill_candidate_from_baseline"
+            for node in ast.walk(correctness_factory_calls[0])
+        ),
     )
 
     bind_calls = _call_names(adapter_fns["_bind_deployed"])
@@ -217,6 +273,46 @@ def main() -> int:
         "harness_timed_path_calls_adapter_boundary",
         "call_baseline" in timed_calls and "call_candidate" in timed_calls,
     )
+    benchmark_source = BENCHMARK.read_text(encoding="utf-8")
+    check(
+        "harness_uses_call_candidate_timed",
+        "call_candidate_timed" in benchmark_source,
+    )
+    check(
+        "harness_resets_counters_after_correctness",
+        "reset_call_counts" in benchmark_source,
+    )
+
+    spy = {"deployed": 0, "gather": 0, "hook": 0}
+
+    def deployed() -> None:
+        spy["deployed"] += 1
+
+    def gather() -> None:
+        spy["gather"] += 1
+
+    def hook() -> None:
+        spy["hook"] += 1
+
+    timed = candidate_launch.make_timed_launch(deployed, on_call=hook)
+    timed()
+    check(
+        "runtime_timed_fallback_one_deployed_zero_gather",
+        spy == {"deployed": 1, "gather": 0, "hook": 1},
+    )
+    correctness = candidate_launch.make_correctness_launch(deployed, gather)
+    correctness()
+    check(
+        "runtime_correctness_fallback_deployed_and_gather",
+        spy["deployed"] == 2 and spy["gather"] == 1 and spy["hook"] == 1,
+    )
+    try:
+        candidate_launch.make_timed_launch(lambda: None, on_call="not-callable")
+    except TypeError:
+        rejected = True
+    else:
+        rejected = False
+    check("runtime_timed_rejects_non_callable_hook", rejected)
 
     print(f"{checks - failures}/{checks} timed-path checks passed")
     return 0 if failures == 0 else 1

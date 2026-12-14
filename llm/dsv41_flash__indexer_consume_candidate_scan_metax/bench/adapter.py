@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import inspect
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -32,8 +33,12 @@ sys.path.insert(0, str(TASK_DIR / "solution"))
 
 import candidate_index  # noqa: E402
 import compare_selected  # noqa: E402
+from candidate_launch import make_correctness_launch, make_timed_launch  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
-from candidate_scores import make_candidate_launcher  # noqa: E402
+from candidate_scores import (  # noqa: E402
+    build_schedule_with_timing,
+    make_candidate_launcher,
+)
 
 GENERATED_KEY = "_generated_case"
 CHUNK_ROWS = 256
@@ -200,7 +205,23 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     # Bind both sides once. The timed loop calls these closures; no import,
     # signature inspection, or operand validation runs per launch.
     inputs["baseline_launch"] = _bind_deployed(inputs, width, baseline_outputs)
+    bm = 0
+    bn = 0
+    schedule_us = 0.0
+    schedule_mode = "none"
     if eligible:
+        schedule_mode = os.environ.get("KDA_CANDIDATE_SORTED", "1").strip()
+        if schedule_mode == "0":
+            rows, n_blocks = blocks.shape
+            identity = torch.arange(
+                n_blocks, device=blocks.device, dtype=torch.int32
+            ).expand(rows, n_blocks).contiguous()
+            schedule = (blocks.to(torch.int32).contiguous(), identity)
+            schedule_us = 0.0
+        else:
+            schedule, schedule_us = build_schedule_with_timing(blocks)
+        bm = int(os.environ.get("KDA_CANDIDATE_BM", "4"))
+        bn = int(os.environ.get("KDA_CANDIDATE_BN", "64"))
         kernel_launch = make_candidate_launcher(
             q,
             w,
@@ -210,28 +231,50 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
             lens,
             lc_max,
             candidate_outputs,
+            schedule=schedule,
+            bm=bm,
+            bn=bn,
         )
 
-        def candidate_launch() -> None:
+        def _count_eligible() -> None:
             _CALL_COUNTS["eligible"] += 1
-            kernel_launch()
+
+        candidate_correctness_launch = make_timed_launch(
+            kernel_launch, on_call=_count_eligible
+        )
+        candidate_timed_launch = candidate_correctness_launch
 
     else:
         fallback_deployed = _bind_deployed(inputs, width, scratch_full)
         fallback_meta = workload[GENERATED_KEY]
 
-        def candidate_launch() -> None:
+        def _count_fallback() -> None:
             _CALL_COUNTS["fallback"] += 1
-            fallback_deployed()
-            _fill_candidate_from_baseline(
-                fallback_meta, scratch_full, candidate_outputs
-            )
 
-    inputs["candidate_launch"] = candidate_launch
+        candidate_correctness_launch = make_correctness_launch(
+            fallback_deployed,
+            lambda: _fill_candidate_from_baseline(
+                fallback_meta, scratch_full, candidate_outputs
+            ),
+            on_call=_count_fallback,
+        )
+        candidate_timed_launch = make_timed_launch(
+            fallback_deployed, on_call=_count_fallback
+        )
+
+    inputs["candidate_correctness_launch"] = candidate_correctness_launch
+    inputs["candidate_timed_launch"] = candidate_timed_launch
+    # Compatibility alias for callers that still read the old key. The
+    # benchmark's timed path uses candidate_timed_launch explicitly.
+    inputs["candidate_launch"] = candidate_correctness_launch
     return {
         "inputs": inputs,
         "baseline_outputs": baseline_outputs,
         "candidate_outputs": candidate_outputs,
+        "schedule_us": schedule_us,
+        "candidate_bm": bm,
+        "candidate_bn": bn,
+        "candidate_schedule": schedule_mode,
         "tolerance": {
             "atol": float(workload.get("atol", 0.15)),
             "rtol": float(workload.get("rtol", 1e-3)),
@@ -243,9 +286,18 @@ def call_baseline(workload: dict, inputs, outputs) -> None:
     inputs["baseline_launch"]()
 
 
-def _gather_reference_chunk(meta, baseline, row_start: int, row_end: int):
-    blocks = meta["blocks"][row_start:row_end].to(baseline.device)
-    lens = meta["lens"][row_start:row_end].to(baseline.device)
+def _gather_reference_chunk(
+    meta, baseline, row_start: int, row_end: int, row_indices=None
+):
+    if row_indices is None:
+        blocks = meta["blocks"][row_start:row_end]
+        lens = meta["lens"][row_start:row_end]
+    else:
+        selected = row_indices[row_start:row_end]
+        blocks = meta["blocks"][selected]
+        lens = meta["lens"][selected]
+    blocks = blocks.to(baseline.device)
+    lens = lens.to(baseline.device)
     block_size = int(meta["block_size"])
     lc = int(meta["lc_max"])
     columns = int(meta["columns"])
@@ -278,10 +330,16 @@ def _fill_candidate_from_baseline(meta, baseline, out) -> None:
 
 
 def call_candidate(workload: dict, inputs, outputs) -> None:
-    # The bound closure implements both arms: eligible rows launch the
-    # candidate kernel; fallback rows run the deployed path and gather the
-    # candidate columns. Eligibility was decided once in make_case.
-    inputs["candidate_launch"]()
+    # Correctness closure: eligible rows launch the candidate kernel; fallback
+    # rows run the deployed path and gather the candidate columns for the
+    # bit-identity comparison. Timing uses call_candidate_timed.
+    inputs["candidate_correctness_launch"]()
+
+
+def call_candidate_timed(workload: dict, inputs, outputs) -> None:
+    # Production timed closure: eligible rows launch the candidate kernel;
+    # fallback rows run only the deployed call (no correctness gather).
+    inputs["candidate_timed_launch"]()
 
 
 def _merge_verdict(aggregate: dict, verdict: dict) -> None:
@@ -300,7 +358,14 @@ def _merge_verdict(aggregate: dict, verdict: dict) -> None:
         aggregate["message"] = verdict.get("message", "comparison failed")
 
 
-def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, tolerance: dict) -> dict:
+def compare_outputs(
+    workload: dict,
+    baseline_outputs,
+    candidate_outputs,
+    tolerance: dict,
+    *,
+    row_indices=None,
+) -> dict:
     meta = workload.get(GENERATED_KEY)
     if meta is None:
         return {
@@ -310,6 +375,10 @@ def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, toleran
             "message": "make_case did not record the generated block/lens metadata",
         }
     rows = baseline_outputs.shape[0]
+    if row_indices is not None and len(row_indices) != rows:
+        raise ValueError(
+            f"row_indices length {len(row_indices)} != selected rows {rows}"
+        )
     counts = call_counts()
     aggregate = {
         "ok": True,
@@ -344,7 +413,7 @@ def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, toleran
     for start in range(0, rows, CHUNK_ROWS):
         end = min(rows, start + CHUNK_ROWS)
         gathered, valid = _gather_reference_chunk(
-            meta, baseline_outputs, start, end
+            meta, baseline_outputs, start, end, row_indices=row_indices
         )
         verdict = compare_selected.compare_candidate_scores(
             gathered.cpu(),

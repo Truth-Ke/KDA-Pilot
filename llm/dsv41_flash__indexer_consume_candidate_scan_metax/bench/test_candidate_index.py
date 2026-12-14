@@ -196,6 +196,74 @@ def test_window_vectors_rejections() -> None:
         raise AssertionError(f"window_vectors accepted {bad!r}")
 
 
+def test_sorted_block_schedule_stable_and_bijection() -> None:
+    blocks = [3, -1, 1, 3, 0, -1]
+    sorted_blocks, order = index.sorted_block_schedule(blocks)
+    _require(sorted_blocks == [-1, -1, 0, 1, 3, 3], f"sort {sorted_blocks}")
+    _require(order == [1, 5, 4, 2, 0, 3], f"stable order {order}")
+    _require(sorted(order) == list(range(len(blocks))), "order is not a bijection")
+
+
+def test_sorted_block_scatter_matches_direct_slots() -> None:
+    for blocks, length, lc, columns in (
+        ([3, -1, 1, 0], 64, 64, 80),
+        ([-1, 2, -1, 5, 1, -1], 63, 64, 80),
+        ([7], 61, 61, 77),
+        ([0, 1], 17, 64, 80),
+        ([3, 3], 64, 64, 80),
+    ):
+        direct = {
+            record["slot"]: (
+                record["block"],
+                record["pos"],
+                record["valid"],
+            )
+            for record in index.candidate_slots(
+                blocks, length=length, lc=lc, columns=columns
+            )
+        }
+        records = index.sorted_block_records(
+            blocks, length=length, lc=lc, columns=columns
+        )
+        width = len(blocks) * BLOCK
+        _require(len(records) == width, f"{blocks}: rank count {len(records)}")
+        _require(
+            len({record["slot"] for record in records}) == width,
+            f"{blocks}: scatter is not one-to-one",
+        )
+        for record in records:
+            _require(
+                (record["block"], record["pos"], record["valid"])
+                == direct[record["slot"]],
+                f"{blocks}: scatter mismatch at slot {record['slot']}",
+            )
+
+
+def test_sorted_block_duplicates_keep_offsets() -> None:
+    records = index.sorted_block_records(
+        [3, 3], length=64, lc=64, columns=80
+    )
+    by_slot = {record["slot"]: record for record in records}
+    _require(by_slot[0]["pos"] == 24 and by_slot[8]["pos"] == 24, "duplicate pos")
+    _require(all(record["valid"] for record in records), "duplicate invalid")
+
+
+def test_sorted_block_padding_is_invalid() -> None:
+    records = index.sorted_block_records(
+        [-1, 2, -1], length=64, lc=64, columns=80
+    )
+    padded = [record for record in records if record["block"] < 0]
+    _require(len(padded) == 2 * BLOCK, f"padding count {len(padded)}")
+    _require(
+        all(not record["valid"] for record in padded),
+        "padding block was treated as valid",
+    )
+    _require(
+        all(record["valid"] for record in records if record["block"] >= 0),
+        "real block was treated as invalid",
+    )
+
+
 TESTS = [
     test_slot_mapping,
     test_unsorted_blocks_preserve_slot_order,
@@ -206,6 +274,10 @@ TESTS = [
     test_multi_request_rejected,
     test_sorted_order_is_bijection_and_sorted,
     test_sorted_order_stores_back_to_original_slots,
+    test_sorted_block_schedule_stable_and_bijection,
+    test_sorted_block_scatter_matches_direct_slots,
+    test_sorted_block_duplicates_keep_offsets,
+    test_sorted_block_padding_is_invalid,
     test_duplicate_blocks_are_valid,
     test_align_up,
     test_window_vectors_single_row,

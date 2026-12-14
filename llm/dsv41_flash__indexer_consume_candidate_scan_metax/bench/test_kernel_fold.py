@@ -150,22 +150,36 @@ def main() -> int:
     )
 
     source = KERNEL.read_text(encoding="utf-8")
-    start = source.index("if FOLD_EPI:")
-    end = source.index("else:", start)
-    branch = source[start:end]
-    check("fold_branch_has_no_tl_sum", "tl.sum" not in branch)
+    fold_start = source.index("def _resident_fold")
+    fold_end = source.index("def _candidate_kernel", fold_start)
+    fold_source = source[fold_start:fold_end]
+    check("fold_helper_has_no_tl_sum", "tl.sum" not in fold_source)
     check(
-        "fold_branch_sequential_p0",
-        "total = total + _tf32_trunc(p0)" in branch,
+        "fold_helper_sequential_p0",
+        "total = total + _tf32_trunc(p0)" in fold_source,
     )
     check(
-        "fold_branch_sequential_p1",
-        "total = total + _tf32_trunc(p1)" in branch,
+        "fold_helper_sequential_p1",
+        "total = total + _tf32_trunc(p1)" in fold_source,
     )
-    check("fold_branch_no_grouped_pair", "p0 + p1" not in branch)
+    check("fold_helper_no_grouped_pair", "p0 + p1" not in fold_source)
+    check(
+        "fold_branch_calls_pinned_helper",
+        "total = _resident_fold(relu, W, row, H, BN)" in source,
+    )
     check(
         "dot_orientation_bn_h",
         "tl.dot(k, tl.trans(q)" in source,
+    )
+    check("kernel_has_sorted_blocks", "SB," in source and "SIDX," in source)
+    check("kernel_has_bm_group", "BM: tl.constexpr" in source)
+    check(
+        "kernel_stores_to_original_slot",
+        "tl.store(OUT + row * width + slot, score, mask=sb_mask)" in source,
+    )
+    check(
+        "kernel_masks_padding_and_slot",
+        "block >= 0" in source and "tl.where(valid, score, float(\"-inf\"))" in source,
     )
 
     print(f"{checks - failures}/{checks} kernel-fold checks passed")

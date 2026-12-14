@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import inspect
 import json
 import math
 import os
@@ -532,6 +533,13 @@ def _cuda_event_time_us(fn: Callable[[], None], inner_iterations: int) -> tuple[
     return elapsed_us, wall_us
 
 
+def _compare_accepts_row_indices(compare) -> bool:
+    try:
+        return "row_indices" in inspect.signature(compare).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def _calibrate_inner(
     fn: Callable[[], None],
     *,
@@ -599,10 +607,16 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
     candidate_samples: list[float] = []
     baseline_wall_samples: list[float] = []
     candidate_wall_samples: list[float] = []
+    schedule_samples: list[float] = []
     baseline_inner = args.inner_iterations_min
     candidate_inner = args.inner_iterations_min
 
     compare = getattr(adapter, "compare_outputs", _default_compare)
+    compare_accepts_rows = _compare_accepts_row_indices(compare)
+    timed_candidate = getattr(
+        adapter, "call_candidate_timed", adapter.call_candidate
+    )
+    reset_counts = getattr(adapter, "reset_call_counts", None)
     workload_id = str(workload.get("id") or workload.get("name") or workload.get("function"))
     if not workload_id:
         raise ValueError("each workload needs an id/name/function field")
@@ -616,6 +630,12 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         inputs = _case_get(case, "inputs")
         baseline_outputs = _case_get(case, "baseline_outputs")
         candidate_outputs = _case_get(case, "candidate_outputs")
+        schedule_us = float(_case_get_optional(case, "schedule_us") or 0.0)
+        candidate_bm = int(_case_get_optional(case, "candidate_bm") or 0)
+        candidate_bn = int(_case_get_optional(case, "candidate_bn") or 0)
+        candidate_schedule = str(
+            _case_get_optional(case, "candidate_schedule") or "none"
+        )
         tolerance = _case_get_optional(case, "tolerance") or {
             "atol": float(workload.get("atol", args.atol)),
             "rtol": float(workload.get("rtol", args.rtol)),
@@ -624,30 +644,54 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         baseline_fn = lambda: adapter.call_baseline(
             workload, inputs, baseline_outputs
         )
-        candidate_fn = lambda: adapter.call_candidate(
+        candidate_correctness_fn = lambda: adapter.call_candidate(
+            workload, inputs, candidate_outputs
+        )
+        candidate_timed_fn = lambda: timed_candidate(
             workload, inputs, candidate_outputs
         )
 
         _poison_outputs(baseline_outputs)
         _poison_outputs(candidate_outputs)
         baseline_fn()
-        candidate_fn()
+        candidate_correctness_fn()
         torch.cuda.synchronize()
         total_rows = int(baseline_outputs.shape[0])
         compare_rows = total_rows if args.correctness_rows <= 0 else min(
             total_rows, args.correctness_rows
         )
+        compare_indices = None
+        correctness_policy = "all"
         if compare_rows < total_rows:
-            # Deterministic row-prefix sample. Timing always covers every row;
-            # only the CPU per-cell comparator is bounded. The aggregate driver
-            # declares its sample size in the aggregate record.
-            compare_baseline = baseline_outputs[:compare_rows]
-            compare_candidate = candidate_outputs[:compare_rows]
+            if args.correctness_stratified:
+                first = compare_rows // 2
+                last = compare_rows - first
+                compare_indices = list(range(first)) + list(
+                    range(total_rows - last, total_rows)
+                )
+                correctness_policy = "stratified_first_last"
+            else:
+                compare_indices = list(range(compare_rows))
+                correctness_policy = "prefix"
+            compare_baseline = baseline_outputs[compare_indices]
+            compare_candidate = candidate_outputs[compare_indices]
         else:
             compare_baseline = baseline_outputs
             compare_candidate = candidate_outputs
+        compare_kwargs = {}
+        if compare_indices is not None:
+            if not compare_accepts_rows:
+                raise RuntimeError(
+                    "adapter compare_outputs must accept row_indices for a "
+                    "non-full correctness sample"
+                )
+            compare_kwargs["row_indices"] = compare_indices
         correctness = compare(
-            workload, compare_baseline, compare_candidate, tolerance
+            workload,
+            compare_baseline,
+            compare_candidate,
+            tolerance,
+            **compare_kwargs,
         )
         if not correctness.get("ok", False):
             return {
@@ -659,12 +703,18 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
                 "workload": result_schema.public_workload(workload),
                 "correctness": correctness,
                 "correctness_rows": compare_rows,
+                "correctness_policy": correctness_policy,
                 "rows": total_rows,
             }
 
+        # The correctness closure increments the dispatch counters; the timed
+        # closure must not add to the already-checked comparison counts.
+        if reset_counts is not None:
+            reset_counts()
+
         for _ in range(args.warmup_runs):
             baseline_fn()
-            candidate_fn()
+            candidate_timed_fn()
         torch.cuda.synchronize()
 
         if trial == 0:
@@ -675,7 +725,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
                 target_sample_us=args.target_sample_us,
             )
             candidate_inner = _calibrate_inner(
-                candidate_fn,
+                candidate_timed_fn,
                 inner_min=args.inner_iterations_min,
                 inner_max=args.inner_iterations_max,
                 target_sample_us=args.target_sample_us,
@@ -697,7 +747,9 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
             if side == "baseline":
                 trial_values[side] = _cuda_event_time_us(baseline_fn, baseline_inner)
             else:
-                trial_values[side] = _cuda_event_time_us(candidate_fn, candidate_inner)
+                trial_values[side] = _cuda_event_time_us(
+                    candidate_timed_fn, candidate_inner
+                )
 
         metax_gate.assert_no_banned_imports()
         base_us, base_wall_us = trial_values["baseline"]
@@ -706,10 +758,19 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         candidate_samples.append(cand_us)
         baseline_wall_samples.append(base_wall_us)
         candidate_wall_samples.append(cand_wall_us)
+        schedule_samples.append(schedule_us)
 
     baseline = _stats(baseline_samples, baseline_inner)
     candidate = _stats(candidate_samples, candidate_inner)
-    speedup = baseline.median_us / candidate.median_us if candidate.median_us > 0 else math.inf
+    schedule_median_us = (
+        statistics.median(schedule_samples) if schedule_samples else 0.0
+    )
+    candidate_effective_median_us = candidate.median_us + schedule_median_us
+    speedup = (
+        baseline.median_us / candidate_effective_median_us
+        if candidate_effective_median_us > 0
+        else math.inf
+    )
     return {
         "id": workload_id,
         "status": "PASSED",
@@ -724,6 +785,14 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "speedup": speedup,
         "correctness": correctness,
         "correctness_rows": compare_rows,
+        "correctness_policy": correctness_policy,
+        "schedule_us": schedule_samples,
+        "schedule_median_us": schedule_median_us,
+        "candidate_kernel_median_us": candidate.median_us,
+        "candidate_effective_median_us": candidate_effective_median_us,
+        "candidate_bm": candidate_bm,
+        "candidate_bn": candidate_bn,
+        "candidate_schedule": candidate_schedule,
         "rows": total_rows,
     }
 
@@ -987,9 +1056,18 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=0,
         help=(
-            "compare only the first N rows per trial (0 = all rows); timing "
-            "always covers every row. Used by the aggregate driver, whose "
-            "8,368-row chunks would otherwise exceed the CPU comparator budget."
+            "compare only N rows per trial (0 = all rows); timing always "
+            "covers every row. Used by the aggregate driver, whose 8,368-row "
+            "chunks would otherwise exceed the CPU comparator budget."
+        ),
+    )
+    parser.add_argument(
+        "--correctness-stratified",
+        action="store_true",
+        help=(
+            "when --correctness-rows bounds the sample, compare the first "
+            "N/2 and last N/2 rows instead of a row prefix; the policy is "
+            "recorded in the result and aggregate records"
         ),
     )
     parser.add_argument("--atol", type=float, default=1e-2)

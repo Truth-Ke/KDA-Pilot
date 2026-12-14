@@ -285,6 +285,17 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
     candidate_wall = result.get("candidate_wall_us") or []
     if not baseline_wall or not candidate_wall:
         raise ValueError(f"{chunk_out}: missing wall samples")
+    schedule_median_us = float(result.get("schedule_median_us", 0.0))
+    kernel_median_us = float(result["candidate"]["median_us"])
+    effective_median_us = float(
+        result.get(
+            "candidate_effective_median_us",
+            kernel_median_us + schedule_median_us,
+        )
+    )
+    candidate_wall_median_us = statistics.median(
+        float(value) for value in candidate_wall
+    ) + schedule_median_us
     return {
         "chunk_index": plan_row["chunk_index"],
         "id": plan_row["id"],
@@ -294,15 +305,19 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "eligible": not plan_row["fallback"],
         "status": result["status"],
         "baseline_median_us": float(result["baseline"]["median_us"]),
-        "candidate_median_us": float(result["candidate"]["median_us"]),
+        "candidate_median_us": kernel_median_us,
+        "candidate_effective_median_us": effective_median_us,
+        "schedule_median_us": schedule_median_us,
+        "candidate_bm": int(result.get("candidate_bm", 0)),
+        "candidate_bn": int(result.get("candidate_bn", 0)),
+        "candidate_schedule": str(result.get("candidate_schedule", "none")),
         "speedup": float(result["speedup"]),
         "baseline_wall_median_us": statistics.median(
             float(value) for value in baseline_wall
         ),
-        "candidate_wall_median_us": statistics.median(
-            float(value) for value in candidate_wall
-        ),
+        "candidate_wall_median_us": candidate_wall_median_us,
         "correctness_rows": int(result.get("correctness_rows", 0)),
+        "correctness_policy": str(result.get("correctness_policy", "all")),
         "rows": int(result.get("rows", plan_row["shapes"]["rows"])),
         "run_id": provenance.get("run_id"),
         "provenance": provenance,
@@ -351,6 +366,8 @@ def run_plan(
     *,
     timeout_seconds: int = 3600,
     correctness_rows: int = 256,
+    correctness_stratified: bool = False,
+    num_trials: int = 7,
     benchmark: Path | None = None,
 ) -> dict:
     """Measure every chunk with the standalone harness and aggregate the times.
@@ -383,7 +400,11 @@ def run_plan(
             str(chunk_out),
             "--correctness-rows",
             str(correctness_rows),
+            "--num-trials",
+            str(num_trials),
         ]
+        if correctness_stratified:
+            command.append("--correctness-stratified")
         completed = subprocess.run(
             command,
             capture_output=True,
@@ -401,7 +422,9 @@ def run_plan(
 
     _check_same_device(measurements)
     total_baseline_us = sum(m["baseline_median_us"] for m in measurements)
-    total_candidate_us = sum(m["candidate_median_us"] for m in measurements)
+    total_candidate_us = sum(
+        m["candidate_effective_median_us"] for m in measurements
+    )
     total_baseline_wall_us = sum(
         m["baseline_wall_median_us"] for m in measurements
     )
@@ -450,6 +473,10 @@ def run_plan(
             and eligible_rows == 105_968
         ),
         "correctness_rows": correctness_rows,
+        "correctness_policy": (
+            "stratified_first_last" if correctness_stratified else "prefix"
+        ),
+        "num_trials": num_trials,
     }
     record = result_schema.aggregate_record(
         provenance,
@@ -648,6 +675,20 @@ def main(argv=None) -> int:
             "covers all 8,368 production rows"
         ),
     )
+    parser.add_argument(
+        "--correctness-stratified",
+        action="store_true",
+        help=(
+            "compare the first N/2 and last N/2 chunk rows instead of a "
+            "prefix; recorded in the aggregate plan metadata"
+        ),
+    )
+    parser.add_argument(
+        "--num-trials",
+        type=int,
+        default=7,
+        help="timing trials per chunk (the production performance run uses 7)",
+    )
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
@@ -671,6 +712,8 @@ def main(argv=None) -> int:
             out,
             timeout_seconds=args.timeout_seconds,
             correctness_rows=args.correctness_rows,
+            correctness_stratified=args.correctness_stratified,
+            num_trials=args.num_trials,
         )
         print(
             f"AGGREGATE chunks={len(record['chunks'])} "

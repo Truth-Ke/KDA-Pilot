@@ -105,3 +105,48 @@ def sorted_slot_order(
         return (0, block, slot % block_size)
 
     return sorted(range(width), key=key)
+
+
+def sorted_block_schedule(
+    blocks_row: list[int],
+) -> tuple[list[int], list[int]]:
+    """Stable ascending block sort and original block-column index.
+
+    This mirrors the kernel's ``torch.sort(blocks, stable=True)`` schedule at
+    block granularity: ``sorted_blocks[j]`` is the j-th sorted block and
+    ``slot_index[j]`` is its original block column. Unlike
+    ``sorted_slot_order``, ``-1`` padding sorts first here, matching torch;
+    the kernel masks padding and stores ``-inf`` at its original slots.
+    """
+    order = sorted(range(len(blocks_row)), key=lambda column: blocks_row[column])
+    return [blocks_row[column] for column in order], order
+
+
+def sorted_block_records(
+    blocks_row: list[int],
+    length: int,
+    lc: int,
+    columns: int,
+    block_size: int = BLOCK_SIZE,
+) -> list[dict]:
+    """One record per rank in the sorted-block traversal, with scatter slot."""
+    sorted_blocks, slot_index = sorted_block_schedule(blocks_row)
+    width = len(blocks_row) * block_size
+    records = []
+    for rank in range(width):
+        block_column = rank // block_size
+        block = sorted_blocks[block_column]
+        offset = rank % block_size
+        slot = slot_index[block_column] * block_size + offset
+        pos = block * block_size + offset
+        records.append(
+            {
+                "rank": rank,
+                "slot": slot,
+                "block": block,
+                "pos": pos,
+                "flat_col": pos,
+                "valid": valid_slot(block, pos, length, lc, columns),
+            }
+        )
+    return records

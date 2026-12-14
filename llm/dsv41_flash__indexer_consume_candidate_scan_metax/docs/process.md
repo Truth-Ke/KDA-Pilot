@@ -929,3 +929,190 @@ comparator 7/7; aggregate 28/28; result_schema 36/36; timed_path 22/22;
 epilogue_contracts 16/16; aggregate_run 13/13; kernel_fold 11/11;
 route audit 18/18 + PASS; linter 68/68; dry-run exit 0 + lint PASS.
 ```
+
+---
+
+# Round 7 (2026-12-14 20:40–22:xx) — fallback timed path and K-reuse performance
+
+Round contract: fix BS-17 (fallback timing must exclude the correctness-only
+gather), implement the sorted-block/BM candidate schedule with schedule-cost
+accounting (BS-16), and rerun the C500 tail/aggregate. Formal C550 gates remain
+blocked; no C550 claim.
+
+## BS-17 — correctness vs timed fallback closures
+
+- `bench/candidate_launch.py` (new, stdlib) provides
+  `make_correctness_launch(deployed, gather, on_call)` and
+  `make_timed_launch(deployed, on_call)`. The first runs deployed + gather;
+  the second runs only deployed.
+- `bench/adapter.py` uses the correctness factory for the fallback
+  `candidate_correctness_launch` and the timed factory for
+  `candidate_timed_launch`; the eligible arm uses the kernel closure for both.
+  `call_candidate` uses the correctness closure and the new
+  `call_candidate_timed` uses the timed closure.
+- `bench/benchmark.py` calls the correctness closure for the initial verdict,
+  resets the dispatch counters, then uses `call_candidate_timed` for warmup,
+  calibration, and the timed A/B. The comparator still sees the fallback
+  gather and dispatch counts.
+- `bench/test_timed_path.py` (35/35) statically checks the factories and adds
+  a runtime spy: one timed fallback call performs exactly one deployed call
+  and zero gather calls. The static check also proves the adapter's
+  `candidate_timed_launch` path has no `_fill_candidate_from_baseline`.
+- A real fallback chunk (c00) now measures candidate 2,615.8 us vs baseline
+  2,590.2 us (speedup 0.9902); c01 is 4,817.4 vs 4,844.5 us (1.0056). The old
+  aggregate's c00-c02 candidate times were 19.2/30.6/35.1 ms because of the
+  gather; those values are superseded.
+
+## BS-16 — sorted-block/BM kernel and schedule accounting
+
+- `solution/candidate_scores.py`:
+  - `build_candidate_schedule(blocks)` returns stable-sorted blocks and the
+    original block-column index (`torch.sort(..., stable=True)`); the public
+    entry builds it when the caller does not supply one.
+  - `build_schedule_with_timing(blocks)` measures one steady-state sort with
+    CUDA events and returns the timed schedule; the adapter records
+    `schedule_us`/`schedule_median_us` and the result `speedup` uses
+    `candidate_median + schedule_median`.
+  - the kernel grid is `(cdiv(rows, BM), cdiv(width, BN))`; each program loops
+    over `BM` rows, computes `block = SB[row, rank//BLOCK]`,
+    `slot = SIDX[row, rank//BLOCK]*BLOCK + rank%BLOCK`, and stores every score
+    back to its original slot. The exact `[BN,H]` dot, split-tree,
+    TF32-truncating sequential fold, and output order are unchanged.
+  - `KDA_CANDIDATE_BM`, `KDA_CANDIDATE_BN`, and `KDA_CANDIDATE_SORTED` are
+    diagnostic controls. `KDA_CANDIDATE_SORTED=0` uses the original block
+    order with an identity slot index (no sort, no scatter); it is the fastest
+    correct configuration measured.
+- `bench/candidate_index.py` adds a stdlib sorted-block schedule and
+  rank-to-slot scatter reference. `bench/test_candidate_index.py` (18/18)
+  covers unsorted blocks, duplicates, `-1` padding, short rows, and partial
+  newest blocks; `bench/test_kernel_fold.py` (16/16) adds static `SB`/`SIDX`/
+  `BM`/slot-store checks.
+
+## C500 screening (GPU 5, NON-DEPLOY)
+
+First quick edge (64 rows, 1 trial): PASSED, speedup 0.641 with BM=4/BN=64
+sorted scatter; schedule 160 us. Not a production number.
+
+Tail `tail_lc131k_m1024_b512m`, 3 trials, BN=64, sorted scatter (BM 1/2/4/8):
+
+```
+bm1 0.5232 (kernel 7211.3 us)  bm2 0.5057 (7477.0)
+bm4 0.5021 (7522.3)            bm8 0.5189 (7274.5)
+```
+
+The direct scatter store is the regression. A schedule/store diagnostic on
+the same tail:
+
+```
+orig_contig  bm1 4006.2 us   bm4 4987.3 us
+sorted_contig bm1 3739.2 us  bm4 4335.6 us
+sorted_scatter bm1 7162.9 us bm4 7406.8 us
+orig_scatter  bm1 14547.8 us bm4 14857.6 us
+sort stable 392.2 us (min 387.3, max 401.7)
+```
+
+The sorted contiguous traversal is ~7% faster than the original contiguous
+traversal, but the sort costs 0.36–0.40 ms and the direct slot scatter adds
+~3.0 ms. A BN/BM/warps screen with sorted contiguous storage found BN=256 is
+the best tile (BM=4, warps 4: 2,179.7 us; BM=1: 2,266.4; BN=128: 2,516.4;
+BN=512/1024 slower or over shared memory). BM=4/BN=256 with the original
+(identity-slot) schedule is 2,495–2,535 us and writes correct candidate-order
+output with no sort/permute.
+
+Seven-trial tail comparison, BN=256/BM=4, stratified 256-row correctness
+sample (`first 128 + last 128`), GPU 5:
+
+```
+orig (KDA_CANDIDATE_SORTED=0): PASSED speedup 1.5695
+  baseline 3980.0 us, kernel 2535.9 us, schedule 0.0 us, effective 2535.9 us
+sorted (direct scatter):       PASSED speedup 0.6805
+  baseline 3984.9 us, kernel 5458.4 us, schedule 397.8 us, effective 5856.3 us
+```
+
+Roofline diagnostics (GPU 5, NON-DEPLOY):
+
+```
+copy 2 GiB (read+write 4 GiB): 2990.3 us -> 1436.3 GB/s
+K-load-only (sorted contig, BN=256/BM=4): 1219.8 us
+K-load-only (original contig, BN=256/BM=4): 1348.2 us
+full kernel (sorted contig, BN=256/BM=4): 2182.5 us
+full kernel (original contig, BN=256/BM=4): 2495.2 us
+```
+
+The candidate's 2.15 GB K payload at ~1.44 TB/s copy bandwidth has a
+~1.5 ms streaming floor; the load-only kernel is 1.22–1.35 ms and the exact
+fold adds ~0.96–1.15 ms. The sorted schedule does not create cross-row K
+reuse on the synthetic per-row random block tables (BM=1/2/4/8 all
+~7.2–7.5 ms at BN=64); BM=4's union is only ~10% smaller than four independent
+row payloads, so the L2-fit assumption does not translate into a win.
+
+## Aggregate
+
+The 16-chunk aggregate was restarted with the best correct configuration
+(`KDA_CANDIDATE_SORTED=0 KDA_CANDIDATE_BM=4 KDA_CANDIDATE_BN=256`), 7 trials
+per chunk, 256 stratified correctness rows, and the BS-17 timed fallback.
+It completed all 16 chunks on GPU 5:
+
+```
+AGGREGATE chunks=16 event_speedup=1.2459 wall_speedup=1.2458 target=1.5 meets=False evidence=non_deploy gpu_arch=C500
+gate PARTIAL event 1.2459430673384726 wall 1.2458462078399173 chunks 16 production True
+plan correctness_rows=256 policy=stratified_first_last num_trials=7
+fallback c00-c02 speedups 0.9902 / 1.0056 / 1.0066
+eligible-only event speedup 1.2620
+```
+
+The corrected fallback chunks measure the deployed call only (candidate
+2,615.8/4,817.4/9,054.7 us vs baseline 2,590.2/4,844.5/9,114.1 us), replacing
+the old 0.6960 distortion. The aggregate is still below the 1.5 target, and
+the best correct tail is 1.5695 below 2.0; the performance verdict is NO-GO.
+The aggregate record lints clean and is `PARTIAL` by evidence class. This run
+is the production-path measurement; the prior 0.6960 aggregate is superseded
+because its fallback timed a correctness gather.
+
+Evidence: `runs/c500_smoke/aggregate_r7_orig/` (record sha256
+`691523fb...`, log `90e308df...`, plan `e0c23a97...`, 16 chunk records,
+`SHA256SUMS`); tail evidence in `runs/c500_smoke/tail_r7/` (orig 7-trial
+`283331f3...`, sorted control `039abb77...`, BM screening records).
+
+## Roofline/profile diagnostic (GPU 5, NON-DEPLOY)
+
+`scripts/perf_roofline.py` measured the committed C500 diagnostic:
+
+```
+copy 1 GiB: 787.5 us -> 1363.6 GB/s (read+write)
+stable sort: 370.7 us; one-shot sort 377.3 us
+K-load-only: 1213.6 us
+best full kernel: 2501.4 us (BN=256, original slot order; speedup 1.584)
+torch.profiler _candidate_kernel: 7472.1 us / 3 calls = 2490.7 us/call
+no_go = true (best tail < 2.0)
+```
+
+The earlier 2 GiB copy screen measured 1436.3 GB/s; the sorted-contiguous
+full kernel was 2182.5 us and the original-contiguous 2495.2 us. The direct
+slot scatter adds ~3 ms and the sort ~0.37–0.40 ms, so the directed sorted
+schedule cannot reach the target. The committed artifact is
+`runs/c500_smoke/roofline_r7/idx01_r7_roofline.json` sha256
+`48165fa0...`, log `eb835273...`, manifest `5807ba53...`. No hardware
+counters were used.
+
+## Round-7 final verification
+
+Local workstation and the C500 container (`/opt/conda/bin/python -I`) both
+pass the final suite:
+
+```
+correctness 22/22; contract 9/9; index 18/18; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 28/28; result_schema 36/36; timed_path 35/35;
+epilogue_contracts 16/16; aggregate_run 13/13; kernel_fold 16/16;
+route audit 18/18 + PASS; linter 74/74; dry-run exit 0 + lint PASS.
+```
+
+The C500 evidence task code hash is `251d5745b020233fa285611536e4a544fdab2345e723fa0b1d13e5eed403e6d3`;
+the local worktree computes the same hash. `bench/results.jsonl` is
+regenerated and lints clean: sha256
+`afd628cbfbe5b4d2a65d26bf5537e1ac12abb976f153bc78d182eba8435c1938`.
+
+No C550 claim; all C500 records remain `evidence_class=non_deploy`,
+`gpu_arch=C500`. The aggregate record is `PARTIAL` by evidence class; the
+performance verdict in the docs is a C500 NON-DEPLOY NO-GO, not a C550
+promotion decision.
