@@ -414,3 +414,22 @@ Positive gates rerun in this finalization:
 - Queued fix: the evidence-index §3 heading again says "other sessions'
   in-flight edits included" (generator updated and index regenerated).
 - No GPU, service action, remote write, or benchmark.
+
+### Round 5 (review phase) — P3 citation fix and C500 read-only check (2026-12-14)
+
+- **Codex review finding [P3]:** `docs/gap_matrix.md` §4 cited
+  `NV: .../online_c128_mtp.py:1-116` and `MX: .../online_c128_mtp.py:1-320`.
+  Verified with
+  `git -C /home/tk/work_new/data/nv_sglang show 03f956ea:python/sglang/kernels/ops/attention/dsv4/online_c128_mtp.py | awk 'END{print NR}'`
+  → `115` and
+  `git -C /home/tk/work_new/metax_sglang show c6d3d9efa:python/sglang/kernels/ops/attention/dsv4/online_c128_mtp.py | awk 'END{print NR}'`
+  → `319`. Trimmed to `1-115` / `1-319`; no other citation changed.
+- **Coordinator-opened C500 host (read-only only):** `10.201.6.8` /
+  `kezengxiang_sglang` (8×C500). Per `task.yaml` (`gpu: forbidden`, read-only
+  ssh, no rsync of task dirs) and the access note, only a read-only identity
+  probe was performed: `hostname` and CPU-side version prints. Observed
+  sglang `0.5.19+512ddff883.maca3.10.1.13`, torch
+  `2.10.0+metax3.10.1.3`, mcoplib `0.4.13` (`Build_Maca_Version 3.9.0.31`);
+  `/root/metax_sglang` absent. Labeled **C500 / NON-DEPLOY**; no GPU, no
+  staging, no remote write, and no audit verdict was changed by this probe.
+- No service action, benchmark, or GPU execution.

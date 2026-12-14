@@ -10,7 +10,7 @@ may drift; function names are authoritative); `PASS: absent` means the
 grep found nothing, matching the audit's absence claim; `FAIL` means the
 claim did not reproduce.
 
-Recorded at (UTC): 2026-12-14T09:20:59Z
+Recorded at (UTC): 2026-12-14T09:42:11Z
 
 | # | claim area | tree | file | pattern | observed | verdict | command | note |
 |---|---|---|---|---|---|---|---|---|
