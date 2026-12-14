@@ -319,6 +319,15 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "candidate_k_unique_bytes": int(
             result.get("candidate_k_unique_bytes", 0)
         ),
+        "candidate_bucket_shift": int(result.get("candidate_bucket_shift", -1)),
+        "candidate_n_tiles": int(result.get("candidate_n_tiles", 0)),
+        "candidate_k_window_bytes": int(
+            result.get("candidate_k_window_bytes", 0)
+        ),
+        "candidate_permute_bytes": int(
+            result.get("candidate_permute_bytes", 0)
+        ),
+        "candidate_width": int(result.get("candidate_width", 0)),
         "speedup": float(result["speedup"]),
         "baseline_wall_median_us": statistics.median(
             float(value) for value in baseline_wall
@@ -366,6 +375,70 @@ def _check_same_device(measurements: list[dict]) -> None:
                     f"chunk {measurement['id']}: {key} differs from the first "
                     "chunk; the aggregate would mix machines or code versions"
                 )
+
+
+def _window_traffic(measurements: list[dict]) -> dict | None:
+    """Model the bucket-window q/K traffic across measured chunks.
+
+    q is loaded once per row per BN window; the bucket-sorted K window is
+    shared by every row of a chunk, so modeled K HBM traffic is one sweep of
+    the bucket regions. The permutation moves each block column's eight
+    scores from the sorted buffer to candidate order.
+    """
+    window_measurements = [
+        m
+        for m in measurements
+        if m["candidate_schedule"] == "window" and m["candidate_entries"] > 0
+    ]
+    if not window_measurements:
+        return None
+    bucket_shifts = {m["candidate_bucket_shift"] for m in window_measurements}
+    if len(bucket_shifts) > 1:
+        raise ValueError(
+            f"aggregate mixes window bucket shifts: {sorted(bucket_shifts)}"
+        )
+    q_logical = sum(
+        m["rows"] * m["candidate_n_tiles"] * 32 * 128
+        for m in window_measurements
+    )
+    q_table = sum(m["rows"] * 32 * 128 for m in window_measurements)
+    q_hbm = 0
+    k_hbm = 0
+    permute = 0
+    for m in window_measurements:
+        table = m["rows"] * 32 * 128
+        q_hbm += table if table <= 8 * 1024 * 1024 else table * m["candidate_n_tiles"]
+        window_bytes = m["candidate_k_window_bytes"]
+        if window_bytes > 0:
+            buckets = (m["candidate_k_unique_bytes"] + window_bytes - 1) // window_bytes
+            k_hbm += min(m["candidate_k_unique_bytes"], buckets * window_bytes)
+        permute += m["candidate_permute_bytes"]
+    return {
+        "entries": sum(m["candidate_entries"] for m in window_measurements),
+        "q_bytes_per_row_tile": 32 * 128,
+        "q_logical_bytes_total": q_logical,
+        "q_tile_bytes": 32 * 128 * max(
+            1, max((m["candidate_bm"] for m in window_measurements), default=1)
+        ),
+        "q_table_bytes": q_table,
+        "q_table_fits_l2": q_table <= 8 * 1024 * 1024,
+        "q_hbm_modeled_bytes": q_hbm,
+        "q_hbm_model": "q_table_per_tile",
+        "bucket_shift": next(iter(bucket_shifts), -1),
+        "k_window_bytes": sorted(
+            {m["candidate_k_window_bytes"] for m in window_measurements}
+        ),
+        "k_logical_bytes_total": sum(
+            m["candidate_entries"] * 8 * 128 for m in window_measurements
+        ),
+        "k_hbm_modeled_bytes": k_hbm,
+        "k_unique_bytes": sum(
+            m["candidate_k_unique_bytes"] for m in window_measurements
+        ),
+        "permute_bytes_total": permute,
+        "sorted_store_bytes_total": permute // 2,
+        "modeled_from_schedule": True,
+    }
 
 
 def run_plan(
@@ -482,26 +555,30 @@ def run_plan(
         else q_table_bytes
         * max(1, (max((m["rows"] for m in measurements), default=1) + row_tile - 1) // row_tile)
     )
-    work_model["block_major_traffic"] = {
-        "entries": total_entries,
-        "segments": total_segments,
-        "row_tile": row_tile,
-        "q_bytes_per_entry": 32 * 128,
-        "q_logical_bytes_total": total_entries * 32 * 128,
-        "q_bytes_total": total_entries * 32 * 128,
-        "q_tile_bytes": q_tile_bytes,
-        "q_table_bytes": q_table_bytes,
-        "q_tile_fits_l2": q_tile_fits_l2,
-        "q_table_fits_l2": bool(row_tile and q_table_bytes <= 8 * 1024 * 1024),
-        "q_hbm_modeled_bytes": q_hbm_modeled_bytes,
-        "q_hbm_model": "q_table_once" if q_tile_fits_l2 else "q_table_per_tile",
-        "k_bytes_total": total_segments * 8 * 128,
-        "k_unique_bytes": sum(
-            m["candidate_k_unique_bytes"] for m in measurements
-        ),
-        "store_bytes_total": total_entries * 8 * 4,
-        "modeled_from_schedule": True,
-    }
+    if row_tile:
+        work_model["block_major_traffic"] = {
+            "entries": total_entries,
+            "segments": total_segments,
+            "row_tile": row_tile,
+            "q_bytes_per_entry": 32 * 128,
+            "q_logical_bytes_total": total_entries * 32 * 128,
+            "q_bytes_total": total_entries * 32 * 128,
+            "q_tile_bytes": q_tile_bytes,
+            "q_table_bytes": q_table_bytes,
+            "q_tile_fits_l2": q_tile_fits_l2,
+            "q_table_fits_l2": bool(row_tile and q_table_bytes <= 8 * 1024 * 1024),
+            "q_hbm_modeled_bytes": q_hbm_modeled_bytes,
+            "q_hbm_model": "q_table_once" if q_tile_fits_l2 else "q_table_per_tile",
+            "k_bytes_total": total_segments * 8 * 128,
+            "k_unique_bytes": sum(
+                m["candidate_k_unique_bytes"] for m in measurements
+            ),
+            "store_bytes_total": total_entries * 8 * 4,
+            "modeled_from_schedule": True,
+        }
+    window_traffic = _window_traffic(measurements)
+    if window_traffic is not None:
+        work_model["window_traffic"] = window_traffic
     work_model["l2_bytes"] = 8 * 1024 * 1024
 
     provenance = measurements[0]["provenance"]
@@ -693,6 +770,45 @@ def self_test() -> int:
             and result_schema.public_workload(row).get("end") == row["end"]
             for row in plan
         ),
+    )
+    fake_window = [
+        {
+            "candidate_schedule": "window",
+            "candidate_entries": 1_000,
+            "candidate_bucket_shift": 8,
+            "candidate_n_tiles": 64,
+            "candidate_k_window_bytes": 256 * 1024,
+            "candidate_k_unique_bytes": 2 * 1024 * 1024,
+            "candidate_permute_bytes": 2 * 8_368 * 16_384 * 4,
+            "candidate_bm": 4,
+            "rows": 8_368,
+        }
+    ]
+    traffic = _window_traffic(fake_window)
+    check(
+        "window_q_logical_once_per_row_tile",
+        traffic["q_logical_bytes_total"] == 8_368 * 64 * 32 * 128,
+    )
+    check(
+        "window_q_hbm_per_tile_when_table_exceeds_l2",
+        traffic["q_hbm_modeled_bytes"] == 8_368 * 32 * 128 * 64,
+    )
+    check(
+        "window_k_hbm_one_bucket_sweep",
+        traffic["k_hbm_modeled_bytes"] == 2 * 1024 * 1024,
+    )
+    check(
+        "window_k_logical",
+        traffic["k_logical_bytes_total"] == 1_000 * 8 * 128,
+    )
+    check(
+        "window_permute_bytes",
+        traffic["permute_bytes_total"] == 2 * 8_368 * 16_384 * 4,
+    )
+    check(
+        "window_traffic_absent_for_per_row",
+        _window_traffic([{"candidate_schedule": "per_row_identity", "candidate_entries": 1}])
+        is None,
     )
     print(f"{checks - failures}/{checks} aggregate checks passed")
     return 0 if failures == 0 else 1

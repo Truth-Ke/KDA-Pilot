@@ -880,7 +880,7 @@ c15 1.0237
 The eligible candidate median is about 30.2–31.4 ms per 8,368-row chunk and
 20.7 ms for the 5,552-row last chunk, while the baseline median grows from
 12.0 ms to 41.6 ms. The candidate is not faster at production geometry; the
-4.19x work reduction is offset by streaming the candidate K payload per query
+4.19x work reduction is offset by streaming the candidate K logical load volume per query
 row. The implied K-streaming rate from the measured times is roughly
 560–580 GB/s (`rows × 16,384 × 128 bytes / time`; arithmetic inference, not a
 hardware counter). The deployed baseline reuses one KV tile across many query
@@ -1039,8 +1039,9 @@ full kernel (sorted contig, BN=256/BM=4): 2182.5 us
 full kernel (original contig, BN=256/BM=4): 2495.2 us
 ```
 
-The candidate's 2.15 GB K payload at ~1.44 TB/s copy bandwidth has a
-~1.5 ms streaming floor; the load-only kernel is 1.22–1.35 ms and the exact
+The candidate's 2.15 GB K logical load volume at ~1.44 TB/s copy bandwidth
+has a ~1.5 ms copy-bandwidth estimate; the measured load-only kernel is
+1.22–1.35 ms and includes L2 reuse, so it is not a pure HBM floor. The exact
 fold adds ~0.96–1.15 ms. The sorted schedule does not create cross-row K
 reuse on the synthetic per-row random block tables (BM=1/2/4/8 all
 ~7.2–7.5 ms at BN=64); BM=4's union is only ~10% smaller than four independent
@@ -1181,8 +1182,9 @@ Why block-major loses: on this tail the schedule has 2,097,152 entries and
 ~32,768 active `(block,row_tile)` segments at `ROW_TILE=512`. The modeled
 traffic is `entries*32*128 = 8.0 GiB` of q loads (each entry reloads a 4 KiB
 q row) and `segments*8*128 = 32 MiB` of K loads. Per-row order instead reads
-a 4 MiB q table once and streams the 2.0 GiB candidate K payload per call.
-The 8 MiB L2 holds the 4 MiB q table but not the 16 MiB unique K payload; the
+a 4 MiB q table once and streams the 2.0 GiB candidate K logical load volume
+per call. The 8 MiB L2 holds the 4 MiB q table but not the 16 MiB unique K
+bytes; the
 block-major kernel is dominated by q/L2 traffic and a tiny `DOT_M=16` MMA
 shape, not K reuse. The measured kernel is 23.5 ms vs the per-row 2.5 ms and
 the deployed 3.98 ms. This is a design-level NO-GO for the one-dimensional
@@ -1373,7 +1375,8 @@ K segment bytes 2,158,149,632; stores 6,530,438,208; L2 8,388,608
 The first eligible chunk c03 is 0.0742 event / 0.0747 wall (kernel 152.7 ms,
 schedule 10.3 ms) vs a 12.2 ms baseline. The logical q load volume is still
 835.9 GB; at the target candidate time (222.6 ms) the required sustained L2
-read bandwidth is ~3.75 TB/s (per-chunk 2.43-7.97, median 3.77), so the
+read bandwidth is a target-demand estimate of ~3.75 TB/s (per-chunk
+2.43-7.97, median 3.77; not a measured hardware ceiling), so the
 one-dimensional tile-major design is rejected by measurement.
 
 ## Verification (round 9)
@@ -1400,3 +1403,210 @@ scripts/check_results.py --self-test          -> 77/77
 
 All C500 records are `evidence_class=non_deploy`, `gpu_arch=C500`; the
 aggregate is `PARTIAL` by evidence class. No C550 claim.
+
+---
+
+# Round 10 — two-dimensional q/K window tile and final verdict
+
+## Re-anchor and contract
+
+Read order: `.humanize/kernel-agent/refined-plan.md`,
+`.humanize/rlcr/2026-12-14_15-50-07/goal-tracker.md` (v21), the round-9
+review, and `.humanize/bitlesson.md`. The round contract is
+`.humanize/rlcr/2026-12-14_15-50-07/round-10-contract.md`: one mainline
+objective (complete the G-AC-5 performance search with the 2-D q/K tile and
+the bounded per-row tuning/dispatch sweep on final code, then record the
+measured verdict), G-AC-5 + G-AC-4 targets, external C550 bundle as the only
+blocking side issue, and the non-fit traffic model / validator / linter items
+queued. BitLesson selector returned
+`BL-20261214-sorted-schedule-scatter-roofline`,
+`BL-20261214-block-major-q-traffic`,
+`BL-20261214-correctness-vs-timed-fallback`,
+`BL-20261214-measured-record-identity`, and
+`BL-20261214-summary-fullfile-evidence-gate` for the three sub-tasks.
+
+GPU state: GPU 0/1 first showed `sglang::schedul` processes, then the host
+went fully idle; GPU 2/3 later showed sglang schedulers (not started by this
+task, never touched). GPU 5 was idle for every run and was the only card used;
+no service/container start/stop and no `pkill`/`killall`.
+
+## Implementation
+
+- `solution/candidate_scores.py` adds `build_window_schedule` /
+  `build_window_schedule_with_timing`: each row is stable-sorted by
+  `block >> bucket_shift` (default 8 = 256 KV blocks = 2,048 positions =
+  256 KiB K window), `-1` padding sorts last via a per-row sentinel, and the
+  result carries `(sorted_blocks, order)` plus `rank_of_col` (original block
+  column -> sorted column). The inverse is a second `torch.argsort(order)`
+  because a direct scatter of the arange costs ~1.0 ms on C500.
+- `_candidate_row` is factored out of `_candidate_kernel`; with
+  `OUT_SORTED=True` it stores traversal-rank-contiguous output and does not
+  load the original slot index. `NUM_STAGES > 1` uses
+  `tl.range(0, BM, num_stages=...)`; otherwise the original `tl.static_range`
+  unroll is retained.
+- `_permute_candidate` copies each original block column's eight scores from
+  its sorted 32-byte segment to candidate order using `rank_of_col`.
+- `make_candidate_launcher`/`candidate_scores_int8` support
+  `schedule_mode="window"` with `out_sorted=True`, `rank_of_col`, and a bound
+  `sorted_output`; the timed closure runs compute then permutation. The
+  bucket sort/rank build is schedule cost and is added once by the harness.
+- `bench/adapter.py` adds `KDA_CANDIDATE_SCHEDULE=window`,
+  `KDA_CANDIDATE_BUCKET_SHIFT`, `KDA_CANDIDATE_WARPS`, and
+  `KDA_CANDIDATE_STAGES`; it records bucket shift, n_tiles, K-window bytes,
+  and permutation bytes. The result schema, benchmark record, and aggregate
+  model carry the new fields; `_window_traffic` models q once per row per
+  window, one K bucket sweep per chunk, and the permutation volume.
+
+## Local CPU validation
+
+```text
+bench/test_candidate_index.py                  -> 32/32
+bench/test_window.py                           -> 33/33
+bench/test_block_major.py                      -> 70/70
+bench/test_kernel_fold.py                      -> 16/16
+bench/test_timed_path.py                       -> 38/38 (C500 container)
+bench/aggregate_consume.py --self-test         -> 34/34
+bench/correctness.py                           -> 22/22
+bench/test_contract.py                         ->  9/9
+bench/l2_working_set.py --self-test            -> 19/19
+bench/validate_workloads.py --self-test        -> 15/15
+bench/compare_selected.py --self-test          ->  7/7
+bench/test_result_schema.py                    -> 36/36
+bench/epilogue_contracts.py                    -> 16/16
+bench/test_aggregate_run.py                    -> 13/13
+scripts/candidate_route_audit.py --self-test   -> 18/18
+scripts/candidate_route_audit.py --path solution -> PASS
+scripts/check_results.py --self-test           -> 77/77
+bench/benchmark.py --dry-run                   -> exit 0; lint PASS
+```
+
+The static tests were updated for the helper refactor (the W clamp and fold
+checks now read `_candidate_row`) and for the int64-safe sorted store; no
+check was weakened.
+
+## C500 compile/correctness smoke (GPU 5, NON-DEPLOY)
+
+`edge_partial_newest_block`, 1 trial, 64 correctness rows, window
+BM=4/BN=256/warps=4/stages=1: `PASSED speedup 0.5019`, kernel 169.2 us,
+schedule 160 us, `max_abs` within the frozen tolerance. The first window
+compile proves `tl.range`/reshape/split/permute and the rank gather lower on
+MACA 3.10.1.11.
+
+## Tail screen (`tail_lc131k_m1024_b512m`, 3 trials, 256 stratified)
+
+All rows PASSED correctness; times are microseconds, `eff = kernel + schedule`.
+
+| config (BM,BN,warps,stages) | kernel | schedule | eff | speedup |
+|---|---|---|---|---|
+| 4,256,4,1 | 2,364.9 | 1,605.9 | 3,970.8 | 1.0045 |
+| 8,256,4,1 | 2,337.0 | 1,664.0 | 4,001.0 | 0.9942 |
+| 2,256,4,1 | 2,432.8 | 1,652.7 | 4,085.5 | 0.9749 |
+| 1,256,4,1 | 2,478.3 | 1,633.5 | 4,111.9 | 0.9705 |
+| 4,256,8,1 | 3,825.2 | 1,659.1 | 5,484.3 | 0.7249 |
+| 4,256,2,1 | 4,686.1 | 1,638.7 | 6,324.7 | 0.6308 |
+| 2,512,4,1 | 4,890.9 | 1,674.5 | 6,565.4 | 0.6083 |
+| 4,512,4,1 | 5,579.0 | 1,633.3 | 7,212.3 | 0.5538 |
+| 8,128,4,2 | 5,805.8 | 1,633.0 | 7,438.8 | 0.5347 |
+| 4,64,4,2 | 5,977.3 | 1,625.6 | 7,602.9 | 0.5226 |
+| 4,128,4,3 | 6,048.3 | 1,638.1 | 7,686.4 | 0.5212 |
+| 4,128,4,2 | 6,039.6 | 1,637.6 | 7,677.2 | 0.5184 |
+
+`BN=256/stages=2/3` fails compilation with
+`OutOfResources: shared memory, Required: 98304, Hardware limit: 65536`.
+`BN=128` fits stages 2/3 but is ~2.6x slower. Warps 2/8 lose. The window
+compute is ~2.34 ms versus the identity per-row 2.54 ms, but the bucket sort
+plus permutation costs more than the 0.2 ms kernel gain.
+
+## Schedule and permutation calibration (GPU 5, tail)
+
+Measured with CUDA events, median of five, after one warm build:
+
+```text
+div bucket                 29.4 us
+where padding sentinel     55.8 us
+argsort bucket key        328.4 us
+argsort raw blocks        331.8 us
+gather sorted blocks       73.2 us
+order int32 contiguous     35.8 us
+scatter inverse           1006.8 us   (initial builder, rejected)
+argsort inverse            384.8 us   (final builder)
+gather permutation         223.9 us
+scatter permutation       4188.0 us   (rejected)
+```
+
+The initial 1,605.9 us schedule was dominated by the scatter inverse; the
+final builder uses the argsort inverse and measures 996.4 us on the 7-trial
+window tail (the remaining cost is the two 2M-element argsorts plus the
+bucket gather). The permutation gather is 0.22 ms; a scatter of the same
+32-byte segments is 4.19 ms and was rejected. A direct launcher diagnostic
+on the same tail measures the window closure at 2,307.2 us with the exact
+fold (2,083.3 us compute + 223.9 us permutation); the identity kernel is
+2,544.9 us in the 7-trial run, so the locality gain is ~460 us before the
+schedule/permutation overhead.
+
+## Final-code 7-trial tail (GPU 5, NON-DEPLOY, 256 stratified)
+
+```text
+identity per-row BM=4/BN=256/w4/s1: PASSED event 1.5653 / wall 1.5548
+  baseline 3983.6 us, kernel 2544.9 us, schedule 0.0, eff 2544.9, max_abs 0.125
+window BM=8/BN=256/w4/s1:           PASSED event 1.1933 / wall 1.1896
+  baseline 3977.0 us, kernel 2336.5 us, schedule 996.4, eff 3332.9, max_abs 0.125
+```
+
+Evidence: `runs/c500_smoke/tail_r10_final/` (`r10_final_ident.jsonl` sha256
+`37fa44c9…b741c5`, `r10_final_window.jsonl` sha256 `d3b52169…58c0d1`, logs
+hashed in the same manifest). This closes MG-R9-2 for the tail: the final-code
+per-row speedup is 1.5548 wall / 1.5653 event, matching the round-7
+1.5680/1.5695 direction, and the 2-D window tile is slower end-to-end.
+
+## Aggregate (final code, identity per-row)
+
+Command shape (GPU 5, NON-DEPLOY; 16 chunks, 7 trials, 256 stratified):
+
+```bash
+/opt/conda/bin/python -I bench/aggregate_consume.py --plan /tmp/r10_plan.json
+/opt/conda/bin/python -I bench/aggregate_consume.py --plan /tmp/r10_plan.json \
+  --run --out /tmp/r10_aggregate_ident.jsonl --num-trials 7 \
+  --correctness-rows 256 --correctness-stratified
+```
+
+Plan sha256 `e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f`
+(identical to round 9). Result: 16 chunks, 13 eligible, 105,968 eligible
+rows, all PASSED; event **1.2418581239081** / wall **1.2416195926701188**,
+target 1.5, `meets_target=false`, `PARTIAL`, `non_deploy`, task
+`ac2d94b6…f99d`. The aggregate exits 1 because wall is below target.
+
+Per-chunk wall speedups (chunk, lc, speedup): 0/8,368/0.9976,
+1/16,736/0.9936, 2/25,104/1.0019, 3/33,472/0.6503, 4/41,840/0.6232,
+5/50,208/0.9309, 6/58,576/0.7431, 7/66,944/0.9557, 8/75,312/1.3560,
+9/83,680/1.0229, 10/92,048/1.6317, 11/100,416/1.7607,
+12/108,784/1.3119, 13/117,152/2.0465, 14/125,520/1.7069,
+15/131,072/1.5598. The candidate wins only after `lc ≈ 75k`; the low-lc
+eligible chunks keep the aggregate below 1.5.
+
+Post-hoc dispatch analysis (`scripts/dispatch_analysis.py`, measured chunk
+medians only, not a new run): oracle `min(baseline, candidate)` wall bound
+1.346522; best `lc >= T` threshold (T=70,000) 1.3464 wall; parity lc
+75,312. Even a perfect per-chunk dispatch cannot reach 1.5 with this kernel.
+
+The window design is not aggregated because its tail is already slower and
+its schedule+permutation overhead grows with chunk rows.
+
+## Final roofline (GPU 5, NON-DEPLOY)
+
+```text
+copy 786.2 us -> 1,365.8 GB/s (read+write)
+stable sort 389.6 us; window schedule 1,051.9 us; block-major CSR 2,167.0 us
+K-load-only 1,215.4 us; baseline 3,974.1 us
+best per-row kernel 2,514.3 us (1.5806)
+window kernel 2,299.1 us + schedule 1,051.9 = 3,351.0 us (1.1859)
+window q logical 268,435,456 B; K window 262,144 B; modeled K HBM 16,777,216 B
+window profiler: _candidate_kernel and _permute_candidate
+no_go=true
+```
+
+Evidence: `runs/c500_smoke/aggregate_r10_ident/` (JSONL sha256
+`c4069552…27c35`, log, plan `e0c23a97…`, 16 chunk records,
+`dispatch_analysis.json` sha256 `331eb9f1…324b5`, manifest `b7ff5f0a…72a8`)
+and `runs/c500_smoke/roofline_r10/` (JSON sha256 `9a51f782…0baf`, log,
+manifest `f96741b7…af2d`). Tail manifest `bac2045e…f93d`.

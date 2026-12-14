@@ -44,12 +44,16 @@ from candidate_scores import (  # noqa: E402
     build_block_major_schedule_with_timing,
     build_candidate_schedule,
     build_schedule_with_timing,
+    build_window_schedule_with_timing,
     make_candidate_launcher,
 )
 
 DEFAULT_WORKLOAD = "tail_lc131k_m1024_b512m"
 BLOCK_MAJOR_ROW_TILE = 512
 BLOCK_MAJOR_DOT_M = 16
+WINDOW_BUCKET_SHIFT = 8
+WINDOW_BM = 8
+WINDOW_BN = 256
 L2_BYTES = 8 * 1024 * 1024
 
 
@@ -272,6 +276,58 @@ def main(argv=None) -> int:
         "entry_index_bytes_total": block_entries * 2 * 4,
     }
 
+    window, window_schedule_us = build_window_schedule_with_timing(
+        inputs["blocks"], WINDOW_BUCKET_SHIFT
+    )
+    window_sorted_output = torch.empty_like(case["candidate_outputs"])
+    window_launch = make_candidate_launcher(
+        inputs["q"],
+        inputs["w"],
+        inputs["k_payload"],
+        inputs["k_scale"],
+        inputs["blocks"],
+        inputs["lens"],
+        inputs["lc"],
+        case["candidate_outputs"],
+        schedule=window["schedule"],
+        schedule_mode="window",
+        bm=WINDOW_BM,
+        bn=WINDOW_BN,
+        num_warps=4,
+        num_stages=1,
+        out_sorted=True,
+        rank_of_col=window["rank_of_col"],
+        sorted_output=window_sorted_output,
+    )
+    window_kernel_us = _time_us(window_launch, inner=2, reps=3)
+    window_profiler = _profiler_summary(window_launch)
+    window_entries = int((inputs["blocks"] >= 0).sum().item())
+    window_n_tiles = (candidate_width + WINDOW_BN - 1) // WINDOW_BN
+    window_bytes = (1 << WINDOW_BUCKET_SHIFT) * 8 * 128
+    window_buckets = (k_columns + window_bytes // 128 - 1) // (window_bytes // 128)
+    window_traffic = {
+        "entries": window_entries,
+        "q_bytes_per_row_tile": 32 * 128,
+        "q_logical_bytes_total": rows * window_n_tiles * 32 * 128,
+        "q_tile_bytes": WINDOW_BM * 32 * 128,
+        "q_table_bytes": rows * 32 * 128,
+        "q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
+        "q_hbm_modeled_bytes": (
+            rows * 32 * 128
+            if rows * 32 * 128 <= L2_BYTES
+            else rows * 32 * 128 * window_n_tiles
+        ),
+        "q_hbm_model": "q_table_per_tile",
+        "bucket_shift": WINDOW_BUCKET_SHIFT,
+        "k_window_bytes": window_bytes,
+        "k_logical_bytes_total": window_entries * 8 * 128,
+        "k_hbm_modeled_bytes": min(k_columns * 128, window_buckets * window_bytes),
+        "k_unique_bytes": k_columns * 128,
+        "permute_bytes_total": 2 * rows * candidate_width * 4,
+        "sorted_store_bytes_total": rows * candidate_width * 4,
+        "modeled_from_schedule": True,
+    }
+
     copy_us, copy_gbps = _copy_bandwidth_us(1024 * 1024 * 1024)
     baseline_fn = lambda: adapter.call_baseline(
         workload, inputs, case["baseline_outputs"]
@@ -280,6 +336,12 @@ def main(argv=None) -> int:
     block_effective_us = block_kernel_us + block_schedule_us
     block_speedup = (
         baseline_us / block_effective_us if block_effective_us > 0 else float("inf")
+    )
+    window_effective_us = window_kernel_us + window_schedule_us
+    window_speedup = (
+        baseline_us / window_effective_us
+        if window_effective_us > 0
+        else float("inf")
     )
 
     kernel_rows = []
@@ -405,7 +467,16 @@ def main(argv=None) -> int:
     # profiler and the baseline/kernel cases hold several GiB of outputs; the
     # probe must see the device as the next caller will, not our retained
     # measurement buffers.
-    del block_launch, block_schedule, baseline_fn, inputs, case
+    del (
+        block_launch,
+        block_schedule,
+        window_launch,
+        window,
+        window_sorted_output,
+        baseline_fn,
+        inputs,
+        case,
+    )
     if best is not None:
         del launch
     gc.collect()
@@ -469,6 +540,7 @@ def main(argv=None) -> int:
             "stable_sort_us": schedule_median,
             "one_shot_us": schedule_us,
             "block_major_us": block_schedule_us,
+            "window_us": window_schedule_us,
         },
         "baseline_us": baseline_us,
         "load_only_us": load_only_us,
@@ -483,6 +555,18 @@ def main(argv=None) -> int:
             "profiler": block_profiler,
             "measured_on": "C500 NON-DEPLOY; modeled counts, no hardware counters",
         },
+        "window": {
+            "bucket_shift": WINDOW_BUCKET_SHIFT,
+            "bm": WINDOW_BM,
+            "bn": WINDOW_BN,
+            "schedule_us": window_schedule_us,
+            "kernel_us": window_kernel_us,
+            "effective_us": window_effective_us,
+            "speedup_vs_baseline": window_speedup,
+            "traffic_modeled_from_schedule": window_traffic,
+            "profiler": window_profiler,
+            "measured_on": "C500 NON-DEPLOY; modeled counts, no hardware counters",
+        },
         "l2_working_set": {
             "l2_bytes": L2_BYTES,
             "q_tile_bytes": BLOCK_MAJOR_ROW_TILE * 32 * 128,
@@ -491,6 +575,11 @@ def main(argv=None) -> int:
             "q_tile_fits_l2": BLOCK_MAJOR_ROW_TILE * 32 * 128 <= L2_BYTES,
             "q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
             "k_unique_fits_l2": k_columns * 128 <= L2_BYTES,
+            "window_q_tile_bytes": WINDOW_BM * 32 * 128,
+            "window_q_table_bytes": rows * 32 * 128,
+            "window_q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
+            "window_k_window_bytes": window_bytes,
+            "window_k_window_fits_l2": window_bytes <= L2_BYTES,
         },
         "kernels": kernel_rows,
         "best": best,
@@ -500,6 +589,7 @@ def main(argv=None) -> int:
         "no_go": bool(
             (best is not None and best["speedup_vs_baseline"] < 2.0)
             or block_speedup < 2.0
+            or window_speedup < 2.0
         ),
         "note": (
             "copy bandwidth and torch.profiler are measured; schedule traffic "

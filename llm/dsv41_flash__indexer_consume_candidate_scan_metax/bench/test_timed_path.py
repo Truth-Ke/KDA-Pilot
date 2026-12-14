@@ -159,7 +159,7 @@ def main() -> int:
     )
     check(
         "make_case_binds_candidate_launcher_per_schedule",
-        make_case_calls.count("make_candidate_launcher") == 2,
+        make_case_calls.count("make_candidate_launcher") == 3,
     )
     check(
         "make_case_binds_timed_and_correctness_factories",
@@ -173,6 +173,10 @@ def main() -> int:
     check(
         "make_case_builds_block_major_schedule_once",
         make_case_calls.count("build_block_major_schedule_with_timing") == 1,
+    )
+    check(
+        "make_case_builds_window_schedule_once",
+        make_case_calls.count("build_window_schedule_with_timing") == 1,
     )
     check(
         "make_case_does_not_probe_signature",
@@ -259,7 +263,7 @@ def main() -> int:
         for node in ast.walk(candidate_fns["make_candidate_launcher"])
         if isinstance(node, ast.FunctionDef) and node.name == "launch"
     ]
-    check("launcher_returns_launch_closure_per_schedule", len(launch_fns) == 2)
+    check("launcher_returns_launch_closure_per_schedule", len(launch_fns) == 3)
     if launch_fns:
         launch_call_sets = sorted(
             sorted(_call_names(fn)) for fn in launch_fns
@@ -267,7 +271,11 @@ def main() -> int:
         check(
             "launch_closure_calls_only_its_kernel",
             launch_call_sets
-            == [["_block_major_kernel", "fill_", "float"], ["_candidate_kernel"]],
+            == [
+                ["_block_major_kernel", "fill_", "float"],
+                ["_candidate_kernel"],
+                ["_candidate_kernel", "_permute_candidate"],
+            ],
         )
         check(
             "block_launch_prefills_negative_inf",

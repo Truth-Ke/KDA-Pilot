@@ -9,7 +9,7 @@ at 1.2458 against 1.5x. Round 9 implemented the tile-major CSR and measured the
 full 7-trial ROW_TILE grid; the best tile-major tail is 0.1653 wall and the
 16-chunk aggregate is 0.1483 wall (event 0.1478). The tile-major key makes the
 q tile fit L2, but the kernel still issues 835.9 GB of logical q loads, so the
-L2-bandwidth ceiling rejects the one-dimensional design. The roofline-backed
+target-demand estimate rejects the one-dimensional design. The roofline-backed
 NO-GO is recorded below; no C550 claim is made.** The
 coordinator opened the shared C500 test host `10.201.6.8` / container
 `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
@@ -88,9 +88,9 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 | event | payload |
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
-| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both event `Stats` (`baseline`/`candidate`) **and both wall `Stats` (`baseline_wall`/`candidate_wall`)**, raw event/wall samples, `speedup`, `wall_speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_effective_wall_us`, `candidate_fill_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`/`candidate_row_tile`/`candidate_dot_m`/`candidate_entries`/`candidate_segments`, `rows`; a `PASSED` row must carry both sides and positive event/wall speedups, and a fallback row may not be headline. `speedup = baseline.median_us / candidate_effective_median_us` and `wall_speedup = baseline_wall.median_us / candidate_effective_wall_us`, where the effective values add `schedule_median_us` to the kernel/wall sample; a fallback row's schedule and fill costs are zero. The block-major closure prefills `OUT` with `-inf` inside the timed call, so `candidate_fill_us` is diagnostic and is **not** added a second time |
+| `result` | common fields + the identity block + `id`, `status`, `production`, `headline`, `fallback`, both event `Stats` (`baseline`/`candidate`) **and both wall `Stats` (`baseline_wall`/`candidate_wall`)**, raw event/wall samples, `speedup`, `wall_speedup`, `correctness_rows`, `correctness_policy`, `schedule_us`/`schedule_median_us`, `candidate_kernel_median_us`, `candidate_effective_median_us`, `candidate_effective_wall_us`, `candidate_fill_us`, `candidate_bm`/`candidate_bn`/`candidate_schedule`/`candidate_row_tile`/`candidate_dot_m`/`candidate_entries`/`candidate_segments`/`candidate_bucket_shift`/`candidate_n_tiles`/`candidate_k_window_bytes`/`candidate_permute_bytes`/`candidate_width`, `rows`; a `PASSED` row must carry both sides and positive event/wall speedups, and a fallback row may not be headline. `speedup = baseline.median_us / candidate_effective_median_us` and `wall_speedup = baseline_wall.median_us / candidate_effective_wall_us`, where the effective values add `schedule_median_us` to the kernel/wall sample; a fallback row's schedule and fill costs are zero. The block-major closure prefills `OUT` with `-inf` inside the timed call, so `candidate_fill_us` is diagnostic and is **not** added a second time |
 | `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_total`/`selected_workload_ids` + `workloads_path`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count == workloads_total`, the selected ids equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a positive geomean, no skipped composite row, and a workload hash matching the readable `workloads_path`; otherwise PARTIAL. A full 13-row single-call suite is therefore always PARTIAL (the composite is skipped); a deploy PASS needs a full 12-row non-composite file plus the separate aggregate record |
-| `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` (including `block_major_traffic` and the 8 MiB `l2_bytes`) + `plan` |
+| `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` (including `block_major_traffic` or `window_traffic` and the 8 MiB `l2_bytes`) + `plan` |
 
 Common fields are `measurement_status`, `gate_status`, task, host, command, and
 `versions`. Measured `versions` carries python, torch, torch_cuda, triton,
@@ -121,7 +121,7 @@ isolated runner reads the result queue **before** joining the worker and
 terminates it on `queue.Empty`, so a large or unserializable payload cannot
 deadlock the parent.
 
-## Candidate schedules (round 8)
+## Candidate schedules (rounds 8–10)
 
 The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
 
@@ -158,6 +158,20 @@ The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
   applies the K scale, and stores to `int64(row)*width + col*BLOCK + off`.
   `schedule_median_us` is the CSR build; the fill is inside the kernel sample
   and `candidate_fill_us` is diagnostic only.
+- `window` (round 10) implements the two-dimensional q/K tile. Each row is
+  stable-sorted by `block >> KDA_CANDIDATE_BUCKET_SHIFT` (default 8: a 256-KV
+  block, 2,048-position, 256 KiB K window; padding sorts last), producing
+  `sorted_blocks` and `rank_of_col`. The kernel is the per-row kernel with
+  `KDA_CANDIDATE_BM`/`KDA_CANDIDATE_BN`/`KDA_CANDIDATE_WARPS`; q is loaded
+  once per row per BN window, and the tile-major launch order makes every row
+  process bucket `j` before `j+1`, so the K window stays in L2 across rows.
+  The kernel writes traversal-rank-contiguous output and a separate
+  `_permute_candidate` gather copies each block column's eight scores to
+  candidate order. `schedule_median_us` is the bucket sort plus the
+  `argsort` inverse (two 2M-element sorts); the permutation runs inside the
+  timed closure. `KDA_CANDIDATE_STAGES>1` uses `tl.range(num_stages=...)`;
+  BN=256 needs 96 KiB of shared memory at two stages and fails the 64 KiB
+  hardware limit, so the measured window design uses one stage.
 
 The traffic model is derived from the schedule because MACA exposes no
 hardware counters. `q_bytes_total`/`q_logical_bytes_total = entries * 32 * 128`
@@ -166,9 +180,21 @@ q term is `q_table_bytes = rows*32*128` when the `q_tile_bytes =
 ROW_TILE*32*128` tile fits L2 (`q_table_once`); otherwise it is
 `q_table_bytes * n_tiles` (`q_table_per_tile`). `k_bytes_total = segments*8*128`
 and `k_unique_bytes = k_columns*128`; `store_bytes_total = entries*8*4`.
-The model makes the design tradeoff explicit: per-row order reuses q and
-streams the candidate K payload once per row, while block-major reuses K but
-issues a q row load per entry even when that q row is an L2 hit.
+The window model records `q_logical_bytes_total = rows*n_tiles*4096` (q once
+per row per window), `q_table_bytes = rows*4096`, `k_window_bytes =
+bucket_blocks*8*128`, `k_logical_bytes_total = entries*8*128`,
+`k_hbm_modeled_bytes` as one sweep of the bucket regions,
+`permute_bytes_total = 2*rows*width*4`, and the sorted-store bytes. The model
+makes the design tradeoff explicit: per-row order reuses q and streams the
+candidate K logical load volume once per row, block-major reuses K but issues
+a q row load per entry even when that q row is an L2 hit, and the window
+design reuses q per window and the K bucket across rows but pays two sorts
+plus a permutation pass.
+
+`scripts/dispatch_analysis.py` reads a measured aggregate record and reports
+each chunk's measured speedup, the oracle `min(baseline, candidate)` bound,
+and `lc >= T` dispatch thresholds. It is an analysis of already-measured
+chunk medians, not a new benchmark run; wall latency is the judging metric.
 
 ## Frozen workloads
 

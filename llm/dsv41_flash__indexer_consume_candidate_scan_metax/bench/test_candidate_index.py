@@ -457,6 +457,80 @@ def test_block_major_rejections() -> None:
     raise AssertionError("accepted ragged block rows")
 
 
+def test_window_bucket_order_and_rank_inverse() -> None:
+    blocks_rows = [[3, -1, 1, 0, 5, 4], [4, 5, -1, 3, 1, 0]]
+    schedule = index.window_block_schedule(blocks_rows, bucket_shift=1)
+    _require(schedule["bucket_blocks"] == 2, "bucket width wrong")
+    for row, blocks_row in enumerate(blocks_rows):
+        sorted_blocks = schedule["sorted_blocks"][row]
+        order = schedule["order"][row]
+        rank_of_col = schedule["rank_of_col"][row]
+        _require(
+            sorted(order) == list(range(len(blocks_row))),
+            f"row {row}: order is not a bijection",
+        )
+        _require(
+            sorted_blocks == [blocks_row[col] for col in order],
+            f"row {row}: sorted blocks do not follow the order",
+        )
+        for col, rank in enumerate(rank_of_col):
+            _require(order[rank] == col, f"row {row}: rank inverse mismatch")
+        keys = [
+            (block >> 1) if block >= 0 else 3 for block in sorted_blocks
+        ]
+        _require(keys == sorted(keys), f"row {row}: buckets are not ascending")
+        first_padding = next(
+            (i for i, block in enumerate(sorted_blocks) if block < 0), len(keys)
+        )
+        _require(
+            all(block < 0 for block in sorted_blocks[first_padding:]),
+            f"row {row}: padding is not last",
+        )
+
+
+def test_window_permutation_round_trip() -> None:
+    blocks_rows = [[3, -1, 1, 0], [2, 0, 2, 1]]
+    schedule = index.window_block_schedule(blocks_rows, bucket_shift=1)
+    sorted_scores = []
+    for row in range(len(blocks_rows)):
+        width = len(blocks_rows[row]) * BLOCK
+        sorted_scores.append([rank * BLOCK + off for rank in range(len(blocks_rows[row])) for off in range(BLOCK)])
+    permuted = index.permuted_window_scores(
+        sorted_scores, schedule["rank_of_col"]
+    )
+    for row in range(len(blocks_rows)):
+        ranks = schedule["rank_of_col"][row]
+        for col, rank in enumerate(ranks):
+            for off in range(BLOCK):
+                _require(
+                    permuted[row][col * BLOCK + off] == rank * BLOCK + off,
+                    f"row {row} col {col} off {off}: permutation mismatch",
+                )
+
+
+def test_window_permutation_rejects_bad_rank() -> None:
+    for bad in ([[8]], [[-1]]):
+        try:
+            index.permuted_window_scores([[0.0] * (len(bad[0]) * BLOCK)], bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted rank_of_col {bad!r}")
+
+
+def test_window_bucket_rejections() -> None:
+    for shift in (-1, True, 1.5):
+        try:
+            index.window_block_schedule([[0]], bucket_shift=shift)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted bucket_shift={shift!r}")
+    try:
+        index.window_block_schedule([[0, 1], [2]], bucket_shift=1)
+    except ValueError:
+        return
+    raise AssertionError("accepted ragged block rows")
+
+
 TESTS = [
     test_slot_mapping,
     test_unsorted_blocks_preserve_slot_order,
@@ -481,6 +555,10 @@ TESTS = [
     test_block_major_same_block_different_tiles,
     test_block_major_stable_row_major_within_segment,
     test_block_major_rejections,
+    test_window_bucket_order_and_rank_inverse,
+    test_window_permutation_round_trip,
+    test_window_permutation_rejects_bad_rank,
+    test_window_bucket_rejections,
     test_duplicate_blocks_are_valid,
     test_align_up,
     test_window_vectors_single_row,

@@ -101,9 +101,13 @@ def main() -> int:
         "_validate_block_major_schedule",
         ("_tf32_trunc",),
     )
-    kernel = _source_segment(source, "_block_major_kernel", ("_prepare_candidate_call",))
+    kernel = _source_segment(
+        source, "_block_major_kernel", ("_permute_candidate", "_prepare_candidate_call")
+    )
     launcher = _source_segment(source, "make_candidate_launcher", ())
-    per_row = _source_segment(source, "_candidate_kernel", ("_block_major_kernel",))
+    per_row = _source_segment(
+        source, "_candidate_row", ("_candidate_kernel", "_block_major_kernel")
+    )
 
     for field in ("offsets", "seg_block", "seg_tile", "entry_row", "entry_col"):
         check(f"builder_emits_{field}", f'"{field}"' in builder)

@@ -151,7 +151,7 @@ def main() -> int:
 
     source = KERNEL.read_text(encoding="utf-8")
     fold_start = source.index("def _resident_fold")
-    fold_end = source.index("def _candidate_kernel", fold_start)
+    fold_end = source.index("def _candidate_row", fold_start)
     fold_source = source[fold_start:fold_end]
     check("fold_helper_has_no_tl_sum", "tl.sum" not in fold_source)
     check(
@@ -175,7 +175,8 @@ def main() -> int:
     check("kernel_has_bm_group", "BM: tl.constexpr" in source)
     check(
         "kernel_stores_to_original_slot",
-        "tl.store(OUT + row * width + slot, score, mask=sb_mask)" in source,
+        "tl.store(OUT + row.to(tl.int64) * width + slot, score, mask=sb_mask)"
+        in source,
     )
     check(
         "kernel_masks_padding_and_slot",

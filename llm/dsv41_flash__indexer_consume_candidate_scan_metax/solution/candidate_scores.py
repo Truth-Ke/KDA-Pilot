@@ -154,6 +154,132 @@ def build_schedule_with_timing(
     return schedule, float(start.elapsed_time(end) * 1000.0)
 
 
+def build_window_schedule(
+    blocks: torch.Tensor,
+    bucket_shift: int | None = 8,
+) -> dict:
+    """Sort each row's block columns into bucket-aligned K windows.
+
+    The kernel launch is tile-major (``blockIdx.x`` is the row group,
+    ``blockIdx.y`` the BN window), so every row processes window ``j`` before
+    window ``j+1``. Sorting each row by ``block >> bucket_shift`` makes window
+    ``j`` cover the same KV region for every row, which is what lets the K
+    window stay in L2 across rows. ``bucket_shift=None`` sorts by the raw
+    block id instead.
+
+    Returns the kernel schedule ``(sorted_blocks, order)`` where ``order[j]``
+    is the original block column of sorted column ``j``, plus
+    ``rank_of_col`` (original block column -> sorted column) for the
+    candidate-order permutation. ``-1`` padding sorts last so the valid
+    prefix keeps the same bucket alignment for every row.
+    """
+    if blocks.dim() != 2:
+        raise ValueError(f"blocks must be 2-D, got shape {tuple(blocks.shape)}")
+    if blocks.dtype not in (torch.int32, torch.int64):
+        raise ValueError(f"blocks must be int32/int64, got {blocks.dtype}")
+    if not blocks.is_contiguous():
+        raise ValueError("blocks must be contiguous")
+    if bucket_shift is not None:
+        if (
+            not isinstance(bucket_shift, int)
+            or isinstance(bucket_shift, bool)
+            or bucket_shift < 0
+        ):
+            raise ValueError(
+                f"bucket_shift must be a non-negative int or None, got {bucket_shift!r}"
+            )
+    rows, n_blocks = blocks.shape
+    device = blocks.device
+    if bucket_shift is None:
+        key = blocks
+    else:
+        bucket = torch.div(blocks, 1 << bucket_shift, rounding_mode="floor")
+        # Padding must land after the valid prefix; a per-row sentinel also
+        # handles an all-padding row.
+        sentinel = int(bucket.max()) + 1 if bucket.numel() else 1
+        key = torch.where(blocks >= 0, bucket, torch.full_like(blocks, sentinel))
+    order = torch.argsort(key, dim=1, stable=True).to(torch.int32).contiguous()
+    sorted_blocks = torch.gather(blocks, 1, order.to(torch.int64))
+    sorted_blocks = sorted_blocks.to(torch.int32).contiguous()
+    # The inverse permutation is another 2M-element sort (~0.38 ms), while a
+    # direct scatter of the arange costs ~1.0 ms on the same device.
+    rank_of_col = torch.argsort(order, dim=1).to(torch.int32).contiguous()
+    bucket_blocks = 0 if bucket_shift is None else 1 << bucket_shift
+    return {
+        "schedule": (sorted_blocks, order),
+        "rank_of_col": rank_of_col.contiguous(),
+        "bucket_shift": -1 if bucket_shift is None else int(bucket_shift),
+        "bucket_blocks": int(bucket_blocks),
+        "rows": int(rows),
+        "n_blocks": int(n_blocks),
+    }
+
+
+def build_window_schedule_with_timing(
+    blocks: torch.Tensor,
+    bucket_shift: int | None = 8,
+) -> tuple[dict, float]:
+    """Build the bucket schedule and measure one steady-state build."""
+    if not blocks.is_cuda:
+        raise ValueError("window schedule timing needs a CUDA block table")
+    build_window_schedule(blocks, bucket_shift)
+    torch.cuda.synchronize()
+    start = torch.cuda.Event(enable_timing=True)
+    end = torch.cuda.Event(enable_timing=True)
+    start.record()
+    schedule = build_window_schedule(blocks, bucket_shift)
+    end.record()
+    torch.cuda.synchronize()
+    return schedule, float(start.elapsed_time(end) * 1000.0)
+
+
+def _validate_window_schedule(
+    blocks: torch.Tensor,
+    window: dict,
+) -> tuple[tuple[torch.Tensor, torch.Tensor], torch.Tensor, int]:
+    if not isinstance(window, dict):
+        raise ValueError("window schedule must be a dict")
+    required = {
+        "schedule",
+        "rank_of_col",
+        "bucket_shift",
+        "bucket_blocks",
+        "rows",
+        "n_blocks",
+    }
+    missing = required - set(window)
+    if missing:
+        raise ValueError(f"window schedule missing {sorted(missing)}")
+    sorted_blocks, order = _validate_schedule(blocks, window["schedule"])
+    rank_of_col = window["rank_of_col"]
+    expected_shape = tuple(blocks.shape)
+    if not isinstance(rank_of_col, torch.Tensor):
+        raise ValueError("window rank_of_col must be a tensor")
+    if tuple(rank_of_col.shape) != expected_shape:
+        raise ValueError(
+            f"window rank_of_col shape {tuple(rank_of_col.shape)} != {expected_shape}"
+        )
+    if rank_of_col.dtype != torch.int32:
+        raise ValueError(f"window rank_of_col must be int32, got {rank_of_col.dtype}")
+    if not rank_of_col.is_contiguous():
+        raise ValueError("window rank_of_col must be contiguous")
+    if rank_of_col.device != blocks.device:
+        raise ValueError(
+            f"window rank_of_col device {rank_of_col.device} != {blocks.device}"
+        )
+    if int(window["rows"]) != int(blocks.shape[0]):
+        raise ValueError("window schedule row count mismatch")
+    if int(window["n_blocks"]) != int(blocks.shape[1]):
+        raise ValueError("window schedule block count mismatch")
+    bucket_shift = int(window["bucket_shift"])
+    bucket_blocks = int(window["bucket_blocks"])
+    if bucket_shift < -1:
+        raise ValueError("window bucket_shift must be -1 or non-negative")
+    if bucket_shift >= 0 and bucket_blocks != 1 << bucket_shift:
+        raise ValueError("window bucket_blocks does not match bucket_shift")
+    return (sorted_blocks, order), rank_of_col, bucket_shift
+
+
 def _cdiv(value: int, divisor: int) -> int:
     return (value + divisor - 1) // divisor
 
@@ -465,75 +591,105 @@ def _resident_fold(relu, W, row, H: tl.constexpr, BN: tl.constexpr):
 
 
 @triton.jit
-def _candidate_kernel(
+def _candidate_row(
     Q, W, KP, KS, SB, SIDX, LENS, OUT,
-    width, n_blocks, lc, kcols, rows,
+    row, rank, width, n_blocks, lc, kcols, rows,
     H: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
-    BN: tl.constexpr, BM: tl.constexpr, FOLD_EPI: tl.constexpr,
+    BN: tl.constexpr, FOLD_EPI: tl.constexpr, OUT_SORTED: tl.constexpr,
 ):
-    row_base = tl.program_id(0) * BM
-    rank = tl.program_id(1) * BN + tl.arange(0, BN)
+    """Score one row's BN candidate slots and store one value per slot.
+
+    ``OUT_SORTED`` writes the traversal rank contiguously (the window path
+    permutes afterwards). Otherwise the result is scattered to the original
+    candidate slot, which is the per-row identity order.
+    """
     d = tl.arange(0, D)
     h = tl.arange(0, H)
     in_range = rank < width
     off = rank % BLOCK
+    rowmask = row < rows
+    # W is read without a mask by the pinned fold; clamp the row so the
+    # inactive lanes of a non-multiple BM tail read a valid row.
+    wrow = tl.minimum(row, rows - 1)
+    sb_mask = rowmask & in_range
 
-    for bi in tl.static_range(0, BM):
-        row = row_base + bi
-        rowmask = row < rows
-        # W is read without a mask by the pinned fold; clamp the row so the
-        # inactive lanes of a non-multiple BM tail read a valid row.
-        wrow = tl.minimum(row, rows - 1)
-        sb_mask = rowmask & in_range
-
-        block_idx = rank // BLOCK
-        block = tl.load(
-            SB + row * n_blocks + block_idx,
-            mask=sb_mask,
-            other=-1,
-        )
+    block_idx = rank // BLOCK
+    block = tl.load(
+        SB + row * n_blocks + block_idx,
+        mask=sb_mask,
+        other=-1,
+    )
+    if OUT_SORTED:
+        slot = rank
+    else:
         slot_index = tl.load(
             SIDX + row * n_blocks + block_idx,
             mask=sb_mask,
             other=0,
         )
         slot = slot_index * BLOCK + off
-        pos = block * BLOCK + off
-        length = tl.load(LENS + row, mask=rowmask, other=0)
-        valid = (
-            sb_mask
-            & (block >= 0)
-            & (pos < length)
-            & (pos < lc)
-            & (pos < kcols)
-        )
+    pos = block * BLOCK + off
+    length = tl.load(LENS + row, mask=rowmask, other=0)
+    valid = (
+        sb_mask
+        & (block >= 0)
+        & (pos < length)
+        & (pos < lc)
+        & (pos < kcols)
+    )
 
-        q = tl.load(
-            Q + row * H * D + h[:, None] * D + d[None, :],
-            mask=rowmask & (h[:, None] < H),
-            other=0,
-        )
-        k = tl.load(
-            KP + pos[:, None] * D + d[None, :],
-            mask=valid[:, None],
-            other=0,
-        )
-        # [BN, H] orientation: the int8 dot is exact, so transposing changes no
-        # value, and it lets the head extractor use reshape/split only.
-        acc = tl.dot(k, tl.trans(q), out_dtype=tl.int32)      # [BN, H] int32
-        relu = tl.maximum(acc, 0).to(tl.float32)
-        if FOLD_EPI:
-            total = _resident_fold(relu, W, wrow, H, BN)
-        else:
-            w = tl.load(W + wrow * H + h)
-            weighted = relu * w[None, :]
-            total = tl.sum(weighted, axis=1)                   # plain fp32 sum
-        scale = tl.load(KS + pos, mask=valid, other=0.0)
-        score = total * scale                                  # KV scale after reduce
-        score = tl.where(valid, score, float("-inf"))
-        # Every original slot is written exactly once; the permutation only
-        # changes traversal order. Invalid entries are -inf at their slot.
-        tl.store(OUT + row * width + slot, score, mask=sb_mask)
+    q = tl.load(
+        Q + row * H * D + h[:, None] * D + d[None, :],
+        mask=rowmask & (h[:, None] < H),
+        other=0,
+    )
+    k = tl.load(
+        KP + pos[:, None] * D + d[None, :],
+        mask=valid[:, None],
+        other=0,
+    )
+    # [BN, H] orientation: the int8 dot is exact, so transposing changes no
+    # value, and it lets the head extractor use reshape/split only.
+    acc = tl.dot(k, tl.trans(q), out_dtype=tl.int32)      # [BN, H] int32
+    relu = tl.maximum(acc, 0).to(tl.float32)
+    if FOLD_EPI:
+        total = _resident_fold(relu, W, wrow, H, BN)
+    else:
+        w = tl.load(W + wrow * H + h)
+        weighted = relu * w[None, :]
+        total = tl.sum(weighted, axis=1)                   # plain fp32 sum
+    scale = tl.load(KS + pos, mask=valid, other=0.0)
+    score = total * scale                                  # KV scale after reduce
+    score = tl.where(valid, score, float("-inf"))
+    # Every original slot is written exactly once; the permutation only
+    # changes traversal order. Invalid entries are -inf at their slot.
+    tl.store(OUT + row.to(tl.int64) * width + slot, score, mask=sb_mask)
+
+
+@triton.jit
+def _candidate_kernel(
+    Q, W, KP, KS, SB, SIDX, LENS, OUT,
+    width, n_blocks, lc, kcols, rows,
+    H: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
+    BN: tl.constexpr, BM: tl.constexpr, FOLD_EPI: tl.constexpr,
+    OUT_SORTED: tl.constexpr, NUM_STAGES: tl.constexpr,
+):
+    row_base = tl.program_id(0) * BM
+    rank = tl.program_id(1) * BN + tl.arange(0, BN)
+    if NUM_STAGES > 1:
+        for bi in tl.range(0, BM, num_stages=NUM_STAGES):
+            _candidate_row(
+                Q, W, KP, KS, SB, SIDX, LENS, OUT,
+                row_base + bi, rank, width, n_blocks, lc, kcols, rows,
+                H, D, BLOCK, BN, FOLD_EPI, OUT_SORTED,
+            )
+    else:
+        for bi in tl.static_range(0, BM):
+            _candidate_row(
+                Q, W, KP, KS, SB, SIDX, LENS, OUT,
+                row_base + bi, rank, width, n_blocks, lc, kcols, rows,
+                H, D, BLOCK, BN, FOLD_EPI, OUT_SORTED,
+            )
 
 
 @triton.jit
@@ -597,6 +753,38 @@ def _block_major_kernel(
         # int64 output address: row * width can exceed signed int32.
         addr = row.to(tl.int64) * width + slot
         tl.store(OUT + addr, score, mask=valid)
+
+
+@triton.jit
+def _permute_candidate(
+    SORTED, RANK, OUT,
+    width, n_blocks,
+    BLOCK: tl.constexpr, BC: tl.constexpr,
+):
+    """Copy sorted block-column segments back to original candidate slots.
+
+    ``RANK[row, col]`` is the sorted block-column rank of original block
+    column ``col``. Each original block owns ``BLOCK`` contiguous output
+    slots, so the permutation moves one 32-byte segment per block column
+    instead of scattering individual floats from the compute kernel.
+    """
+    row = tl.program_id(0)
+    cols = tl.program_id(1) * BC + tl.arange(0, BC)
+    mask = cols < n_blocks
+    rank = tl.load(RANK + row * n_blocks + cols, mask=mask, other=0)
+    offs = tl.arange(0, BLOCK)
+    src = (
+        row.to(tl.int64) * width
+        + rank[:, None].to(tl.int64) * BLOCK
+        + offs[None, :]
+    )
+    dst = (
+        row.to(tl.int64) * width
+        + cols[:, None].to(tl.int64) * BLOCK
+        + offs[None, :]
+    )
+    values = tl.load(SORTED + src, mask=mask[:, None], other=float("-inf"))
+    tl.store(OUT + dst, values, mask=mask[:, None])
 
 
 def _prepare_candidate_call(
@@ -688,6 +876,44 @@ def _check_block_tiling(dot_m: int) -> None:
         raise ValueError(f"dot_m must be one of 8/16/32/64, got {dot_m!r}")
 
 
+def _validate_rank_of_col(
+    blocks: torch.Tensor,
+    rank_of_col: torch.Tensor | None,
+) -> torch.Tensor:
+    if rank_of_col is None:
+        raise ValueError("sorted-output mode needs rank_of_col")
+    if not isinstance(rank_of_col, torch.Tensor):
+        raise ValueError("rank_of_col must be a tensor")
+    if tuple(rank_of_col.shape) != tuple(blocks.shape):
+        raise ValueError(
+            f"rank_of_col shape {tuple(rank_of_col.shape)} != {tuple(blocks.shape)}"
+        )
+    if rank_of_col.dtype != torch.int32:
+        raise ValueError(f"rank_of_col must be int32, got {rank_of_col.dtype}")
+    if not rank_of_col.is_contiguous():
+        raise ValueError("rank_of_col must be contiguous")
+    if rank_of_col.device != blocks.device:
+        raise ValueError(
+            f"rank_of_col device {rank_of_col.device} != {blocks.device}"
+        )
+    return rank_of_col
+
+
+def _validate_sorted_output(
+    out: torch.Tensor,
+    sorted_output: torch.Tensor,
+) -> torch.Tensor:
+    if tuple(sorted_output.shape) != tuple(out.shape):
+        raise ValueError(
+            f"sorted_output shape {tuple(sorted_output.shape)} != {tuple(out.shape)}"
+        )
+    if sorted_output.dtype != out.dtype or sorted_output.device != out.device:
+        raise ValueError("sorted_output dtype/device must match out")
+    if not sorted_output.is_contiguous():
+        raise ValueError("sorted_output must be contiguous")
+    return sorted_output
+
+
 def candidate_scores_int8(
     q: torch.Tensor,
     w: torch.Tensor,
@@ -708,14 +934,21 @@ def candidate_scores_int8(
     dot_m: int = 16,
     fold_epilogue: bool = True,
     num_warps: int = 4,
+    num_stages: int = 1,
+    out_sorted: bool = False,
+    rank_of_col: torch.Tensor | None = None,
+    sorted_output: torch.Tensor | None = None,
+    permute_block: int = 32,
 ) -> torch.Tensor:
     """Score only the published candidate columns; returns fp32 [rows, 8n].
 
-    ``schedule_mode='per_row'`` uses the stable sorted block order; the public
-    entry builds it when absent. ``schedule_mode='block_major'`` uses the
-    row-tiled block-major CSR and prefills ``out`` with ``-inf`` before the
-    kernel; the caller that wants to account for schedule construction passes
-    a prebuilt ``block_schedule``.
+    ``schedule_mode='per_row'`` uses the supplied block order; the public
+    entry builds the stable block sort when absent. ``schedule_mode='window'``
+    additionally writes the traversal rank contiguously and permutes to
+    candidate order afterwards; it needs ``out_sorted=True`` and
+    ``rank_of_col`` (see :func:`build_window_schedule`).
+    ``schedule_mode='block_major'`` uses the row-tiled block-major CSR and
+    prefills ``out`` with ``-inf`` before the kernel.
     """
     rows, n, width, out = _prepare_candidate_call(
         q, w, k_payload, k_scale, blocks, lens, lc, out, block_size
@@ -747,21 +980,45 @@ def candidate_scores_int8(
             FOLD_EPI=fold_epilogue, num_warps=num_warps,
         )
         return out
-    if mode != "per_row":
+    if mode not in ("per_row", "window"):
         raise ValueError(f"unknown schedule_mode {schedule_mode!r}")
+    if mode == "window" and not out_sorted:
+        raise ValueError("schedule_mode='window' needs out_sorted=True")
     _check_tiling(bm, bn)
     if schedule is None:
-        schedule = build_candidate_schedule(blocks)
+        if mode == "window":
+            window = build_window_schedule(blocks)
+            schedule = window["schedule"]
+            rank_of_col = window["rank_of_col"]
+        else:
+            schedule = build_candidate_schedule(blocks)
     sorted_blocks, slot_index = _validate_schedule(blocks, schedule)
+    if mode == "window" or out_sorted:
+        rank_of_col = _validate_rank_of_col(blocks, rank_of_col)
     if rows == 0 or width == 0:
         return out
+    if out_sorted:
+        if sorted_output is None:
+            sorted_output = torch.empty_like(out)
+        else:
+            sorted_output = _validate_sorted_output(out, sorted_output)
+        store_target = sorted_output
+    else:
+        store_target = out
     grid = (triton.cdiv(rows, bm), triton.cdiv(width, bn))
     _candidate_kernel[grid](
-        q, w, k_payload, k_scale, sorted_blocks, slot_index, lens, out,
+        q, w, k_payload, k_scale, sorted_blocks, slot_index, lens, store_target,
         width, n, lc, k_payload.shape[0], rows,
         H=32, D=128, BLOCK=block_size, BN=bn, BM=bm, FOLD_EPI=fold_epilogue,
-        num_warps=num_warps,
+        OUT_SORTED=out_sorted, NUM_STAGES=num_stages, num_warps=num_warps,
     )
+    if out_sorted:
+        perm_grid = (rows, triton.cdiv(n, permute_block))
+        _permute_candidate[perm_grid](
+            sorted_output, rank_of_col, out,
+            width, n,
+            BLOCK=block_size, BC=permute_block, num_warps=4,
+        )
     return out
 
 
@@ -785,12 +1042,19 @@ def make_candidate_launcher(
     dot_m: int = 16,
     fold_epilogue: bool = True,
     num_warps: int = 4,
+    num_stages: int = 1,
+    out_sorted: bool = False,
+    rank_of_col: torch.Tensor | None = None,
+    sorted_output: torch.Tensor | None = None,
+    permute_block: int = 32,
 ):
     """Validate once and return a zero-argument launch closure.
 
     The timed loop calls the closure; no validation or schedule construction
     runs per launch. The block-major closure prefills ``out`` with ``-inf``
     inside the timed call, and the benchmark builds/times the CSR separately.
+    The sorted-output closure runs the compute kernel and the candidate-order
+    permutation; the bucket-sort/rank build is accounted as schedule cost.
     """
     if out is None:
         raise ValueError("make_candidate_launcher needs an explicit out buffer")
@@ -828,23 +1092,60 @@ def make_candidate_launcher(
             )
 
         return launch
-    if mode != "per_row":
+    if mode not in ("per_row", "window"):
         raise ValueError(f"unknown schedule_mode {schedule_mode!r}")
+    if mode == "window" and not out_sorted:
+        raise ValueError("schedule_mode='window' needs out_sorted=True")
     _check_tiling(bm, bn)
     if schedule is None:
-        schedule = build_candidate_schedule(blocks)
+        if mode == "window":
+            window = build_window_schedule(blocks)
+            schedule = window["schedule"]
+            rank_of_col = window["rank_of_col"]
+        else:
+            schedule = build_candidate_schedule(blocks)
     sorted_blocks, slot_index = _validate_schedule(blocks, schedule)
+    if mode == "window" or out_sorted:
+        rank_of_col = _validate_rank_of_col(blocks, rank_of_col)
     if rows == 0 or width == 0:
         return lambda: None
+    if out_sorted:
+        if sorted_output is None:
+            raise ValueError("sorted-output mode needs sorted_output")
+        sorted_output = _validate_sorted_output(out, sorted_output)
+        store_target = sorted_output
+    else:
+        store_target = out
     grid = (triton.cdiv(rows, bm), triton.cdiv(width, bn))
+    perm_grid = (rows, triton.cdiv(n, permute_block))
     kcols = k_payload.shape[0]
+
+    if out_sorted:
+
+        def launch() -> None:
+            _candidate_kernel[grid](
+                q, w, k_payload, k_scale, sorted_blocks, slot_index, lens,
+                store_target,
+                width, n, lc, kcols, rows,
+                H=32, D=128, BLOCK=block_size, BN=bn, BM=bm,
+                FOLD_EPI=fold_epilogue, OUT_SORTED=True,
+                NUM_STAGES=num_stages, num_warps=num_warps,
+            )
+            _permute_candidate[perm_grid](
+                store_target, rank_of_col, out,
+                width, n,
+                BLOCK=block_size, BC=permute_block, num_warps=4,
+            )
+
+
+        return launch
 
     def launch() -> None:
         _candidate_kernel[grid](
             q, w, k_payload, k_scale, sorted_blocks, slot_index, lens, out,
             width, n, lc, kcols, rows,
             H=32, D=128, BLOCK=block_size, BN=bn, BM=bm, FOLD_EPI=fold_epilogue,
-            num_warps=num_warps,
+            OUT_SORTED=False, NUM_STAGES=num_stages, num_warps=num_warps,
         )
 
     return launch

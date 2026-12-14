@@ -221,6 +221,88 @@ def block_major_schedule(
     }
 
 
+def window_block_schedule(
+    blocks_rows: list[list[int]],
+    bucket_shift: int | None = 8,
+) -> dict:
+    """Per-row bucket-aligned block order for the two-dimensional K window.
+
+    Every row is sorted by ``block >> bucket_shift`` (padding last), so the
+    same rank window covers the same KV region for every row. ``order`` is
+    rank -> original block column and ``rank_of_col`` its inverse; the latter
+    drives the candidate-order permutation of the sorted score buffer.
+    """
+    if bucket_shift is not None and (
+        not isinstance(bucket_shift, int)
+        or isinstance(bucket_shift, bool)
+        or bucket_shift < 0
+    ):
+        raise ValueError(
+            f"bucket_shift must be a non-negative int or None, got {bucket_shift!r}"
+        )
+    rows = len(blocks_rows)
+    n_blocks = len(blocks_rows[0]) if rows else 0
+    if any(len(row) != n_blocks for row in blocks_rows):
+        raise ValueError("all block rows must have the same length")
+    real = [block for row in blocks_rows for block in row if block >= 0]
+    if bucket_shift is None:
+        sentinel = 0
+    else:
+        sentinel = (max(real) >> bucket_shift) + 1 if real else 1
+    sorted_blocks = []
+    order = []
+    rank_of_col = []
+    for blocks_row in blocks_rows:
+        keys = [
+            (block >> bucket_shift) if block >= 0 else sentinel
+            for block in blocks_row
+        ]
+        row_order = sorted(range(n_blocks), key=lambda col: (keys[col], col))
+        row_rank = [0] * n_blocks
+        for rank, col in enumerate(row_order):
+            row_rank[col] = rank
+        sorted_blocks.append([blocks_row[col] for col in row_order])
+        order.append(row_order)
+        rank_of_col.append(row_rank)
+    return {
+        "sorted_blocks": sorted_blocks,
+        "order": order,
+        "rank_of_col": rank_of_col,
+        "bucket_shift": -1 if bucket_shift is None else int(bucket_shift),
+        "bucket_blocks": 0 if bucket_shift is None else 1 << bucket_shift,
+        "rows": rows,
+        "n_blocks": n_blocks,
+    }
+
+
+def permuted_window_scores(
+    sorted_scores: list[float],
+    rank_of_col: list[list[int]],
+    block_size: int = BLOCK_SIZE,
+) -> list[list[float]]:
+    """Copy sorted block-column segments back to original candidate slots."""
+    if not isinstance(rank_of_col, (list, tuple)) or not rank_of_col:
+        raise ValueError("rank_of_col must be a non-empty list of rows")
+    out = []
+    for row, ranks in enumerate(rank_of_col):
+        n_blocks = len(ranks)
+        width = n_blocks * block_size
+        source = sorted_scores[row]
+        if len(source) != width:
+            raise ValueError(
+                f"row {row}: sorted score length {len(source)} != {width}"
+            )
+        row_out = [0.0] * width
+        for col in range(n_blocks):
+            rank = ranks[col]
+            if not 0 <= rank < n_blocks:
+                raise ValueError(f"row {row} col {col}: rank {rank} out of range")
+            for off in range(block_size):
+                row_out[col * block_size + off] = source[rank * block_size + off]
+        out.append(row_out)
+    return out
+
+
 def block_major_records(
     blocks_rows: list[list[int]],
     row_tile: int = 1024,

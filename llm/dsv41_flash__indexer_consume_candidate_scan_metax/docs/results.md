@@ -23,7 +23,7 @@ gate.
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
 | Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables, and the C550 `E_baseline_oracle`/tolerance. The C550 target wheel is not installed on the C500 host |
-| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; the L2-bandwidth ceiling is ~3.75 TB/s at target. Roofline: copy 1,360–1,436 GB/s, K-load-only floor 1.21–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
+| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order, round-7 code `251d5745`): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Round 10 added the two-dimensional bucket-window tile: it is correct but 1.1896 wall (kernel 2,336.5 us, schedule 996.4 us), so the bucket sort + permutation overhead exceeds the ~18% kernel gain; the final-code identity per-row tail is 1.5548 wall / 1.5653 event. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; ~3.75 TB/s is the sustained L2 read demand at the 1.5x aggregate target, a target-demand estimate rather than a measured hardware ceiling. Roofline: copy 1,360–1,436 GB/s, K-load-only floor 1.21–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
@@ -156,7 +156,7 @@ split-tree epilogue, but they do not extrapolate to 8,368-row chunks. The
 measured candidate median is about 30.2–31.4 ms for each 8,368-row eligible
 chunk and 20.7 ms for the 5,552-row last chunk; the baseline median grows from
 12.0 ms to 41.6 ms across the same chunks. The candidate's per-chunk time is
-consistent with streaming the candidate K payload per query row at roughly
+consistent with streaming the candidate K logical load volume per query row at roughly
 560–580 GB/s (`rows × 16,384 × 128 bytes / candidate time`; this is an
 arithmetic-intensity inference from the measured times, not a hardware-counter
 measurement). The deployed baseline tiles many query rows over one KV tile and
@@ -195,9 +195,10 @@ us = 1,436.3 GB/s; the committed roofline artifact measures a 1 GiB copy at
 K-load-only 1,213.6 us, best kernel 2,501.4 us, and `torch.profiler`
 `_candidate_kernel` 7,472.1 us over 3 calls (2,490.7 us/call); `no_go=true`.
 The earlier full-kernel screen measured 2,182.5 us (sorted contiguous) and
-2,495.2 us (original contiguous). The candidate's 2.15 GB K payload has a
-~1.5 ms streaming floor at the measured copy bandwidth, and the exact fold
-adds ~0.96–1.15 ms. Per-row random block tables have only ~12.5% overlap;
+2,495.2 us (original contiguous). The candidate's 2.15 GB K logical load
+volume has a ~1.5 ms copy-bandwidth estimate; the measured 1.21–1.35 ms
+load-only kernel benefits from L2 reuse and is not a pure HBM floor. The exact
+fold adds ~0.96–1.15 ms. Per-row random block tables have only ~12.5% overlap;
 BM=4's union is ~7.16 MiB vs four independent 2 MiB payloads (8 MiB), so the
 sorted/BM grouping does not create cross-row K reuse and BM=1/2/4/8 were all
 ~7.2–7.5 ms at BN=64 with direct scatter.
@@ -286,7 +287,8 @@ Round-8 evidence:
 
 
 The performance verdict against the plan targets is therefore **NO-GO**
-(tail 1.5680 wall / 1.5695 event < 2.0; aggregate below 1.5). This is a C500
+(round-7 code `251d5745`: tail 1.5680 wall / 1.5695 event < 2.0, aggregate
+1.2458 wall; the final-code reruns are in the round-10 section). This is a C500
 NON-DEPLOY diagnostic; the formal C550 Gate 1/2/3 remain blocked. Round 9
 implemented and measured the tile-major CSR: the q tile fits L2, but every
 entry still issues a 4 KiB q load (835.9 GB logical q across the aggregate;
@@ -504,8 +506,9 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
   candidate slot. CPU reference/tests: `test_candidate_index.py` 28/28,
   `test_block_major.py` 70/70, `test_timed_path.py` 37/37,
   `test_kernel_fold.py` 16/16. **Round 9 supersedes this block-first key** with
-  the tile-major key; the round-8 0.1570/0.1240 measurements are historical
-  block-first evidence, not the tile-major design verdict.
+  the tile-major key; the round-8 block-first code `dabd3e4d` measurements
+  (0.1570 tail / 0.1240 aggregate) are historical block-first evidence, not
+  the tile-major design verdict.
 - **BS-19 wall evidence**: result records carry `baseline_wall`/
   `candidate_wall` Stats, `candidate_effective_wall_us`, and `wall_speedup`;
   the linter checks the wall ratio, fill, and fallback-zero rules
@@ -529,8 +532,8 @@ The block-major schedule is not a tuning miss. On this tail the CSR has
 2,097,152 entries and ~32,768 active `(block,row_tile)` segments at
 `ROW_TILE=512`; the modeled traffic is 8.0 GiB of q loads (4 KiB per entry)
 plus 32 MiB of K loads (1 KiB per segment). Per-row order instead reads a
-4 MiB q table and streams the 2.0 GiB candidate K payload. The 8 MiB L2 holds
-q (4 MiB) but not the unique K payload (16 MiB), so the block-major kernel is
+4 MiB q table and streams the 2.0 GiB candidate K logical load volume. The
+8 MiB L2 holds q (4 MiB) but not the 16 MiB unique K bytes, so the block-major kernel is
 dominated by q/L2 traffic and a tiny `DOT_M=16` MMA shape. The measured
 23.5 ms kernel is ~9x the per-row 2.5 ms and ~5.9x the deployed 4.00 ms; the
 64-row block-major edge is correct but 0.1157/0.1201. The one-dimensional
@@ -626,7 +629,7 @@ traffic: q logical 8.0 GiB; q tile 2 MiB fits L2; q table 4 MiB fits L2;
 The tile-major key improves tail wall from 0.1570 to 0.1653 but cannot change
 the issued-load count: 2,097,152 entries × 4 KiB q = 8.0 GiB of logical q
 loads. The q tile now fits L2, so the modeled HBM q term drops to the 4 MiB q
-table; the 16 MiB unique K payload still exceeds the 8 MiB L2. The measured
+table; the 16 MiB unique K bytes still exceed the 8 MiB L2. The measured
 kernel remains ~22.7 ms, ~9x the per-row 2.5 ms.
 
 ### Tile-major 16-chunk aggregate
@@ -650,7 +653,8 @@ wall, kernel 152.7 ms, schedule 10.3 ms vs a 12.2 ms deployed baseline. The
 tile-major key improves the aggregate over block-first (0.1240 → 0.1483) but
 remains 10x below the 1.5 target. Even with a perfect q-tile L2 hit, the
 kernel still issues 204,076,194 × 4 KiB = 835.9 GB of logical q loads; at the
-target candidate time (baseline/1.5 = 222.6 ms) that requires ~3.75 TB/s of
+target candidate time (baseline/1.5 = 222.6 ms) that would require a
+target-demand estimate of ~3.75 TB/s of
 sustained L2 read bandwidth (per-chunk range 2.43–7.97 TB/s, median 3.77).
 The design is rejected by measurement; a two-dimensional q/K tile that loads
 q once per tile and reuses it across blocks is a new design.
@@ -727,21 +731,90 @@ bench/benchmark.py --dry-run                  -> exit 0; lint PASS
 scripts/check_results.py bench/results.jsonl  -> PASS
 ```
 
+## Round 10 — two-dimensional q/K window tile (final code)
+
+Round 10 implemented the remaining design: a bucket-sorted per-row K window
+(`bucket_shift=8`, 256 KV blocks = 2,048 positions = 256 KiB) with q loaded
+once per row per BN window, tile-major launch order so every row processes
+the same bucket before moving on, and a separate candidate-order permutation
+(rank gather). The inverse permutation is a second `argsort` (384.8 us) after
+a direct scatter measured 1,006.8 us; the gather permutation is 223.9 us and
+a segment scatter is 4,188.0 us, both rejected.
+
+Final-code C500 NON-DEPLOY tail (`tail_lc131k_m1024_b512m`, 7 trials, 256
+stratified, GPU 5):
+
+```text
+identity per-row BM=4/BN=256/w4/s1: PASSED event 1.5653 / wall 1.5548
+  baseline 3983.6 us, kernel 2544.9 us, schedule 0.0, eff 2544.9, max_abs 0.125
+window BM=8/BN=256/w4/s1:           PASSED event 1.1933 / wall 1.1896
+  baseline 3977.0 us, kernel 2336.5 us, schedule 996.4, eff 3332.9, max_abs 0.125
+```
+
+A direct launcher diagnostic measures the window closure at 2,307.2 us with
+the exact fold; subtracting the 223.9 us permutation gives a ~2.08 ms compute
+kernel, ~18% faster than the identity kernel. The two bucket sorts plus the
+permutation consume ~1.2 ms and reverse the gain. The tuning grid (BM 1/2/4/8, BN 64/128/256/512,
+warps 2/4/8, stages 1/2/3) finds BN=256/one stage best; BN=256 at two or three
+stages fails the 64 KiB shared-memory limit (96 KiB required), and BN=64/128
+with stages 2/3 or BN=512 are 2.4–2.6x slower in kernel time than the
+BN=256 one-stage config. Warps 2/8 lose. The 2-D window
+design is rejected by measurement; the identity per-row order remains the
+best correct configuration at 1.5548 wall, below the 2.0 target.
+
+Evidence: `runs/c500_smoke/tail_r10_final/` (identity JSONL sha256
+`37fa44c9…b741c5`, window JSONL `d3b52169…58c0d1`). The 16-chunk aggregate on
+the final-code identity path is recorded in the round-10 aggregate subsection
+and the round-10 summary; the window path is not aggregated because its tail
+is slower and its fixed sort/permutation overhead grows with chunk rows.
+
+### Round-10 16-chunk aggregate
+
+The final-code identity aggregate uses the frozen 16-chunk plan (sha256
+`e0c23a97…0778f`, 8,368-token chunks, 13 eligible, 105,968 eligible rows),
+7 trials and 256 stratified correctness rows on GPU 5. All 16 chunks PASSED;
+the aggregate is event **1.241858** / wall **1.241620**, target 1.5,
+`meets_target=false`, `PARTIAL`, `non_deploy`, task
+`ac2d94b6…f99d`. Per-chunk wall speedups span 0.62–2.05: the candidate wins
+only after `lc ≈ 75k` (chunk 8; wall parity 75,312), and the low-lc eligible
+chunks drag the aggregate below target.
+
+A post-hoc dispatch analysis (`scripts/dispatch_analysis.py`, an analysis of
+the measured chunk medians, not a new run) reports the oracle
+`min(baseline, candidate)` wall bound **1.346522** and the best `lc >= T`
+threshold (T=70,000) at **1.3464** wall; both are below 1.5. No production
+lc threshold with this kernel can meet the aggregate target, so the final
+NO-GO does not depend on the missing dispatch path.
+
+Roofline (GPU 5, NON-DEPLOY): copy 786.2 us = 1,365.8 GB/s; K-load-only
+1,215.4 us; baseline 3,974.1 us; best per-row kernel 2,514.3 us (1.5806);
+window kernel 2,299.1 us + schedule 1,051.9 us = 3,351.0 us (1.1859);
+`no_go=true`. Window traffic: q logical 256 MiB, K window 256 KiB, modeled
+K HBM 16 MiB, permutation 128 MiB. Evidence:
+`runs/c500_smoke/aggregate_r10_ident/` (JSONL sha256 `c4069552…27c35`,
+plan `e0c23a97…`; `dispatch_analysis.json` sha256 `331eb9f1…324b5`;
+manifest `SHA256SUMS` sha256 `b7ff5f0a…72a8`) and
+`runs/c500_smoke/roofline_r10/` (JSON sha256 `9a51f782…0baf`; manifest
+`f96741b7…af2d`). The tail manifest is `bac2045e…f93d`.
+
 ## Remaining blockers
 
 - **Formal C550 Gate 1**: the C550 deployment container/wheel, physical slot,
   128K trace/counter, operator-category decision, production block tables, and
   the C550 `E_baseline_oracle`/tolerance are missing. The C500 records are
   NON-DEPLOY only.
-- **Performance verdict (C500 NON-DEPLOY)**: the corrected per-row aggregate
-  wall is 1.2458 and the best correct tail is 1.5680 wall / 1.5695 event,
-  below the 1.5/2.0 targets. The round-9 tile-major CSR was implemented and
+- **Performance verdict (C500 NON-DEPLOY)**: the round-7 code `251d5745`
+  corrected per-row aggregate wall is 1.2458 and the best correct tail is
+  1.5680 wall / 1.5695 event, below the 1.5/2.0 targets. The round-10
+  final-code rerun measures the per-row tail at 1.5548 wall / 1.5653 event
+  and the 16-chunk aggregate in the round-10 section. The round-9 tile-major CSR was implemented and
   measured: it reuses K and makes the q tile fit L2, but every entry still
   issues a 4 KiB q row load (8.0 GiB logical on the tail; 835.9 GB across the
   aggregate), and the tiny `DOT_M=16` MMA shape makes it ~22.7 ms vs the
   per-row 2.5 ms; best tail wall 0.1653 and aggregate wall 0.1483. The
   one-dimensional tile-major design is rejected by measurement; at the 1.5
-  target the issued q loads alone need ~3.75 TB/s sustained L2 read. A
+  target the issued q loads alone need a target-demand estimate of ~3.75 TB/s
+  sustained L2 read (not a measured hardware ceiling). A
   two-dimensional q/K tiling with sparse membership or production block
   tables would be a new design, not a tuning change. The Gate 1 A/B speedup
   cannot pass before it.

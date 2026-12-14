@@ -38,6 +38,7 @@ from contract import candidate_eligible  # noqa: E402
 from candidate_scores import (  # noqa: E402
     build_block_major_schedule_with_timing,
     build_schedule_with_timing,
+    build_window_schedule_with_timing,
     make_candidate_launcher,
     measure_fill_with_timing,
 )
@@ -218,6 +219,10 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     block_segments = 0
     block_k_unique_bytes = 0
     block_schedule = None
+    bucket_shift = -1
+    n_tiles = 0
+    k_window_bytes = 0
+    permute_bytes = 0
     if eligible:
         schedule_mode = os.environ.get(
             "KDA_CANDIDATE_SCHEDULE", "per_row"
@@ -246,6 +251,48 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
                 dot_m=dot_m,
             )
             fill_us = measure_fill_with_timing(candidate_outputs)
+        elif schedule_mode == "window":
+            bucket_shift = int(
+                os.environ.get("KDA_CANDIDATE_BUCKET_SHIFT", "8")
+            )
+            bm = int(os.environ.get("KDA_CANDIDATE_BM", "4"))
+            bn = int(os.environ.get("KDA_CANDIDATE_BN", "256"))
+            warps = int(os.environ.get("KDA_CANDIDATE_WARPS", "4"))
+            stages = int(os.environ.get("KDA_CANDIDATE_STAGES", "1"))
+            window, schedule_us = build_window_schedule_with_timing(
+                blocks, bucket_shift if bucket_shift >= 0 else None
+            )
+            bucket_shift = int(window["bucket_shift"])
+            sorted_output = torch.empty_like(candidate_outputs)
+            kernel_launch = make_candidate_launcher(
+                q,
+                w,
+                k_payload,
+                k_scale,
+                blocks,
+                lens,
+                lc_max,
+                candidate_outputs,
+                schedule=window["schedule"],
+                schedule_mode="window",
+                bm=bm,
+                bn=bn,
+                num_warps=warps,
+                num_stages=stages,
+                out_sorted=True,
+                rank_of_col=window["rank_of_col"],
+                sorted_output=sorted_output,
+            )
+            block_entries = int((blocks >= 0).sum().item())
+            block_k_unique_bytes = int(k_payload.shape[0]) * 128
+            n_tiles = (candidate_width + bn - 1) // bn
+            k_window_bytes = (
+                int(window["bucket_blocks"]) * block_size * 128
+                if int(window["bucket_blocks"])
+                else bn * 128
+            )
+            permute_bytes = 2 * rows * candidate_width * 4
+            fill_us = 0.0
         elif schedule_mode == "per_row":
             sorted_env = os.environ.get("KDA_CANDIDATE_SORTED", "0").strip()
             if sorted_env == "0":
@@ -261,6 +308,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
                 schedule_mode = "per_row_sorted"
             bm = int(os.environ.get("KDA_CANDIDATE_BM", "4"))
             bn = int(os.environ.get("KDA_CANDIDATE_BN", "256"))
+            warps = int(os.environ.get("KDA_CANDIDATE_WARPS", "4"))
+            stages = int(os.environ.get("KDA_CANDIDATE_STAGES", "1"))
             kernel_launch = make_candidate_launcher(
                 q,
                 w,
@@ -274,6 +323,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
                 schedule_mode="per_row",
                 bm=bm,
                 bn=bn,
+                num_warps=warps,
+                num_stages=stages,
             )
         else:
             raise ValueError(
@@ -326,6 +377,11 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "candidate_entries": block_entries,
         "candidate_segments": block_segments,
         "candidate_k_unique_bytes": block_k_unique_bytes,
+        "candidate_bucket_shift": bucket_shift,
+        "candidate_n_tiles": n_tiles,
+        "candidate_k_window_bytes": k_window_bytes,
+        "candidate_permute_bytes": permute_bytes,
+        "candidate_width": candidate_width,
         "tolerance": {
             "atol": float(workload.get("atol", 0.15)),
             "rtol": float(workload.get("rtol", 1e-3)),
