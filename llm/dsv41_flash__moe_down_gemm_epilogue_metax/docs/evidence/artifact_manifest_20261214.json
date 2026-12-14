@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "d6b9e511edbbdecfaa3af51df9fc8e9a92a3c34eb6ebc6e4f6278cb75176965b",
+  "content_sha256": "8fc1e3c63c92f255380898b8b44c14d59bd74722f8cc7b77d42b4011c9f4b55c",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "84cbb9eecf8ecfd0b16c73ac8c3acafd475f7976",
+  "current_head": "16d89643e9ed1f7cf9e0ac3ed7049ee67c62a267",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -94,12 +94,12 @@
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "7912d130ddae280b7128e0c6324978c13a77a088d43c07902109f63f6804c573",
+      "sha256": "a4e496a16b568a339211002fae35fbd1be9e8aa06c7fba65f922ed8f4e3e6004",
       "size": 47874
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "ae6e02813ab7685e766d871a3e1e046e00fcd19d5c67d2a5eb298021314d222b",
+      "sha256": "e8160b77d3f1d7b19001e2bf3a17c6bc1a8e727d599a51adaf37cc46e309404a",
       "size": 21657
     },
     {
@@ -139,8 +139,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "a24ac027a379e074ad67fba4a5f03942da6dc779d5c8a970582db8dcbfeb8e93",
-      "size": 37731
+      "sha256": "7f23a5b4da2f5cbd94335df0d4afb28aa3072e6f79e9e9554a34c11d738ca1c9",
+      "size": 39130
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -293,7 +293,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T11:43:16.266769+00:00",
+  "generated_at": "2026-12-14T11:53:46.532377+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
