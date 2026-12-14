@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "3d15c8812bbe240583e1a2c9ce9982b7159959b1ade970f12b5491ed0a8eb078",
+  "content_sha256": "dc7c55b7ad3f4bef160c98f0abc72e20223e848173946abfa4c3884ed6bdadb9",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "dcbbfd8970d18b9e72f7a667bd643375892506f1",
+  "current_head": "5475316ce5b9b41d31b8602ad11c17f8f3899afa",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -59,8 +59,8 @@
     },
     {
       "path": "docs/evidence/classifier_dispatch_audit.md",
-      "sha256": "0f4f2e5dbb8adb85514a1534912b48a5a0f7b9c5f0adf85792074368f27c6609",
-      "size": 5470
+      "sha256": "0ca4d3a82a15b66400dc0900fbc556b75e016308b11f36a8ebe3e6966c36e94a",
+      "size": 5538
     },
     {
       "path": "docs/evidence/consistency_check_20261214.json",
@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
-      "sha256": "38c50d544d2e453953e50c6295828907934ad84a394ebbb498bf2eb16f3e66ab",
-      "size": 14590
+      "sha256": "f6a30687d8f8b4463224ae7bae51a09d88a2cb199e8f763cdaa42ced4b163b6a",
+      "size": 14785
     },
     {
       "path": "docs/evidence/oracle_contract_audit.md",
@@ -94,13 +94,13 @@
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "a4e496a16b568a339211002fae35fbd1be9e8aa06c7fba65f922ed8f4e3e6004",
-      "size": 47874
+      "sha256": "301e2f2db20c5a318c0c2443a0420710814a24889c6bc7a42e06657b0e5bbf7f",
+      "size": 47909
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "e8160b77d3f1d7b19001e2bf3a17c6bc1a8e727d599a51adaf37cc46e309404a",
-      "size": 21657
+      "sha256": "a3e0980b4ea5aeab7cdae53fc1b77fbc39393f950a92d6afff77363518e2e3c7",
+      "size": 21676
     },
     {
       "path": "docs/evidence/wiki_queries_20261214.md",
@@ -109,8 +109,8 @@
     },
     {
       "path": "docs/evidence/workloads_validation_20261214.json",
-      "sha256": "8436f9fdbb974ee01a554b82d2468749c6db0021017c660f7c1719327f1249e5",
-      "size": 612
+      "sha256": "12ffc8939a694940fb8617df142caff8d6fbd541603c2bad3673493143e29b09",
+      "size": 922
     },
     {
       "path": "docs/gap0.md",
@@ -139,13 +139,13 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "b17a95a897a430f8529f75fe0fad9041ad8b0dfc9a301aec117d9681115511bb",
-      "size": 42177
+      "sha256": "bf2eefdb5ffd7b33fa24d0ad50bbb7c707b2c5f986bd35f3055eaa856d8b6755",
+      "size": 44605
     },
     {
       "path": "docs/reentry_checklist.md",
-      "sha256": "13f8269b463d50baf658b306676c095cf695c47af15156fb86879fe34b7aa127",
-      "size": 6504
+      "sha256": "4564802af45385ac269b54d9fa6ac663c8974702ff1cffcea1d504e1e80a2902",
+      "size": 6526
     },
     {
       "path": "docs/status_resume_20261214.md",
@@ -189,8 +189,8 @@
     },
     {
       "path": "tools/classify_vendor_surface.py",
-      "sha256": "35700679fe1e8662d9e81b17a9749858e86c09cb0eabea62f0d51fab36d4b19c",
-      "size": 21319
+      "sha256": "e3826c414ee438d027617a4da5da567734c0e375cb6c9fad0795b0d6782998c7",
+      "size": 21312
     },
     {
       "path": "tools/fixtures/recorded_staged_diff_kernel_key.patch",
@@ -264,8 +264,8 @@
     },
     {
       "path": "tools/test_classify_vendor_surface.py",
-      "sha256": "a4d221d4ac9a4c703fe32428a7f0a758cd13afc79f90b4ef3f24e7532623ab96",
-      "size": 15932
+      "sha256": "ffdeb54602b4ee44f68f8625bb265087271c2db4d134af77cf0f03a25f4c20cc",
+      "size": 17435
     },
     {
       "path": "tools/test_generate_workloads.py",
@@ -298,7 +298,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T12:19:23.769833+00:00",
+  "generated_at": "2026-12-14T12:27:29.347238+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
