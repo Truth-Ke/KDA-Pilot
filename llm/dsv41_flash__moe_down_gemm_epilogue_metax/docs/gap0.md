@@ -109,6 +109,19 @@ The following 49477 files hash-identically to the local
 | `srt/server_args.py` | `96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8` |
 | `srt/configs/deepseek_v4.py` | `d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1` |
 
+**Provenance correction (2026-12-14, Gate 1A).** The deployment source is
+reproduced from the pinned commit `a5817cbe`, not from the current shared
+worktree. At `a5817cbe`, the seven non-kernel files hash to the recorded
+deployment values; `fused_moe_triton_kernels.py` hashes `e10aa7a4...`, and
+applying the recorded two-line `kernel_key` patch yields the recorded
+deployment hash `528dd238...`. The shared `/home/tk/work_new/metax_sglang`
+checkout has since moved to `15ec9fce` (clean) and is **not** the deployment
+snapshot; its current files must not be used for Gate 2. The local mcoplib
+source is `e83f730`; the deployment is `0.4.15+g28d5782`. The machine-checkable
+form of this correction is in
+`docs/evidence/verify_gate0_local_20261214.json` (pinned blob, reconstructed
+hash, current-worktree drift).
+
 **Citation macros.**
 
 - `DEPLOY` = 49477, `/root/metax_sglang/python` and `/opt/maca-3.10.0`.
@@ -294,13 +307,18 @@ out[t, n]        = bf16_rn( ( sum_{k=0}^{5} float( C[t*topk + k, n] ) ) * scale 
 
 `MCOPLIB: op/sglang/csrc/moe/moe_sum_reduce.cu`:
 
-- one warp per token; each lane owns 8 contiguous bf16 values (`:47-59`);
+- one warp per token; each lane owns 8 contiguous bf16 values (`BF16Vec8` at
+  `:55-67`; the measured static kernel is `:70-134`);
 - k ascending `0..TOPK-1`, 8 fp32 accumulators, `#pragma unroll 8`
-  (`:99-115`);
-- `a0 *= scale; ... a7 *= scale` **after** the sum (`:117-119`);
-- one bf16 RNE cast (`__float2bfloat16_rn`, `:121-129`);
+  (`:100-114`);
+- `a0 *= scale; ... a7 *= scale` **after** the sum (`:117-118`);
+- one bf16 RNE cast **per output element** (`__float2bfloat16_rn`, `:123-130`),
+  then a 16-byte store;
 - TOPK=6 selected by `case 6: LAUNCH_KERNEL(6)` (`:644`); measured symbol
   `moe_sum_reduce_kernel<1,6>` (`kda-router2/docs/gate0.md:42,73-78`).
+- The `num_tokens <= 32` `torch.compile` reduction path and the
+  `topk == 2 && routed_scaling_factor == 1.0` `torch.add` path are separate
+  and outside the oracle's measured contract.
 
 **Local source identity (audit, not deployment binary):** the local
 `mcoplib-0.4.15` checkout is release `mcoplib_0.4.15` at commit `e83f730`;
@@ -331,7 +349,8 @@ Because `C` is bf16, the deployed sum adds **bf16-rounded** contributions.
 | mode | arithmetic | parity |
 |---|---|---|
 | **EXACT** | keep the existing per-expert scale/weight math, round each contribution to bf16 RNE, accumulate in fp32 in ascending k order, multiply by `scale`, cast once | `max_abs_diff == 0` target |
-| **FAST** | accumulate in fp32 with atomics/staging, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability required |
+| **FAST-STAGED** | deterministic fp32 k-ascending staged accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability required |
+| **FAST-ATOMIC** | order-nondeterministic fp32 accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; only if a replay bound is demonstrated; never bitwise |
 
 The vendor must not change the `a_scale * b_scale * w` arithmetic that
 produces the deployed `C`; the safest contract is "keep the per-expert value
@@ -342,8 +361,14 @@ Triton convention: `MX: .../fused_moe_triton_kernels.py:495,329-331`).
 ### 4.4 Edge conditions
 
 - `expert_id == -1` / non-local: no contribution.
-- `out` zero-initialized before the GEMM in the existing fused path
-  (`DEPLOY: .../fused_moe.py:1112-1113`).
+- The deployed reducer overwrites `out`; `intermediate_cache3` is
+  `torch.empty` (`DEPLOY: .../fused_moe.py:1097`), so filtered `-1` `C` slots
+  must be zeroed by the GEMM/caller. The `out_slice.zero_()` at `:1112-1113`
+  is inside the disabled `use_fused_moe_sum_all_reduce` arm; a candidate that
+  accumulates must zero its output explicitly.
+- The reducer host requires contiguous `(M, topk, N)` input and output; padded
+  or topk-major strides are a candidate-API model, not deployed reducer
+  behavior. The 16-byte vector loads assume an aligned base.
 - `inplace=True` may alias `out` with `hidden_states`; the down GEMM reads
   `intermediate_cache2`, so zero/accumulate after the up GEMM is safe.
 - `no_combine`, LoRA `hooks.after_down`, `fuse_add_to_output`, `mask_output`,
@@ -441,8 +466,13 @@ The full API/numerics/acceptance request is in
 `docs/vendor_request_moe_down_gemm_epilogue.md`.
 
 **Do not** enable `--enable-fused-moe-sum-all-reduce` on C550 as a
-workaround: the mctlass W4A8 branch ignores the flag and would write the
-per-expert C without a reduction.
+workaround. The flag does not exclude `use_int4_w4a8`; when enabled, the W4A8
+branch passes a 3-D `C` (`out_slice`, `(M, N)`) to `FusedMoeGEMM` instead of
+the per-expert `intermediate_cache3` `(M, topk, N)`, does not consult the
+unconsumed `mctlass_output_supported` guard, and does not flatten `C` the way
+the FP8 branch does. That is a correctness hazard, not a missing optimization.
+The FusedMoeGEMM wrapper's accepted `C` rank/shape is unverified; Gate 2 must
+assert it.
 
 **Re-open-to-Gate-2 condition:** the vendor confirms an xcore1000/C550
 per-channel combine instantiation and supplies a standalone repro at the four

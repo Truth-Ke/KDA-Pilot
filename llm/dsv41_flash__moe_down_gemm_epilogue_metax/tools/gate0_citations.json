@@ -1,290 +1,556 @@
 {
-  "schema": "kda-gate0-citations-v2",
-  "purpose": "Re-verify the Gate 0 deployment citations against the local MetaX source trees and the recorded deployment evidence. This spec is CPU-only and never touches a GPU or a service.",
-  "repos": {
-    "mx": "/home/tk/work_new/metax_sglang",
-    "mcoplib": "/home/tk/work_new/mcoplib-0.4.15",
-    "task": "."
-  },
-  "normalization": "Per line: strip trailing whitespace. Drop leading and trailing blank lines. Join with a single newline. Hash the UTF-8 bytes with SHA-256.",
   "entries": [
     {
+      "anchors": [
+        {
+          "end_line": 697,
+          "expected_line": 697,
+          "id": "fusion_flag",
+          "start_line": 697,
+          "text": "use_fused_moe_sum_all_reduce = ("
+        },
+        {
+          "end_line": 698,
+          "expected_line": 698,
+          "id": "flag_gate",
+          "start_line": 698,
+          "text": "get_exec().moe.enable_fused_moe_sum_all_reduce"
+        },
+        {
+          "end_line": 1154,
+          "expected_line": 1154,
+          "id": "mul_routed_weight",
+          "start_line": 1154,
+          "text": "not apply_router_weight_on_input and not no_combine"
+        },
+        {
+          "end_line": 1217,
+          "expected_line": 1217,
+          "id": "reduce_call",
+          "start_line": 1217,
+          "text": "moe_sum_reduce("
+        }
+      ],
+      "expected_head_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "expected_pinned_blob_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "expected_worktree_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
       "id": "mx_fused_moe_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py",
-      "expected_worktree_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
-      "expected_head_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "fusion_flag", "text": "use_fused_moe_sum_all_reduce = (", "expected_line": 697, "start_line": 697, "end_line": 697},
-        {"id": "flag_gate", "text": "get_exec().moe.enable_fused_moe_sum_all_reduce", "expected_line": 698, "start_line": 698, "end_line": 698},
-        {"id": "mul_routed_weight", "text": "not apply_router_weight_on_input and not no_combine", "expected_line": 1154, "start_line": 1154, "end_line": 1154},
-        {"id": "reduce_call", "text": "moe_sum_reduce(", "expected_line": 1217, "start_line": 1217, "end_line": 1217}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 853,
+          "expected_line": 853,
+          "id": "kernel_key_param",
+          "start_line": 853,
+          "text": "kernel_key: str = \"\""
+        },
+        {
+          "end_line": 857,
+          "expected_line": 857,
+          "id": "dead_guard",
+          "start_line": 857,
+          "text": "mctlass_output_supported = ("
+        },
+        {
+          "end_line": 1022,
+          "expected_line": 1022,
+          "id": "w4a8_branch",
+          "start_line": 1022,
+          "text": "elif use_int4_w4a8:"
+        },
+        {
+          "end_line": 1044,
+          "expected_line": 1044,
+          "id": "kernel_key_pass",
+          "start_line": 1044,
+          "text": "kernel_key=kernel_key"
+        }
+      ],
+      "expected_head_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
+      "expected_pinned_blob_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
+      "expected_reconstructed_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "expected_worktree_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
       "id": "mx_fused_moe_triton_kernels_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py",
-      "expected_worktree_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
-      "expected_head_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
-      "recorded_deployment_hash": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "provenance_exception": "The deployment hash matches the dirty worktree, which carries a staged two-line kernel_key patch; HEAD at a5817cbe differs.",
-      "anchors": [
-        {"id": "kernel_key_param", "text": "kernel_key: str = \"\"", "expected_line": 853, "start_line": 853, "end_line": 853},
-        {"id": "dead_guard", "text": "mctlass_output_supported = (", "expected_line": 857, "start_line": 857, "end_line": 857},
-        {"id": "w4a8_branch", "text": "elif use_int4_w4a8:", "expected_line": 1022, "start_line": 1022, "end_line": 1022},
-        {"id": "kernel_key_pass", "text": "kernel_key=kernel_key", "expected_line": 1044, "start_line": 1044, "end_line": 1044}
-      ]
+      "recorded_deployment_hash": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "recorded_staged_diff_path": "tools/fixtures/recorded_staged_diff_kernel_key.patch",
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 774,
+          "expected_line": 774,
+          "id": "flag_field",
+          "start_line": 774,
+          "text": "enable_fused_moe_sum_all_reduce: A["
+        },
+        {
+          "after": "enable_fused_moe_sum_all_reduce: A[",
+          "end_line": 777,
+          "expected_line": 777,
+          "id": "flag_default",
+          "max_distance": 5,
+          "start_line": 777,
+          "text": "] = False"
+        }
+      ],
+      "expected_head_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "expected_pinned_blob_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "expected_worktree_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
       "id": "mx_exec_fields_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/arg_groups/fields/exec_.py",
-      "expected_worktree_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
-      "expected_head_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "flag_field", "text": "enable_fused_moe_sum_all_reduce: A[", "expected_line": 774, "start_line": 774, "end_line": 774},
-        {"id": "flag_default", "text": "] = False", "after": "enable_fused_moe_sum_all_reduce: A[", "max_distance": 5, "expected_line": 777, "start_line": 777, "end_line": 777}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 637,
+          "expected_line": 637,
+          "id": "finalize_helper",
+          "start_line": 637,
+          "text": "maybe_fuse_routed_scale_and_shared_add("
+        },
+        {
+          "end_line": 756,
+          "expected_line": 756,
+          "id": "scaling_factor",
+          "start_line": 756,
+          "text": "routed_scaling_factor=self.routed_scaling_factor"
+        }
+      ],
+      "expected_head_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "expected_pinned_blob_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "expected_worktree_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
       "id": "mx_deepseek_v2_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/models/deepseek_v2.py",
-      "expected_worktree_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
-      "expected_head_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "finalize_helper", "text": "maybe_fuse_routed_scale_and_shared_add(", "expected_line": 637, "start_line": 637, "end_line": 637},
-        {"id": "scaling_factor", "text": "routed_scaling_factor=self.routed_scaling_factor", "expected_line": 756, "start_line": 756, "end_line": 756}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 38,
+          "expected_line": 38,
+          "id": "runner_config",
+          "start_line": 38,
+          "text": "class MoeRunnerConfig"
+        }
+      ],
+      "expected_head_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "expected_pinned_blob_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "expected_worktree_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
       "id": "mx_moe_runner_base_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/layers/moe/moe_runner/base.py",
-      "expected_worktree_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
-      "expected_head_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "runner_config", "text": "class MoeRunnerConfig", "expected_line": 38, "start_line": 38, "end_line": 38}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 164,
+          "expected_line": 164,
+          "id": "runner_config",
+          "start_line": 164,
+          "text": "moe_runner_config: MoeRunnerConfig"
+        },
+        {
+          "end_line": 294,
+          "expected_line": 294,
+          "id": "fused_moe_class",
+          "start_line": 294,
+          "text": "class FusedMoE(torch.nn.Module)"
+        }
+      ],
+      "expected_head_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "expected_pinned_blob_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "expected_worktree_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
       "id": "mx_fused_moe_layer_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/layers/moe/fused_moe_triton/layer.py",
-      "expected_worktree_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
-      "expected_head_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "runner_config", "text": "moe_runner_config: MoeRunnerConfig", "expected_line": 164, "start_line": 164, "end_line": 164},
-        {"id": "fused_moe_class", "text": "class FusedMoE(torch.nn.Module)", "expected_line": 294, "start_line": 294, "end_line": 294}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 131,
+          "expected_line": 131,
+          "id": "moe_backend_choices",
+          "start_line": 131,
+          "text": "add_moe_runner_backend_choices"
+        }
+      ],
+      "expected_head_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "expected_pinned_blob_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "expected_worktree_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
       "id": "mx_server_args_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/server_args.py",
-      "expected_worktree_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
-      "expected_head_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "moe_backend_choices", "text": "add_moe_runner_backend_choices", "expected_line": 131, "start_line": 131, "end_line": 131}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 89,
+          "expected_line": 89,
+          "id": "scaling_factor_default",
+          "start_line": 89,
+          "text": "routed_scaling_factor: float = 1.5"
+        }
+      ],
+      "expected_head_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "expected_pinned_blob_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "expected_worktree_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
       "id": "mx_deepseek_v4_config_py",
       "kind": "source",
-      "repo": "mx",
       "path": "python/sglang/srt/configs/deepseek_v4.py",
-      "expected_worktree_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
-      "expected_head_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
       "recorded_deployment_hash": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
-      "recorded_in": ["docs/gap0.md", "docs/evidence/probe_summary_49477_20261214.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
-      "anchors": [
-        {"id": "scaling_factor_default", "text": "routed_scaling_factor: float = 1.5", "expected_line": 89, "start_line": 89, "end_line": 89}
-      ]
+      "recorded_in": [
+        "docs/gap0.md",
+        "docs/evidence/probe_summary_49477_20261214.md"
+      ],
+      "repo": "mx",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     },
     {
+      "anchors": [
+        {
+          "end_line": 72,
+          "expected_line": 72,
+          "id": "kernel_symbol",
+          "start_line": 72,
+          "text": "moe_sum_reduce_kernel("
+        },
+        {
+          "end_line": 117,
+          "expected_line": 117,
+          "id": "scale_after_sum",
+          "start_line": 117,
+          "text": "a0 *= scale;"
+        },
+        {
+          "after": "a0 *= scale;",
+          "end_line": 123,
+          "expected_line": 123,
+          "id": "single_cast",
+          "max_distance": 20,
+          "start_line": 123,
+          "text": "__float2bfloat16_rn"
+        }
+      ],
+      "expected_head_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "expected_pinned_blob_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "expected_worktree_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
       "id": "mcoplib_moe_sum_reduce_cu",
       "kind": "source",
-      "repo": "mcoplib",
       "path": "op/sglang/csrc/moe/moe_sum_reduce.cu",
-      "expected_worktree_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
-      "expected_head_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
-      "recorded_deployment_hash": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
-      "recorded_in": ["docs/gap0.md"],
-      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD",
+      "pinned_commit": "e83f730a158a5432000488d19d77b23d22df6803",
       "provenance_exception": "The local source is release mcoplib_0.4.15 at commit e83f730; the deployment dist-info is 0.4.15+g28d5782 and commit 28d5782 is absent from the local repository, so the source is source-consistent but binary-unverified.",
-      "anchors": [
-        {"id": "kernel_symbol", "text": "moe_sum_reduce_kernel(", "expected_line": 72, "start_line": 72, "end_line": 72},
-        {"id": "scale_after_sum", "text": "a0 *= scale;", "expected_line": 117, "start_line": 117, "end_line": 117},
-        {"id": "single_cast", "text": "__float2bfloat16_rn", "after": "a0 *= scale;", "max_distance": 20, "expected_line": 123, "start_line": 123, "end_line": 123}
-      ]
+      "recorded_deployment_hash": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "recorded_in": [
+        "docs/gap0.md"
+      ],
+      "repo": "mcoplib",
+      "reproduction_command": "sha256sum {repo}/{path}; git -C {repo} show HEAD:{path} | sha256sum; git -C {repo} status --short -- {path}; git -C {repo} rev-parse HEAD"
     }
   ],
+  "normalization": "Per line: strip trailing whitespace. Drop leading and trailing blank lines. Join with a single newline. Hash the UTF-8 bytes with SHA-256.",
+  "provenance_facts": [
+    {
+      "expect_object": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+      "id": "mx_pinned_commit",
+      "repo": "mx"
+    },
+    {
+      "id": "shared_tree_drift",
+      "note": "The shared metax_sglang checkout is not task-owned and may move; the deployment is reproduced from the pinned commit plus the recorded staged diff.",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+      "repo": "mx"
+    },
+    {
+      "expect_absent_commit": "28d5782",
+      "expect_head": "e83f730a158a5432000488d19d77b23d22df6803",
+      "id": "mcoplib_head",
+      "repo": "mcoplib"
+    },
+    {
+      "classification": "source-consistent-binary-unverified",
+      "evidence_path": "docs/evidence/probe_summary_49477_20261214.md",
+      "expect_text": "mcoplib: 0.4.15+g28d5782",
+      "id": "deployment_dist_info"
+    },
+    {
+      "id": "task_branch",
+      "task_expect_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
+      "task_expect_base_ref": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+      "task_expect_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677"
+    },
+    {
+      "expect_added_lines": [
+        "kernel_key: str = \"\"",
+        "kernel_key=kernel_key"
+      ],
+      "expect_numstat": [
+        2,
+        0
+      ],
+      "expect_reconstructed_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "id": "staged_diff_kernel_key",
+      "path": "python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py",
+      "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+      "recorded_staged_diff_path": "tools/fixtures/recorded_staged_diff_kernel_key.patch",
+      "repo": "mx"
+    },
+    {
+      "absent_dirs": [
+        "bench",
+        "baseline",
+        "solution",
+        "tools"
+      ],
+      "base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
+      "docs_commit": "b4fceaa",
+      "expect_docs_absent_at_base": true,
+      "expect_docs_present_at_docs_commit": true,
+      "id": "initial_tree"
+    }
+  ],
+  "purpose": "Re-verify the Gate 0 deployment citations against the local MetaX source trees and the recorded deployment evidence. This spec is CPU-only and never touches a GPU or a service.",
   "recorded_artifacts": [
     {
+      "expect_contains": [
+        "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+        "554477760"
+      ],
+      "expected_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
       "id": "deploy_libmctlassex",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/lib/libmctlassEx.so",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
-      "recorded_span": [39, 40],
-      "expected_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
-      "expect_contains": ["35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf", "554477760"],
-      "locally_verifiable": false,
+      "recorded_span": [
+        39,
+        40
+      ],
       "reproduction_command": "sha256sum /opt/maca-3.10.0/lib/libmctlassEx.so",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+        "473 lines"
+      ],
+      "expected_sha256": "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
       "id": "deploy_mctlassex_h",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/include/mctlassEx/mctlassEx.h",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 41,
-      "expected_sha256": "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
-      "expect_contains": ["6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce", "473 lines"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/maca-3.10.0/include/mctlassEx/mctlassEx.h",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4",
+        "175 lines"
+      ],
+      "expected_sha256": "55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4",
       "id": "deploy_fused_moe_gemm_py",
+      "locally_verifiable": false,
       "path": "/opt/conda/lib/python3.10/site-packages/mctlassEx/FusedMoeGEMM.py",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 44,
-      "expected_sha256": "55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4",
-      "expect_contains": ["55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4", "175 lines"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/conda/lib/python3.10/site-packages/mctlassEx/FusedMoeGEMM.py",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
+        "199 lines"
+      ],
+      "expected_sha256": "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
       "id": "deploy_masked_grouped_gemm_combine_py",
+      "locally_verifiable": false,
       "path": "/opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 45,
-      "expected_sha256": "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
-      "expect_contains": ["772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847", "199 lines"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "2ec08dbc51c725cb2bce6ea7a88e1eccb3a22397fd76226ea01a512452bc32fe"
+      ],
+      "expected_sha256": "2ec08dbc51c725cb2bce6ea7a88e1eccb3a22397fd76226ea01a512452bc32fe",
       "id": "deploy_mctlassex_init_py",
+      "locally_verifiable": false,
       "path": "/opt/conda/lib/python3.10/site-packages/mctlassEx/__init__.py",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 46,
-      "expected_sha256": "2ec08dbc51c725cb2bce6ea7a88e1eccb3a22397fd76226ea01a512452bc32fe",
-      "expect_contains": ["2ec08dbc51c725cb2bce6ea7a88e1eccb3a22397fd76226ea01a512452bc32fe"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/conda/lib/python3.10/site-packages/mctlassEx/__init__.py",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "4bf1f302a38ed12d29fa303951362595a704015723100840153bbc6b6186cdc8",
+        "777400"
+      ],
+      "expected_sha256": "4bf1f302a38ed12d29fa303951362595a704015723100840153bbc6b6186cdc8",
       "id": "deploy_mctlassexin_so",
+      "locally_verifiable": false,
       "path": "/opt/conda/lib/python3.10/site-packages/mctlassEx/mctlassExIn.cpython-310-x86_64-linux-gnu.so",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 47,
-      "expected_sha256": "4bf1f302a38ed12d29fa303951362595a704015723100840153bbc6b6186cdc8",
-      "expect_contains": ["4bf1f302a38ed12d29fa303951362595a704015723100840153bbc6b6186cdc8", "777400"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/conda/lib/python3.10/site-packages/mctlassEx/mctlassExIn.cpython-310-x86_64-linux-gnu.so",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "1f9457559b99701f610599fe9ee7e94d2e437969ef87dee960771e309ba6f77d",
+        "577536"
+      ],
+      "expected_sha256": "1f9457559b99701f610599fe9ee7e94d2e437969ef87dee960771e309ba6f77d",
       "id": "deploy_dunder_mctlassexin_so",
+      "locally_verifiable": false,
       "path": "/opt/conda/lib/python3.10/site-packages/mctlassEx/__mctlassExIn__.cpython-310-x86_64-linux-gnu.so",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 48,
-      "expected_sha256": "1f9457559b99701f610599fe9ee7e94d2e437969ef87dee960771e309ba6f77d",
-      "expect_contains": ["1f9457559b99701f610599fe9ee7e94d2e437969ef87dee960771e309ba6f77d", "577536"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/conda/lib/python3.10/site-packages/mctlassEx/__mctlassExIn__.cpython-310-x86_64-linux-gnu.so",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "df5bceab274c941ca45b3939ba02dd61e384195ff816452d12212d3f45a2cde1",
+        "2863 lines"
+      ],
+      "expected_sha256": "df5bceab274c941ca45b3939ba02dd61e384195ff816452d12212d3f45a2cde1",
       "id": "deploy_mctlass_moe_gemm_h",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/include/mctlass/frontend_op/mctlass_moe_gemm.h",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 42,
-      "expected_sha256": "df5bceab274c941ca45b3939ba02dd61e384195ff816452d12212d3f45a2cde1",
-      "expect_contains": ["df5bceab274c941ca45b3939ba02dd61e384195ff816452d12212d3f45a2cde1", "2863 lines"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/maca-3.10.0/include/mctlass/frontend_op/mctlass_moe_gemm.h",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "101595f63dc084a186a674a11951fdd3d00ae17541b32b08a8d6c91c78a657ab"
+      ],
+      "expected_sha256": "101595f63dc084a186a674a11951fdd3d00ae17541b32b08a8d6c91c78a657ab",
       "id": "deploy_maca_linear_combination_moe_h",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/include/mctlass/epilogue/thread/maca_linear_combination_moe.h",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 43,
-      "expected_sha256": "101595f63dc084a186a674a11951fdd3d00ae17541b32b08a8d6c91c78a657ab",
-      "expect_contains": ["101595f63dc084a186a674a11951fdd3d00ae17541b32b08a8d6c91c78a657ab"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /opt/maca-3.10.0/include/mctlass/epilogue/thread/maca_linear_combination_moe.h",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "0c8fb6739599b7f6dbb26216502a56e27f0c3fb54a41e20e30cf3d52fc5782d6"
+      ],
+      "expected_sha256": "0c8fb6739599b7f6dbb26216502a56e27f0c3fb54a41e20e30cf3d52fc5782d6",
       "id": "deploy_model_config",
+      "locally_verifiable": false,
       "path": "/mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel/config.json",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
       "recorded_line": 49,
-      "expected_sha256": "0c8fb6739599b7f6dbb26216502a56e27f0c3fb54a41e20e30cf3d52fc5782d6",
-      "expect_contains": ["0c8fb6739599b7f6dbb26216502a56e27f0c3fb54a41e20e30cf3d52fc5782d6"],
-      "locally_verifiable": false,
       "reproduction_command": "sha256sum /mx-data/models/DeepSeek-V4.1-Flash-W4A8-PerChannel/config.json",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "mctlassEx_xcore1000.mcfb",
+        "Mck_int8_masked_group_gemm_",
+        "*_combine_*"
+      ],
       "id": "deploy_xcore1000_inventory",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/lib/mctlassEx_xcore1000.mcfb",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
-      "recorded_span": [125, 126],
-      "expect_contains": ["mctlassEx_xcore1000.mcfb", "Mck_int8_masked_group_gemm_", "*_combine_*"],
-      "locally_verifiable": false,
+      "recorded_span": [
+        125,
+        126
+      ],
       "reproduction_command": "strings -a /opt/maca-3.10.0/lib/mctlassEx_xcore1000.mcfb | grep -i combine",
       "status": "unverifiable"
     },
     {
+      "expect_contains": [
+        "GemmMaskedGroupedCombine",
+        "mctlassExArch3",
+        "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
+        "Mck_mctlass_c600u_fp8_blockwise_1d2d_masked_group_gemm_combine_tn_bsall_wave2_n256_256t_topk"
+      ],
       "id": "deploy_arch3_combine_inventory",
+      "locally_verifiable": false,
       "path": "/opt/maca-3.10.0/lib/libmctlassEx.so",
       "recorded_in": "docs/evidence/probe_summary_49477_20261214.md",
-      "recorded_span": [119, 122],
-      "expect_contains": ["GemmMaskedGroupedCombine", "mctlassExArch3", "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk", "Mck_mctlass_c600u_fp8_blockwise_1d2d_masked_group_gemm_combine_tn_bsall_wave2_n256_256t_topk"],
-      "locally_verifiable": false,
+      "recorded_span": [
+        119,
+        122
+      ],
       "reproduction_command": "nm -D --defined-only /opt/maca-3.10.0/lib/libmctlassEx.so | grep -i Combine; strings -a /opt/maca-3.10.0/lib/libmctlassEx.so | grep -iE 'masked_group_gemm_combine|GemmMaskedGroupedCombine'",
       "status": "unverifiable"
     }
   ],
   "recorded_evidence": [
     {
-      "id": "deploy_probe_49477",
-      "kind": "recorded",
-      "path": "docs/evidence/probe_summary_49477_20261214.md",
       "expect_contains": [
         "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
         "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
@@ -300,12 +566,12 @@
         "*_combine_*",
         "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
         "Mck_mctlass_c600u_fp8_blockwise_1d2d_masked_group_gemm_combine_tn_bsall_wave2_n256_256t_topk"
-      ]
+      ],
+      "id": "deploy_probe_49477",
+      "kind": "recorded",
+      "path": "docs/evidence/probe_summary_49477_20261214.md"
     },
     {
-      "id": "gap0_deployment_claims",
-      "kind": "recorded",
-      "path": "docs/gap0.md",
       "expect_contains": [
         "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
         "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
@@ -317,58 +583,28 @@
         "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
         "no xcore1000/C550 combine kernel",
         "per-channel"
-      ]
+      ],
+      "id": "gap0_deployment_claims",
+      "kind": "recorded",
+      "path": "docs/gap0.md"
     },
     {
-      "id": "handoff_status",
-      "kind": "recorded",
-      "path": "docs/handoff.md",
       "expect_contains": [
         "RE-OPENED",
         "conditional NO-GO",
         "C500/C550",
         "comm C7"
-      ]
+      ],
+      "id": "handoff_status",
+      "kind": "recorded",
+      "path": "docs/handoff.md"
     }
   ],
-  "provenance_facts": [
-    {
-      "id": "mx_head",
-      "repo": "mx",
-      "expect_head": "a5817cbea75f11e59446c912f2d70145ad81a9af"
-    },
-    {
-      "id": "mcoplib_head",
-      "repo": "mcoplib",
-      "expect_head": "e83f730a158a5432000488d19d77b23d22df6803",
-      "expect_absent_commit": "28d5782"
-    },
-    {
-      "id": "deployment_dist_info",
-      "evidence_path": "docs/evidence/probe_summary_49477_20261214.md",
-      "expect_text": "mcoplib: 0.4.15+g28d5782",
-      "classification": "source-consistent-binary-unverified"
-    },
-    {
-      "id": "task_branch",
-      "task_expect_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
-      "task_expect_base_ref": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
-      "task_expect_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff"
-    },
-    {
-      "id": "staged_diff_kernel_key",
-      "repo": "mx",
-      "path": "python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py",
-      "expect_numstat": [2, 0],
-      "expect_added_lines": ["kernel_key: str = \"\"", "kernel_key=kernel_key"]
-    },
-    {
-      "id": "initial_tree",
-      "base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
-      "docs_commit": "b4fceaa",
-      "absent_dirs": ["bench", "baseline", "solution", "tools"],
-      "expect_docs_absent_at_base": true,
-      "expect_docs_present_at_docs_commit": true
-    }
-  ]
+  "repos": {
+    "mcoplib": "/home/tk/work_new/mcoplib-0.4.15",
+    "mx": "/home/tk/work_new/metax_sglang",
+    "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+    "task": "."
+  },
+  "schema": "kda-gate0-citations-v2"
 }

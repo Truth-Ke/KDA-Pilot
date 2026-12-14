@@ -1,14 +1,19 @@
 {
+  "api": {
+    "combine_symbol": true,
+    "combine_symbol_source": "nm",
+    "header_present": true,
+    "header_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "pybind_exports": [
+      "mctlass_per_channel_combine"
+    ],
+    "python_wrapper_present": true,
+    "wrapper_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
   "id": "strings_and_signature_only",
   "wheel": {
-    "version": "unknown",
+    "expected_wheel_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "libmctlassEx_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-    "expected_wheel_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
-  },
-  "api": {
-    "header_present": true,
-    "python_wrapper_present": true,
-    "combine_symbol": true,
-    "signature_note": "strings and a Python signature only"
+    "version": "unknown"
   }
 }

@@ -12,6 +12,16 @@ SGLang 0.5.22, sgl_kernel 0.4.9, MACA 3.10.0.10.dsv41, mcoplib 0.4.15). The
 earlier 10.201.6.8 probe (SGLang 0.5.19, MACA 3.10.1.11) is **non-deployment**
 and is used only as a surface contrast; it is not used for any verdict.
 
+**Shared-tree drift (2026-12-14, Gate 1A).** The local
+`/home/tk/work_new/metax_sglang` checkout is not task-owned and moved from
+`a5817cbe` to `15ec9fce` (clean) during Gate 1A. The deployment source is
+reproduced from the pinned `a5817cbe` plus the recorded two-line `kernel_key`
+patch: the seven non-kernel files hash to the recorded deployment values at
+that commit, and the patched kernel file reconstructs to `528dd238...`. Do not
+use the current shared worktree for Gate 2 without re-pinning the deployment
+source. The machine-checkable record is
+`docs/evidence/verify_gate0_local_20261214.json`.
+
 ## 0.1 Gate 1A completion (2026-12-14): BLOCKED-VENDOR
 
 Gate 1A is complete as a CPU-only package. The task is **BLOCKED-VENDOR**:
@@ -140,8 +150,11 @@ coordination action is needed on this point.
    C550/per-channel instantiation (Gate 2).
 3. **Keep the deployed flags unchanged**: `enable_fused_moe_sum_all_reduce`
    default `False` (`srt/arg_groups/fields/exec_.py:774-777`), and do not
-   enable `--enable-fused-moe-sum-all-reduce` on C550 — the mctlass W4A8
-   branch would write the per-expert C without a reduction.
+   enable `--enable-fused-moe-sum-all-reduce` on C550 — the flag does not
+   exclude `use_int4_w4a8`; the W4A8 branch then passes a 3-D `C`
+   (`out_slice`) instead of the per-expert `intermediate_cache3`, does not
+   consult the unconsumed `mctlass_output_supported` guard, and does not
+   flatten `C` the way the FP8 branch does. This is a correctness hazard.
 4. **Decide the holding state**: keep the task open as `RE-OPENED /
    BLOCKED-VENDOR` (vendor feasibility pending), or close and re-open when a
    C550/per-channel combine wheel appears.

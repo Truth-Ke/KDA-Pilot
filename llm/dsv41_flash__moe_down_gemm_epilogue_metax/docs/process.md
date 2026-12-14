@@ -313,3 +313,77 @@ task7 adversarial classifier/dispatch audit:
 ```
 
 No GPU, service, vendor contact, candidate, or benchmark action.
+
+### P-108 — independent audits integrated
+
+Codex oracle contract audit (task4): exit 0, duration 781 s, raw log
+`.humanize/kernel-agent/codex_oracle_audit.log`
+sha256 `ad3c9b3043018a1a0b745bcb297d41ebe016c6140ddc67014b2b160de596769e`.
+Verdict ISSUES. Integrations:
+
+- contract B now rejects every mode other than `fast` and rejects non-bf16
+  contributions; `_weight_is_one` checks length;
+- deterministic fast-staged (oracle) separated from order-nondeterministic
+  fast-atomic (ULP-only, never bitwise); `combine_fast_with_order` added;
+- `deployed_reducer_contiguous` models the overwrite/all-slots reducer;
+  `combine_sorted_rows` models the candidate sentinel skip; accumulate mode
+  requires zero-init;
+- route completeness/uniqueness enforced; flattened `topk_weights` supported
+  in the token-major and sorted-row APIs;
+- mutation tests expanded (unknown mode, wrong length, non-bf16, duplicate k,
+  missing k, nonzero sentinel, fast order, max-finite ULP); 29 oracle tests;
+- citations corrected (`BF16Vec8` `:55-67`, kernel `:70-134`, scale `:117-118`,
+  casts `:123-130`, one cast per element); fusion-flag hazard documented;
+- provenance corrected: pinned `a5817cbe` + recorded two-line patch
+  reconstructs `528dd238...`; the shared worktree moved to `15ec9fce`
+  (drift recorded, not used as the deployment snapshot).
+
+Codex classifier/dispatch audit (task7): exit 0, duration 785 s, raw log
+`.humanize/kernel-agent/codex_classifier_audit.log`
+sha256 `f36295db1359a0890b9ec46c94d9e6c0fff0d60eb9bc3ec1dfebe3fef7aafd7d`.
+Verdict ISSUES. Integrations:
+
+- strict typed schema (JSON booleans, integer counts, 64-hex hashes,
+  non-empty string lists); null/wrong-typed/empty required values -> UNKNOWN;
+- independent `--expected-wheel-sha256` pin (the record's own expected hash is
+  advisory); optional header/wrapper/fatbin pins;
+- arch requires xcore1000/c550 and a strict `Mck_*combine*` kernel; header
+  symbols and `no_combine` rejected; fatbin hash/source/evidence required;
+- routing contradiction -> UNKNOWN; topk=6 and the full standard routing
+  required; reachability requires a non-boolean count, commit, and call path;
+- ABI/API require header/wrapper hashes and a combine pybind export; exit
+  status is 0 only for `GO_PENDING_REPRO` and 2 for every other verdict;
+- 17 classifier tests including all-false strings, scalar/empty/unknown arch,
+  contradictory routing, boolean reachability, negative/string header counts,
+  null fields, self-attested stale wheels, and all five current reasons;
+- Gate 2 dispatch rows added for fast/contract-B selection,
+  `mul_routed_weight`, `apply_router_weight_on_input`, A-scale layout,
+  `topk_weights`/id dtype, routed scaling, shape set, workspace, and
+  header/wrapper/fatbin skew.
+
+Audit evidence docs: `docs/evidence/oracle_contract_audit.md`,
+`docs/evidence/classifier_dispatch_audit.md`.
+
+### P-109 — shared metax_sglang drift during Gate 1A
+
+While running the full suite, the shared `/home/tk/work_new/metax_sglang`
+checkout moved from `a5817cbe` to `15ec9fce` (clean) under this task. The
+deployment evidence was not invalidated: at pinned `a5817cbe` the seven
+non-kernel files hash to the recorded deployment values, and
+`fused_moe_triton_kernels.py` pinned blob `e10aa7a4...` plus the recorded
+two-line `kernel_key` patch reconstructs `528dd238...`. The verifier now
+records pinned blob, reconstructed hash, current-worktree hash, and the drift
+separately. The shared tree is not task-owned and was not modified.
+
+### P-110 — final Gate 1A checks
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 84 tests ... OK
+python3 tools/verify_gate0_evidence.py ...  -> overall PASS, exit 0
+python3 tools/audit_no_gpu.py ...           -> PASS, attempted 0, quoted 16
+python3 tools/build_artifact_manifest.py    -> 46 files
+python3 tools/check_consistency.py ...      -> PASS
+```
+
+No GPU, service, vendor contact, candidate, or benchmark action.

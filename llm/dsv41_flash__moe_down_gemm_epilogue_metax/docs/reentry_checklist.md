@@ -12,13 +12,16 @@ The classifier returns `UNKNOWN` for missing evidence and never auto-promotes.
 ## 0. Record the wheel identity first
 
 ```bash
-python3 -c "import mctlassEx, importlib.metadata as m; print(m.version('mctlassEx'))"
+python3 -c "import importlib.metadata as m; print(m.version('mctlassEx'))"
 sha256sum /opt/maca-3.10.0/lib/libmctlassEx.so
 stat -c '%s %y %n' /opt/maca-3.10.0/lib/libmctlassEx.so
 ```
 
 Record the wheel version, the `libmctlassEx.so` SHA-256, the size, and the
-mtime. If the hash is not the one the vendor named, stop: the record is stale.
+mtime. Compare the hash to the **independent pin** supplied on the classifier
+command line (`--expected-wheel-sha256`); the record's own
+`expected_wheel_sha256` is advisory and must not be used as the pin. If the
+hash differs from the pin, stop: the record is stale.
 
 ## 1. API/header presence
 
@@ -79,32 +82,45 @@ even if the binary exports it.
 ## 6. ABI/version
 
 ```bash
-python3 -c "import importlib.metadata as m; print(m.version('mctlassEx') if hasattr(m,'version') else 'n/a')"
+python3 -c "import importlib.metadata as m; print(m.version('mctlassEx'))"
 grep -c "" /opt/maca-3.10.0/include/mctlassEx/mctlassEx.h
-python3 - <<'PY'
-import mctlassEx
-for name in dir(mctlassEx):
-    if "Combine" in name or "combine" in name:
-        print(name)
-PY
+nm -D --defined-only /opt/conda/lib/python3.10/site-packages/mctlassEx/mctlassExIn*.so | grep -i combine
+sha256sum /opt/maca-3.10.0/include/mctlassEx/mctlassEx.h \
+  /opt/conda/lib/python3.10/site-packages/mctlassEx/FusedMoeGEMM.py \
+  /opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py
 ```
 
-Record the dist-info, the header line count, and the pybind exports. A header
-from a different wheel than the `.so` is a version-skew fail.
+Record the dist-info, the header line count, the pybind exports, and the
+header/wrapper SHA-256 values. A header or wrapper from a different wheel
+than the `.so` is a version-skew fail; the classifier checks them against the
+optional `--expected-header-sha256`/`--expected-wrapper-sha256` pins. Do not
+import `mctlassEx` in this CPU-only procedure; use metadata and `nm`.
 
 ## 7. Classify the recorded fixture
 
-Write the six sections into a JSON record (see
-`tools/fixtures/vendor_surface_synthetic_c550.json` for the schema) and run:
+Write the six sections into a JSON record using the strict types: booleans
+are JSON booleans, counts are integers (not booleans), hashes are 64-hex
+strings, and kernel/export collections are non-empty string lists. The
+synthetic fixture `tools/fixtures/vendor_surface_synthetic_c550.json` is a
+schema example only; do not copy its values. Run:
 
 ```bash
-python3 tools/classify_vendor_surface.py --fixture <record.json> --json-out <result.json>
+python3 tools/classify_vendor_surface.py --fixture <record.json> \
+  --expected-wheel-sha256 <64-hex independent pin> \
+  --expected-header-sha256 <optional 64-hex pin> \
+  --expected-wrapper-sha256 <optional 64-hex pin> \
+  --expected-fatbin-sha256 <optional 64-hex pin> \
+  --json-out <result.json>
 ```
 
-The overall verdict is `NO_GO`, `INSUFFICIENT_EVIDENCE`, `SURFACE_INCOMPLETE`,
-or `GO_PENDING_REPRO`. `GO_PENDING_REPRO` still requires the vendor's
-standalone repro and Gate 2 on a coordinator-assigned single GPU; the tool
-never auto-promotes.
+The classifier returns `UNKNOWN` for missing, null, wrong-typed, or empty
+required values; `FAIL` for present-but-failing evidence; and `NO_GO` for a
+wheel-hash mismatch. The overall verdict is `NO_GO`,
+`INSUFFICIENT_EVIDENCE`, `SURFACE_INCOMPLETE`, or `GO_PENDING_REPRO`. The
+exit status is 0 only for `GO_PENDING_REPRO` and 2 for every other verdict;
+automation must parse `overall`, not just the exit status. `GO_PENDING_REPRO`
+still requires the vendor's standalone repro and Gate 2 on a
+coordinator-assigned single GPU; the tool never auto-promotes.
 
 ## 8. Re-run the Gate 0 hook check on the new wheel
 

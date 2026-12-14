@@ -107,7 +107,9 @@ MaskedGroupedGEMMCombine(...).__call__(
     gemm_shapes=[M, N, K],
     A, B, C, mask,
     token_ids, expert_ids, num_tokens_post_padded,   # standard routing
-    topk_weights,
+    topk_weights,            # contract A: unit/absent (weight already in C);
+                             # contract B: applies weights, fast mode only
+    weight_contract="A",     # A: mul_routed_weight=True; B: mul_routed_weight=False
     scales..., combine_scale=1.5, combine_mode="exact",
     out=out_hidden_states,                            # token-major (M, N) bf16
 )
@@ -156,6 +158,22 @@ Prefer a per-token serialized fp32 accumulator or a deterministic
 counter-based reduction. If the design stages every route in fp32, the full
 cost is `M*topk*N*4` bytes (312.0 MB at M = 2,539), not `M*N*4`; that is
 unlikely to win and must be accounted for in the vendor's repro.
+
+**Deterministic fast-staged versus order-nondeterministic atomic.** The
+`fast` row above covers a deterministic fp32 k-ascending staged combine. An
+atomic combine whose order varies between runs is a separate `fast-atomic`
+design: it can only be accepted under a declared at-most-one-ULP bound and the
+model-QA gate, never under a bitwise-exact claim or a graph-replay bitwise
+claim. The vendor must say which design the API implements.
+
+**Deployed reducer versus candidate combine.** The deployed
+`moe_sum_reduce` reads a contiguous `(M, topk, N)` buffer, sums all `topk`
+slots in ascending `k`, and overwrites `out`; it has no sentinel skip. A
+filtered `-1` slot must already be zero in `C`. A candidate that accumulates
+must zero its output explicitly. Padded or topk-major strides are a
+candidate-API contract, not deployed reducer behavior. `topk_weights` is the
+flattened `(M*topk,)` tensor used by the Triton kernel
+(`w = topk_weights.view(-1)[token_ids[i]]`), not a 2-D index.
 
 ### 5.3 Acceptance
 
@@ -236,7 +254,7 @@ over a full top-k staging buffer.
 | `mctlassExMaskedGroupGemmCombine` | C API exists (`mctlassEx.h:444`); only `GemmMaskedGroupedCombine<arch3>` (c600u FP4/FP8 blockwise) instantiated |
 | public `mctlass_moe_gemm.h` | identical hash to non-deployment; W4A16 only; no reduction |
 | `mctlass_mega_masked_group_gemm` | int8×int8; per-topk `(n_group,m,hidden)`; not a summed W4A8 hook |
-| enabling `--enable-fused-moe-sum-all-reduce` | takes the mctlass W4A8 branch, which ignores the flag; correctness hazard |
+| enabling `--enable-fused-moe-sum-all-reduce` | takes the mctlass W4A8 branch, which ignores the flag; the branch then passes a 3-D `C` (`out_slice`) instead of the per-expert `intermediate_cache3`, does not consult `mctlass_output_supported`, and does not flatten `C` like the FP8 branch; correctness hazard |
 
 The per-surface hash comparison against the non-deployment container is in
 `docs/gap0.md` §1.2. The non-deployment evidence is contrast only and is not
@@ -285,7 +303,8 @@ The vendor response must specify:
 - the exact function or output-mode signature, descriptor/enum layout, and
   default-off selection;
 - input and output dtypes and layouts (int8 A per-token, int4 B per-channel,
-  bf16 C, bf16 token-major output);
+  bf16 C, bf16 token-major output), including the accepted `C` rank/shape
+  (2-D `(M*topk, N)` or 3-D `(M, topk, N)`) and the flattening rule;
 - the per-channel scale tensor shape/layout and where the scale is applied;
 - the `topk_weights` shape and application point (contract A or B);
 - the `token_ids`/`sorted_token_ids`/`expert_ids`/`num_tokens_post_padded`

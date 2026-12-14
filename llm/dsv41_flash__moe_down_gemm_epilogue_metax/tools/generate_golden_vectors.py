@@ -160,7 +160,7 @@ def main() -> None:
             "rows": rows,
             "mode": "exact",
             "scale": oracle.float_to_hex(1.5),
-            "expected": bits_list(oracle.combine_sorted_rows(float_rows, 1.5, "exact")),
+            "expected": bits_list(oracle.combine_sorted_rows(float_rows, 1.5, "exact", topk=3)),
             "note": "Sentinel rows (-1) contribute nothing; rows are accumulated in ascending k.",
         }
     )

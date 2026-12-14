@@ -63,11 +63,15 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertEqual(result["errors"], [])
             rows = {row["id"]: row for row in result["rows"]}
             patch_row = rows["mx_fused_moe_triton_kernels_py"]
-            self.assertTrue(patch_row["head_skew"])
-            self.assertTrue(patch_row["deployment_hash_matches_worktree"])
-            self.assertFalse(patch_row["deployment_hash_matches_head"])
+            self.assertEqual(patch_row["pinned_blob_sha256"], "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65")
+            self.assertEqual(patch_row["reconstructed_sha256"], "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf")
+            self.assertTrue(patch_row["deployment_reproduced_from_pinned_commit"])
+            self.assertTrue(patch_row["current_worktree_drift"])
+            self.assertTrue(patch_row["deployment_hash_matches_reconstructed"])
+            self.assertFalse(patch_row["deployment_hash_matches_current_worktree"])
             self.assertIn("kernel_key: str", patch_row["anchors"][0]["snippet"])
             self.assertIn("provenance_exception", rows["mcoplib_moe_sum_reduce_cu"])
+            self.assertTrue(all(row["deployment_reproduced_from_pinned_commit"] for row in result["rows"]))
             self.assertIn("recorded_in", patch_row)
             self.assertIn("reproduction_command", patch_row)
             self.assertIn("repo_head_commit", patch_row)
@@ -100,7 +104,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             completed = run_verifier(write_spec(spec, Path(tmp), "bad_hash.json"))
             self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
             self.assertIn("mx_fused_moe_py", completed.stdout)
-            self.assertIn("hash_mismatch", completed.stdout)
+            self.assertIn("deployment_reproduction_failed", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 
     def test_missing_anchor_fails(self) -> None:
@@ -128,7 +132,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             completed = run_verifier(write_spec(spec, Path(tmp), "missing_file.json"))
             self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
-            self.assertIn("missing_file", completed.stdout)
+            self.assertIn("pinned_blob_missing", completed.stdout)
 
     def test_combined_hash_and_anchor_failure_does_not_traceback(self) -> None:
         spec = load_spec()
@@ -139,7 +143,7 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             completed = run_verifier(write_spec(spec, Path(tmp), "combined.json"))
             self.assertIn(completed.returncode, (2, 3), completed.stdout + completed.stderr)
             self.assertNotIn("Traceback", completed.stderr)
-            self.assertIn("hash_mismatch", completed.stdout)
+            self.assertIn("deployment_reproduction_failed", completed.stdout)
             self.assertIn("line_mismatch", completed.stdout)
 
     def test_recorded_artifact_mismatch_fails(self) -> None:
@@ -161,18 +165,18 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
 
     def test_provenance_mismatch_fails(self) -> None:
         spec = load_spec()
-        provenance_by_id(spec, "mx_head")["expect_head"] = "0" * 40
+        provenance_by_id(spec, "mx_pinned_commit")["expect_object"] = "0" * 40
         with tempfile.TemporaryDirectory() as tmp:
             completed = run_verifier(write_spec(spec, Path(tmp), "provenance_bad.json"))
-            self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
-            self.assertIn("provenance_head_mismatch", completed.stdout)
+            self.assertIn(completed.returncode, (2, 3), completed.stdout + completed.stderr)
+            self.assertIn("provenance_object_missing", completed.stdout)
 
     def test_missing_staged_diff_fails(self) -> None:
         spec = load_spec()
-        provenance_by_id(spec, "staged_diff_kernel_key")["path"] = "python/sglang/srt/server_args.py"
+        provenance_by_id(spec, "staged_diff_kernel_key")["recorded_staged_diff_path"] = "tools/fixtures/does_not_exist.patch"
         with tempfile.TemporaryDirectory() as tmp:
             completed = run_verifier(write_spec(spec, Path(tmp), "staged_missing.json"))
-            self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
+            self.assertIn(completed.returncode, (2, 3), completed.stdout + completed.stderr)
             self.assertIn("staged_diff", completed.stdout)
 
     def test_missing_initial_state_fails(self) -> None:

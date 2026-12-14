@@ -25,21 +25,21 @@
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md",
-      "line": 528,
+      "line": 558,
       "pattern": "\\bmx-smi\\b",
       "text": "- No GPU command (`mx-smi`, torch/CUDA, profiling) during the Gate 3 window."
     },
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md",
-      "line": 529,
+      "line": 559,
       "pattern": "\\bdocker exec\\b",
       "text": "- No service start/stop/signal, no docker exec into other containers."
     },
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md",
-      "line": 529,
+      "line": 559,
       "pattern": "\\bservice (start|stop|restart)\\b",
       "text": "- No service start/stop/signal, no docker exec into other containers."
     },
@@ -60,28 +60,28 @@
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md",
-      "line": 171,
+      "line": 184,
       "pattern": "\\bmx-smi\\b",
       "text": "- No GPU command (`mx-smi`, torch/CUDA, profiling) during the Gate 3 window."
     },
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md",
-      "line": 172,
+      "line": 185,
       "pattern": "\\bdocker exec\\b",
       "text": "- No service start/stop/signal, no docker exec into other containers."
     },
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/handoff.md",
-      "line": 172,
+      "line": 185,
       "pattern": "\\bservice (start|stop|restart)\\b",
       "text": "- No service start/stop/signal, no docker exec into other containers."
     },
     {
       "classification": "quoted",
       "file": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/gate2_harness_spec.md",
-      "line": 19,
+      "line": 23,
       "pattern": "\\bmx-smi\\b",
       "text": "`mx-smi`), with the deployed service stopped by the coordinator. No service"
     },
@@ -131,6 +131,8 @@
   "root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax",
   "scanned_executable_files": [
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/bench/workloads.json",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/build_artifact_manifest.py",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/check_consistency.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/classify_vendor_surface.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/fixtures/vendor_surface_current.json",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/fixtures/vendor_surface_incomplete.json",
@@ -140,6 +142,7 @@
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/generate_golden_vectors.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/generate_workloads.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/golden_oracle.py",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_check_consistency.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_classify_vendor_surface.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_golden_oracle.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_validate_workloads.py",

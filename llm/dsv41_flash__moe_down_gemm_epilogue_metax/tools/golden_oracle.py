@@ -182,17 +182,22 @@ def bf16_ulp(value: float) -> float:
     """Return the bf16 ULP at the magnitude of value (finite, nonzero)."""
     bits = bf16_rne_bits(value)
     exponent = (bits >> 7) & 0xFF
-    sign = bits >> 15
     if exponent == 0:
         return 2.0 ** -133
-    next_bits = (sign << 15) | ((exponent + 1) << 7)
-    return abs(bf16_bits_to_float(next_bits) - bf16_bits_to_float(bits))
+    return 2.0 ** (exponent - 127 - 7)
 
 
-def _weight_is_one(weights: Optional[Sequence[float]]) -> bool:
+def _weight_is_one(weights: Optional[Sequence[float]], expected_length: int) -> bool:
     if weights is None:
         return True
+    if len(weights) != expected_length:
+        return False
     return all(f32(value) == 1.0 for value in weights)
+
+
+def is_bf16_value(value: float) -> bool:
+    """True when the float32 value is exactly representable as bf16."""
+    return bf16_bits_to_float(bf16_rne_bits(value)) == f32(value)
 
 
 def combine_exact_accumulator(contributions: Sequence[float], scale: float) -> float:
@@ -234,8 +239,8 @@ def combine_contract_a(
 
     Passing non-unit weights is a double-weighting error and is rejected.
     """
-    if not _weight_is_one(weights):
-        raise ContractError("contract A requires unit or absent weights; the deployed C already contains the routed weight")
+    if not _weight_is_one(weights, len(contributions)):
+        raise ContractError("contract A requires unit or absent weights of the same length; the deployed C already contains the routed weight")
     if mode == "exact":
         return combine_exact(contributions, scale)
     if mode == "fast":
@@ -254,13 +259,31 @@ def combine_contract_b(
     Exact mode is rejected because the per-expert bf16 rounding point would
     differ from the deployed C; contract B is a fast-mode contract only.
     """
-    if mode == "exact":
-        raise ContractError("contract B is not bitwise exact against the deployed reducer; use fast mode")
+    if mode != "fast":
+        raise ContractError("contract B is fast-mode only; exact and unknown modes are rejected")
     if len(weights) != len(contributions):
         raise ContractError("weights and contributions must have the same length")
+    for contribution in contributions:
+        if not is_bf16_value(contribution):
+            raise ContractError("contract B contributions must be the candidate's bf16 C values")
     accumulator = 0.0
     for contribution, weight in zip(contributions, weights):
         accumulator = f32_add(accumulator, f32_mul(contribution, weight))
+    accumulator = f32_mul(accumulator, scale)
+    return bf16_rne_bits(accumulator)
+
+
+def combine_fast_with_order(contributions: Sequence[float], scale: float, order: Sequence[int]) -> int:
+    """Fast-mode combine with an explicit accumulation order.
+
+    This models an order-nondeterministic staged/atomic candidate. The result
+    is only a sample for one order; it is not a determinism certificate.
+    """
+    if sorted(order) != list(range(len(contributions))):
+        raise ContractError("order must be a permutation of the contribution indices")
+    accumulator = 0.0
+    for index in order:
+        accumulator = f32_add(accumulator, contributions[index])
     accumulator = f32_mul(accumulator, scale)
     return bf16_rne_bits(accumulator)
 
@@ -275,30 +298,67 @@ def combine_token_major(
     token_stride: Optional[int] = None,
     topk_stride: Optional[int] = None,
     out: Optional[Sequence[int]] = None,
+    contract: str = "A",
+    topk_weights: Optional[Sequence[float]] = None,
+    accumulate: bool = False,
 ) -> List[int]:
-    """Combine a token-major (M, topk, N) buffer with optional strides.
+    """Combine a token-major (M, topk, N) buffer.
 
-    The output must be pre-zeroed; a nonzero out entry is rejected.
+    Contract A models the deployed C (the routed weight is already inside each
+    contribution). Contract B models a candidate GEMM called with
+    mul_routed_weight=False; its contributions must be bf16 C values and the
+    combine applies flattened topk_weights[token*topk + k].
+
+    accumulate=False models a combine that overwrites the output. accumulate=True
+    models an accumulating combine and requires a zero-initialized out buffer.
+
+    The padded/topk-major strides are a candidate-API model. The deployed
+    reducer requires a contiguous (M, topk, N) buffer; use
+    deployed_reducer_contiguous for that contract.
     """
     token_stride = topk * width if token_stride is None else token_stride
     topk_stride = width if topk_stride is None else topk_stride
+    if contract == "B" and (topk_weights is None or len(topk_weights) != num_tokens * topk):
+        raise ContractError("contract B requires flattened topk_weights of length num_tokens*topk")
     result: List[int] = []
     for token in range(num_tokens):
         for column in range(width):
-            if out is not None:
+            if accumulate and out is not None:
                 existing = out[token * width + column]
                 if existing not in (0, 0x0000, 0x8000):
-                    raise ContractError("output must be zero-initialized before the combine")
+                    raise ContractError("output must be zero-initialized before an accumulating combine")
             contributions = [
                 buffer[token * token_stride + k * topk_stride + column]
                 for k in range(topk)
             ]
-            if mode == "exact":
-                result.append(combine_contract_a(contributions, scale, None, "exact"))
-            elif mode == "fast":
-                result.append(combine_contract_a(contributions, scale, None, "fast"))
+            if contract == "B":
+                weights = [topk_weights[token * topk + k] for k in range(topk)]
+                result.append(combine_contract_b(contributions, scale, weights, "fast"))
             else:
-                raise ContractError(f"unknown mode: {mode}")
+                result.append(combine_contract_a(contributions, scale, None, mode))
+    return result
+
+
+def deployed_reducer_contiguous(
+    buffer: Sequence[float],
+    num_tokens: int,
+    topk: int,
+    width: int,
+    scale: float,
+) -> List[int]:
+    """Model the measured deployed reducer for a contiguous (M, topk, N) C.
+
+    The reducer sums all topk slots in ascending k, applies the scale after the
+    sum, casts once, and overwrites the output. It has no sentinel skip; a
+    filtered (-1) slot must already be zero in C.
+    """
+    if len(buffer) != num_tokens * topk * width:
+        raise ContractError("deployed reducer requires a contiguous num_tokens*topk*width buffer")
+    result: List[int] = []
+    for token in range(num_tokens):
+        for column in range(width):
+            contributions = [buffer[(token * topk + k) * width + column] for k in range(topk)]
+            result.append(combine_contract_a(contributions, scale, None, "exact"))
     return result
 
 
@@ -306,12 +366,20 @@ def combine_sorted_rows(
     rows: Iterable[dict],
     scale: float,
     mode: str = "exact",
+    topk: Optional[int] = None,
+    contract: str = "A",
+    topk_weights: Optional[Sequence[float]] = None,
 ) -> List[int]:
     """Combine sorted routing rows with sentinel and k-order semantics.
 
     Each row is {"token": int, "k": int, "values": [float, ...]}. Rows with
     token < 0 are sentinels and contribute nothing. For each token, rows are
-    accumulated in ascending k order regardless of input order.
+    accumulated in ascending k. Contract A is the deployed C; contract B uses
+    flattened topk_weights[token*topk + k].
+
+    If topk is given, every token must have exactly topk unique k values in
+    [0, topk); a duplicate or missing k is a routing error. If topk is None,
+    the k set must be contiguous starting at 0.
     """
     width = None
     grouped: dict[int, list[tuple[int, Sequence[float]]]] = {}
@@ -330,16 +398,22 @@ def combine_sorted_rows(
     num_tokens = max(grouped) + 1 if grouped else 0
     output = [0] * (num_tokens * width)
     for token, contributions in grouped.items():
+        k_values = sorted(k for k, _ in contributions)
+        if len(k_values) != len(set(k_values)):
+            raise ContractError(f"duplicate k values for token {token}: {k_values}")
+        expected_topk = topk if topk is not None else (k_values[-1] + 1)
+        if k_values != list(range(expected_topk)):
+            raise ContractError(f"token {token} has k values {k_values}; expected 0..{expected_topk - 1}")
         contributions.sort(key=lambda item: item[0])
         for column in range(width):
             values = [values[column] for _, values in contributions]
-            if mode == "exact":
-                bits = combine_contract_a(values, scale, None, "exact")
-            elif mode == "fast":
-                bits = combine_contract_a(values, scale, None, "fast")
+            if contract == "B":
+                if topk_weights is None or len(topk_weights) < num_tokens * expected_topk:
+                    raise ContractError("contract B requires flattened topk_weights")
+                weights = [topk_weights[token * expected_topk + k] for k in range(expected_topk)]
+                output[token * width + column] = combine_contract_b(values, scale, weights, "fast")
             else:
-                raise ContractError(f"unknown mode: {mode}")
-            output[token * width + column] = bits
+                output[token * width + column] = combine_contract_a(values, scale, None, mode)
     return output
 
 

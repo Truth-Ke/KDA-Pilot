@@ -86,6 +86,52 @@ def add_error(row: dict[str, Any], kind: str, message: str, exit_code: int) -> N
     row["exit_code"] = max(int(row.get("exit_code", EXIT_OK)), exit_code)
 
 
+def apply_unified_diff(base_text: str, diff_text: str) -> str:
+    """Apply a small unified diff to a text blob.
+
+    This is a minimal applier for the recorded two-line gate-0 patch: it
+    supports context, removal, and addition lines in standard hunks. It does
+    not support renames, binary diffs, or no-newline markers, which the
+    recorded patch does not contain.
+    """
+    import re as _re
+
+    base = base_text.splitlines(keepends=True)
+    output: list[str] = []
+    position = 0
+    lines = diff_text.splitlines(keepends=True)
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("@@"):
+            match = _re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+            if not match:
+                raise ValueError(f"unparseable hunk header: {line!r}")
+            target = int(match.group(1)) - 1
+            output.extend(base[position:target])
+            position = target
+            index += 1
+            while index < len(lines) and not lines[index].startswith("@@") and not lines[index].startswith("diff --git"):
+                hunk_line = lines[index]
+                if hunk_line.startswith(" ") or hunk_line == "\n":
+                    if hunk_line != "\n" and position < len(base) and base[position].rstrip("\n") != hunk_line[1:].rstrip("\n"):
+                        raise ValueError(f"context mismatch at base line {position + 1}: {base[position]!r} vs {hunk_line!r}")
+                    if position < len(base):
+                        output.append(base[position])
+                        position += 1
+                elif hunk_line.startswith("-"):
+                    if position >= len(base) or base[position].rstrip("\n") != hunk_line[1:].rstrip("\n"):
+                        raise ValueError(f"removal mismatch at base line {position + 1}: {base[position]!r} vs {hunk_line!r}")
+                    position += 1
+                elif hunk_line.startswith("+"):
+                    output.append(hunk_line[1:])
+                index += 1
+            continue
+        index += 1
+    output.extend(base[position:])
+    return "".join(output)
+
+
 def find_anchor(lines: list[str], anchor: dict[str, Any]) -> dict[str, Any]:
     text = anchor["text"]
     expected_line = anchor.get("expected_line")
@@ -160,22 +206,21 @@ def check_source_entry(
     repos: dict[str, Path],
     task_root: Path,
     task_head: str,
+    pinned_commit: str,
 ) -> dict[str, Any]:
     repo = repos[entry["repo"]]
     path = repo / entry["path"]
-    task_head_status = ""
-    code, out, _ = git_text(task_root, ["status", "--short"])
-    if code == 0:
-        task_head_status = out.strip()
+    pinned_commit = entry.get("pinned_commit") or pinned_commit
     row: dict[str, Any] = {
         "id": entry["id"],
         "kind": "source",
         "repo_root": str(repo),
         "path": entry["path"],
         "task_head_commit": task_head,
-        "task_worktree_status": task_head_status.splitlines(),
+        "pinned_commit": pinned_commit,
         "expected_worktree_sha256": entry["expected_worktree_sha256"],
         "expected_head_sha256": entry.get("expected_head_sha256"),
+        "expected_pinned_blob_sha256": entry.get("expected_pinned_blob_sha256") or entry.get("expected_head_sha256"),
         "recorded_deployment_hash": entry.get("recorded_deployment_hash"),
         "recorded_in": entry.get("recorded_in", []),
         "reproduction_command": entry.get("reproduction_command", "").format(repo=repo, path=entry["path"]),
@@ -187,20 +232,72 @@ def check_source_entry(
     }
     head_code, head_out, _ = git_text(repo, ["rev-parse", "HEAD"])
     row["repo_head_commit"] = head_out.strip() if head_code == 0 else None
+    row["shared_tree_drift"] = row["repo_head_commit"] != pinned_commit
     if entry.get("provenance_exception"):
         row["provenance_exception"] = entry["provenance_exception"]
 
-    if not path.is_file():
-        add_error(row, "missing_file", f"file not found: {path}", EXIT_MISSING)
-        return row
+    if path.is_file():
+        current_worktree = sha256_file(path)
+        row["current_worktree_sha256"] = current_worktree
+        row["current_worktree_matches_deployment"] = current_worktree == entry["expected_worktree_sha256"]
+        row["current_worktree_drift"] = not row["current_worktree_matches_deployment"]
+    else:
+        row["current_worktree_sha256"] = None
+        row["current_worktree_matches_deployment"] = False
+        row["current_worktree_drift"] = True
+        row["current_worktree_missing"] = True
 
-    actual_worktree = sha256_file(path)
-    row["actual_worktree_sha256"] = actual_worktree
-    if actual_worktree != entry["expected_worktree_sha256"]:
+    pinned_code, pinned_bytes, pinned_err = run_git(repo, ["show", f"{pinned_commit}:{entry['path']}"])
+    if pinned_code != 0:
         add_error(
             row,
-            "hash_mismatch",
-            f"worktree hash mismatch: expected {entry['expected_worktree_sha256']}, got {actual_worktree}",
+            "pinned_blob_missing",
+            f"pinned blob unavailable: {pinned_err.decode('utf-8', 'replace').strip()}",
+            EXIT_MISSING,
+        )
+        pinned_text = ""
+        pinned_sha = None
+    else:
+        pinned_text = pinned_bytes.decode("utf-8", "replace")
+        pinned_sha = sha256_bytes(pinned_bytes)
+    row["pinned_blob_sha256"] = pinned_sha
+    expected_pinned = entry.get("expected_pinned_blob_sha256") or entry.get("expected_head_sha256")
+    row["pinned_blob_matches_recorded"] = pinned_sha == expected_pinned
+    if pinned_sha is not None and pinned_sha != expected_pinned:
+        add_error(
+            row,
+            "pinned_blob_mismatch",
+            f"pinned blob hash mismatch: expected {expected_pinned}, got {pinned_sha}",
+            EXIT_MISMATCH,
+        )
+
+    reconstructed_sha = pinned_sha
+    anchor_text = pinned_text
+    if entry.get("recorded_staged_diff_path"):
+        diff_path = task_root / entry["recorded_staged_diff_path"]
+        row["recorded_staged_diff_path"] = entry["recorded_staged_diff_path"]
+        if not diff_path.is_file():
+            add_error(row, "staged_diff_missing", f"recorded staged diff not found: {diff_path}", EXIT_MISSING)
+        elif pinned_sha is not None:
+            diff_text = diff_path.read_text(encoding="utf-8")
+            try:
+                reconstructed = apply_unified_diff(pinned_text, diff_text)
+            except ValueError as exc:
+                add_error(row, "staged_diff_apply_failed", str(exc), EXIT_MISMATCH)
+            else:
+                reconstructed_sha = sha256_bytes(reconstructed.encode("utf-8"))
+                anchor_text = reconstructed
+                row["reconstructed_sha256"] = reconstructed_sha
+    row["deployment_reproduced_from_pinned_commit"] = (
+        pinned_sha is not None
+        and pinned_sha == expected_pinned
+        and reconstructed_sha == entry["expected_worktree_sha256"]
+    )
+    if not row["deployment_reproduced_from_pinned_commit"]:
+        add_error(
+            row,
+            "deployment_reproduction_failed",
+            f"expected worktree {entry['expected_worktree_sha256']}, reconstructed {reconstructed_sha}",
             EXIT_MISMATCH,
         )
 
@@ -208,39 +305,16 @@ def check_source_entry(
     row["git_status_short"] = status_out.decode("utf-8", "replace").strip().splitlines()
     row["git_status_exit"] = status_code
 
-    expected_head = entry.get("expected_head_sha256")
-    if expected_head is not None:
-        head_code, head_out_bytes, head_err = run_git(repo, ["show", f"HEAD:{entry['path']}"])
-        if head_code != 0:
-            row["actual_head_sha256"] = None
-            add_error(
-                row,
-                "head_blob_missing",
-                f"HEAD blob unavailable: {head_err.decode('utf-8', 'replace').strip()}",
-                EXIT_MISSING,
-            )
-        else:
-            actual_head = sha256_bytes(head_out_bytes)
-            row["actual_head_sha256"] = actual_head
-            if actual_head != expected_head:
-                add_error(
-                    row,
-                    "head_hash_mismatch",
-                    f"HEAD-blob hash mismatch: expected {expected_head}, got {actual_head}",
-                    EXIT_MISMATCH,
-                )
-        row["head_skew"] = row.get("actual_head_sha256") != row.get("actual_worktree_sha256")
-
     recorded_hash = entry.get("recorded_deployment_hash")
     if recorded_hash:
-        row["deployment_hash_matches_worktree"] = recorded_hash == row.get("actual_worktree_sha256")
-        row["deployment_hash_matches_head"] = recorded_hash == row.get("actual_head_sha256")
-        row["deployment_hash_matches_expected"] = recorded_hash == entry["expected_worktree_sha256"]
-        if not row["deployment_hash_matches_worktree"]:
+        row["deployment_hash_matches_reconstructed"] = recorded_hash == reconstructed_sha
+        row["deployment_hash_matches_pinned_blob"] = recorded_hash == pinned_sha
+        row["deployment_hash_matches_current_worktree"] = recorded_hash == row.get("current_worktree_sha256")
+        if not row["deployment_hash_matches_reconstructed"]:
             add_error(
                 row,
                 "deployment_hash_mismatch",
-                f"recorded deployment hash {recorded_hash} does not match the worktree hash",
+                f"recorded deployment hash {recorded_hash} does not match the reconstructed hash {reconstructed_sha}",
                 EXIT_MISMATCH,
             )
         for recorded_in in entry.get("recorded_in", []):
@@ -256,7 +330,7 @@ def check_source_entry(
                     EXIT_MISMATCH,
                 )
 
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = anchor_text.splitlines()
     for anchor in entry.get("anchors", []):
         result = find_anchor(lines, anchor)
         result["id"] = anchor["id"]
@@ -363,9 +437,25 @@ def check_provenance(fact: dict[str, Any], repos: dict[str, Path], task_root: Pa
             return row
         actual = out.strip()
         row["actual_head"] = actual
+        if "pinned_commit" in fact:
+            row["pinned_commit"] = fact["pinned_commit"]
+            row["drift_observed"] = actual != fact["pinned_commit"]
+            if fact.get("note"):
+                row["note"] = fact["note"]
         row["expected_head"] = fact.get("expect_head")
         if fact.get("expect_head") and actual != fact["expect_head"]:
             add_error(row, "provenance_head_mismatch", f"expected {fact['expect_head']}, got {actual}", EXIT_MISMATCH)
+        if fact.get("expect_object"):
+            object_code, _, object_err = run_git(repo, ["cat-file", "-e", f"{fact['expect_object']}^{{commit}}"])
+            row["expected_object"] = fact["expect_object"]
+            row["object_present"] = object_code == 0
+            if object_code != 0:
+                add_error(
+                    row,
+                    "provenance_object_missing",
+                    f"expected commit object {fact['expect_object']} is absent: {object_err.decode('utf-8', 'replace').strip()}",
+                    EXIT_MISSING,
+                )
         if fact.get("expect_absent_commit"):
             commit = fact["expect_absent_commit"]
             present_code, _, _ = run_git(repo, ["cat-file", "-e", f"{commit}^{{commit}}"])
@@ -396,35 +486,19 @@ def check_provenance(fact: dict[str, Any], repos: dict[str, Path], task_root: Pa
                 row["snippet_sha256"] = sha256_bytes(snippet)
                 row["snippet"] = snippet.decode("utf-8")
 
-    if "path" in fact and "repo" in fact:
+    if fact.get("recorded_staged_diff_path"):
         repo = repos[fact["repo"]]
-        path = fact["path"]
-        numstat_code, numstat_out, numstat_err = git_text(repo, ["diff", "--cached", "--numstat", "--", path])
-        if numstat_code != 0:
-            add_error(row, "staged_diff_missing", numstat_err.strip(), EXIT_MISSING)
+        diff_path = task_root / fact["recorded_staged_diff_path"]
+        row["recorded_staged_diff_path"] = fact["recorded_staged_diff_path"]
+        if not diff_path.is_file():
+            add_error(row, "staged_diff_missing", f"recorded staged diff not found: {diff_path}", EXIT_MISSING)
         else:
-            row["staged_diff_numstat_raw"] = numstat_out.strip()
-            parts = numstat_out.strip().split()
-            if len(parts) >= 2 and all(part.isdigit() for part in parts[:2]):
-                row["staged_diff_numstat"] = [int(parts[0]), int(parts[1])]
-                if row["staged_diff_numstat"] != fact.get("expect_numstat", row["staged_diff_numstat"]):
-                    add_error(
-                        row,
-                        "staged_diff_numstat_mismatch",
-                        f"expected {fact.get('expect_numstat')}, got {row['staged_diff_numstat']}",
-                        EXIT_MISMATCH,
-                    )
-            else:
-                add_error(row, "staged_diff_numstat_unparsed", f"could not parse {numstat_out!r}", EXIT_MISMATCH)
-        diff_code, diff_out, diff_err = git_text(repo, ["diff", "--cached", "--", path])
-        if diff_code != 0:
-            add_error(row, "staged_diff_missing", diff_err.strip(), EXIT_MISSING)
-        else:
-            row["staged_diff"] = diff_out
-            row["staged_diff_sha256"] = sha256_bytes(diff_out.encode("utf-8"))
+            diff_text = diff_path.read_text(encoding="utf-8")
+            row["staged_diff"] = diff_text
+            row["staged_diff_sha256"] = sha256_bytes(diff_text.encode("utf-8"))
             added_lines = [
                 line[1:]
-                for line in diff_out.splitlines()
+                for line in diff_text.splitlines()
                 if line.startswith("+") and not line.startswith("+++")
             ]
             row["staged_diff_added_lines"] = added_lines
@@ -433,6 +507,7 @@ def check_provenance(fact: dict[str, Any], repos: dict[str, Path], task_root: Pa
             normalized_expected = [" ".join(line.split()) for line in expected_added]
             expected_count = fact.get("expect_numstat", [len(normalized_expected), 0])[0]
             missing_added = [expected for expected in normalized_expected if not any(expected in actual for actual in normalized_added)]
+            row["staged_diff_numstat"] = [len(normalized_added), 0]
             if len(normalized_added) != int(expected_count) or missing_added:
                 add_error(
                     row,
@@ -440,6 +515,29 @@ def check_provenance(fact: dict[str, Any], repos: dict[str, Path], task_root: Pa
                     f"expected {expected_count} added line(s) containing {expected_added}, got {added_lines}",
                     EXIT_MISMATCH,
                 )
+            pinned_code, pinned_bytes, pinned_err = run_git(repo, ["show", f"{fact['pinned_commit']}:{fact['path']}"])
+            if pinned_code != 0:
+                add_error(
+                    row,
+                    "pinned_blob_missing",
+                    f"pinned blob unavailable: {pinned_err.decode('utf-8', 'replace').strip()}",
+                    EXIT_MISSING,
+                )
+            else:
+                try:
+                    reconstructed = apply_unified_diff(pinned_bytes.decode("utf-8", "replace"), diff_text)
+                except ValueError as exc:
+                    add_error(row, "staged_diff_apply_failed", str(exc), EXIT_MISMATCH)
+                else:
+                    row["reconstructed_sha256"] = sha256_bytes(reconstructed.encode("utf-8"))
+                    row["reconstructed_ok"] = row["reconstructed_sha256"] == fact.get("expect_reconstructed_sha256")
+                    if not row["reconstructed_ok"]:
+                        add_error(
+                            row,
+                            "staged_diff_reconstruction_mismatch",
+                            f"expected {fact.get('expect_reconstructed_sha256')}, got {row['reconstructed_sha256']}",
+                            EXIT_MISMATCH,
+                        )
 
     if "base_commit" in fact:
         repo_root_code, repo_root_out, _ = git_text(task_root, ["rev-parse", "--show-toplevel"])
@@ -519,15 +617,17 @@ def render_markdown(result: dict[str, Any]) -> str:
         "",
         "## Source entries",
         "",
-        "| id | status | repo HEAD | worktree sha256 | expected | head skew | deployment match (worktree/head) |",
+        "The deployment source is reproduced from the pinned commit plus the recorded staged diff. The shared metax_sglang checkout is not task-owned and may drift; the current-worktree column records that drift separately from the deployment reproduction.",
+        "",
+        "| id | status | pinned blob | reconstructed | current worktree | reproduced from pinned commit | current drift |",
         "|---|---|---|---|---|---|---|",
     ]
     for row in result["rows"]:
         lines.append(
-            f"| {row['id']} | {row['status']} | `{str(row.get('repo_head_commit'))[:12]}` | "
-            f"`{row.get('actual_worktree_sha256', '-')}` | `{row['expected_worktree_sha256']}` | "
-            f"{row.get('head_skew', '-')} | {row.get('deployment_hash_matches_worktree', '-')}/"
-            f"{row.get('deployment_hash_matches_head', '-')} |"
+            f"| {row['id']} | {row['status']} | `{row.get('pinned_blob_sha256', '-')}` | "
+            f"`{row.get('reconstructed_sha256', row.get('pinned_blob_sha256', '-'))}` | "
+            f"`{row.get('current_worktree_sha256', '-')}` | "
+            f"{row.get('deployment_reproduced_from_pinned_commit', '-')} | {row.get('current_worktree_drift', '-')} |"
         )
     lines.extend(["", "## Anchors", "", "| entry | anchor | status | expected line | found line | snippet sha256 |", "|---|---|---|---|---|---|"])
     for row in result["rows"]:
@@ -598,7 +698,8 @@ def main(argv: list[str] | None = None) -> int:
     head_code, head_out, _ = git_text(task_root, ["rev-parse", "HEAD"])
     task_head = head_out.strip() if head_code == 0 else None
 
-    rows = [check_source_entry(entry, repos, task_root, task_head) for entry in spec.get("entries", [])]
+    pinned_commit = spec.get("repos", {}).get("pinned_commit", "")
+    rows = [check_source_entry(entry, repos, task_root, task_head, pinned_commit) for entry in spec.get("entries", [])]
     recorded_artifacts = [check_recorded_artifact(entry, task_root) for entry in spec.get("recorded_artifacts", [])]
     recorded = [check_recorded_entry(entry, task_root) for entry in spec.get("recorded_evidence", [])]
     provenance = [check_provenance(fact, repos, task_root) for fact in spec.get("provenance_facts", [])]

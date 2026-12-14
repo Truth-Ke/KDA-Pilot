@@ -1,44 +1,66 @@
 {
-  "id": "deployment_49477_current",
-  "wheel": {
-    "version": "MACA 3.10.0.10.dsv41",
-    "libmctlassEx_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
-    "expected_wheel_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf"
-  },
-  "api": {
-    "header_present": true,
-    "python_wrapper_present": true,
-    "combine_symbol": true,
-    "signature_note": "mctlassExMaskedGroupGemmCombine exists; FusedMoeGEMM has no combine output mode"
-  },
-  "arch": {
-    "instantiated_arches": ["arch3"],
-    "xcore1000_combine_kernel": false,
-    "xcore1000_kernels": ["Mck_int8_masked_group_gemm_*"],
-    "c600u_combine_kernels": [
-      "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
-      "Mck_mctlass_c600u_fp8_blockwise_1d2d_masked_group_gemm_combine_tn_bsall_wave2_n256_256t_topk"
-    ]
-  },
-  "scale": {
-    "per_channel_supported": false,
-    "is_blockwise": true,
-    "note": "the Python wrapper is gated on is_blockwise=True; the deployed model is per-channel"
-  },
-  "routing": {
-    "standard_token_ids": false,
-    "ep_packed_recv": true,
-    "note": "the combine surface requires packed_recv_src_info/packed_recv_layout_range and symmetric signals"
-  },
-  "reachability": {
-    "sglang_references": 0
-  },
   "abi": {
     "dist_info": "mctlassEx 3.10.0.10",
     "header_line_count": 473,
-    "pybind_exports": ["mctlass_blockwise_masked_group_combine_gemm"]
+    "header_sha256": "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+    "pybind_exports": [
+      "mctlass_blockwise_masked_group_combine_gemm"
+    ],
+    "wrapper_sha256": "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847"
+  },
+  "api": {
+    "combine_symbol": true,
+    "combine_symbol_source": "nm",
+    "header_present": true,
+    "header_sha256": "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+    "pybind_exports": [
+      "mctlass_blockwise_masked_group_combine_gemm"
+    ],
+    "python_wrapper_present": true,
+    "wrapper_sha256": "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847"
+  },
+  "arch": {
+    "evidence_source": "synthetic fixture",
+    "fatbin_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "fatbin_source": "synthetic fixture placeholder; Gate 0 recorded the inventory, not a fatbin hash",
+    "instantiated_arches": [
+      "arch3"
+    ],
+    "xcore1000_combine_kernel": false,
+    "xcore1000_kernels": [
+      "Mck_int8_masked_group_gemm_*"
+    ]
+  },
+  "id": "deployment_49477_current",
+  "reachability": {
+    "call_path": "no call path (zero references)",
+    "sglang_references": 0,
+    "sglang_tree_commit": "a5817cbe"
   },
   "repro": {
     "standalone_repro_path": null
+  },
+  "routing": {
+    "ep_packed_recv": true,
+    "expert_ids": false,
+    "num_tokens_post_padded": false,
+    "sentinel_token_id": -1,
+    "sorted_token_ids": false,
+    "standard_token_ids": false,
+    "topk": 6
+  },
+  "scale": {
+    "a_dtype": "int8",
+    "a_scale_layout": "per_token_1d",
+    "b_dtype": "int4",
+    "b_scale_layout": "blockwise_128",
+    "group_size": null,
+    "is_blockwise": true,
+    "per_channel_supported": false
+  },
+  "wheel": {
+    "expected_wheel_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+    "libmctlassEx_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+    "version": "MACA 3.10.0.10.dsv41"
   }
 }

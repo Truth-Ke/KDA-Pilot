@@ -10,9 +10,13 @@ the coordinator assigns a single-GPU operator slot.
 
 - A vendor wheel/SDK with a usable C500/C550 (`xcore1000`) per-channel
   int8xint4 combine, or a `FusedMoeGEMM` per-channel combine output mode.
-- Wheel version, `libmctlassEx.so` SHA-256, header SHA-256, and wrapper SHA-256
-  recorded; `tools/classify_vendor_surface.py` returns `GO_PENDING_REPRO` for
-  the complete record, and the vendor's standalone repro passes.
+- Wheel version, `libmctlassEx.so` SHA-256, header SHA-256, wrapper SHA-256,
+  and xcore1000 fatbin SHA-256 recorded. The record must be pinned
+  independently with `tools/classify_vendor_surface.py
+  --expected-wheel-sha256` (the record's own `expected_wheel_sha256` is
+  advisory and is not a pin). The classifier must return `GO_PENDING_REPRO`
+  on the complete, provenance-pinned record, and the vendor's standalone repro
+  must pass; the verdict alone is not sufficient.
 - `tools/verify_gate0_evidence.py` re-run against the new wheel's hashes; no
   stale hash is carried forward.
 - The coordinator assigns one idle C550 GPU (physical id + PCI bus + UUID from
@@ -69,6 +73,10 @@ the coordinator assigns a single-GPU operator slot.
 | Strided/misaligned | the captured stride contract is honored or the row falls back to Arm A |
 | Repeated runs | same inputs produce the same output bits across at least 10 repeated runs in fast mode, or the run is rejected |
 | Graph capture | capture + 10 replays are bitwise identical; otherwise the candidate is rejected for graph capture |
+| Fast-mode determinism | the vendor declares deterministic fast-staged or order-nondeterministic fast-atomic; atomic is accepted only under a measured at-most-one-ULP replay bound, never a bitwise claim |
+| `topk_weights` layout | the flattened `(M*topk,)` tensor with `w = topk_weights.view(-1)[token_ids[i]]`, not a 2-D index |
+| `C` rank/shape | the vendor's accepted rank is declared (2-D `(M*topk, N)` or 3-D `(M, topk, N)`) and asserted; no silent flattening |
+| NaN/FTZ/subnormal probe | Gate 2 measures the deployed and candidate NaN-payload, FTZ/DAZ, and subnormal behavior; the CPU oracle does not certify hardware behavior |
 | Dispatch correctness | every unverified condition falls back to Arm A (see §4) |
 | Activation proof | a per-call counter/debug log or a marker trace shows Arm B is actually active; the baseline arm shows zero candidate hits |
 | Shape coverage | the four production shapes plus the 35-row regression grid; the candidate's supported set is compared with captured serving rows, not assumed from the request length |
@@ -84,7 +92,9 @@ unverified, mismatched, or missing condition falls back to Arm A.
 | Scale layout | per-channel int8xint4 (`group_size=null`) | blockwise, FP4/FP8, mixed, unknown |
 | Routing layout | standard `token_ids`/`expert_ids`/`moe_align_block_size` | EP `packed_recv_*`, symmetric-buffer-only, unknown |
 | `topk` | 6 | any other topk |
-| `mul_routed_weight` | matches the declared contract A/B | ambiguous or double-weighting |
+| `mul_routed_weight` | `True` for contract A (weight already in `C`; unit/absent `topk_weights`); `False` for contract B (weight applied in the combine) | ambiguous, mismatched, or double-weighting |
+| `apply_router_weight_on_input` | `False` for the deployed contract A | `True` (the weight may already be in `C` through the input path, so contract B could double-weight) |
+| Fast/contract selection | exact contract A, or fast contract B with model-QA approval and fast-mode evidence | contract B claimed as exact, or no model-QA approval |
 | `no_combine` | false | true |
 | `fuse_add_to_output` | false | true |
 | `mask_output` | false | true |
@@ -96,7 +106,13 @@ unverified, mismatched, or missing condition falls back to Arm A.
 | TP/EP | deployed TP8/EP1 | any other topology |
 | Shape | inside the verified set | outside the set |
 | Dtype/layout | bf16 C, per-token int8 A, per-channel int4 B | any other dtype/layout |
-| Wheel identity | hash matches the classified wheel | stale or unrecorded hash |
+| A-scale layout | per-token/1-D, `is_scale_a_1d=True`, `use_hier_scale=False`, `scale_t=None` | any other A-scale layout |
+| `topk_weights` dtype/layout | fp32 flattened `(M*topk,)` | any other dtype/layout |
+| Token/expert id dtype | the captured `token_ids`/`expert_ids` dtype | any other dtype |
+| Routed scaling | exactly 1.5, applied once | other value or double application |
+| Shape set | `N=5120`, `K=288`, `E=384`, `topk=6`, inside the verified M set | outside the verified set |
+| Workspace | declared size/alignment/lifetime sufficient for the verified shapes | missing, insufficient, or unverified |
+| Wheel identity | `.so`, header, wrapper, and xcore1000 fatbin hashes match the independent pin | stale, skewed, or unrecorded hash |
 
 Support is never inferred from a symbol name, a successful import, or a vendor
 summary. The dispatch table, guard code, and per-shape evidence are Gate 2

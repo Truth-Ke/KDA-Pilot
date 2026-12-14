@@ -1,34 +1,66 @@
 {
-  "id": "stale_wheel_hash",
-  "wheel": {
-    "version": "synthetic-c550-combine-1.0",
-    "libmctlassEx_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "expected_wheel_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  },
-  "api": {
-    "header_present": true,
-    "python_wrapper_present": true,
-    "combine_symbol": true
-  },
-  "arch": {
-    "instantiated_arches": ["xcore1000"],
-    "xcore1000_combine_kernel": true,
-    "xcore1000_kernels": ["Mck_int8_per_channel_masked_group_gemm_combine_tn_wave2_topk"]
-  },
-  "scale": {
-    "per_channel_supported": true,
-    "is_blockwise": false
-  },
-  "routing": {
-    "standard_token_ids": true,
-    "ep_packed_recv": false
-  },
-  "reachability": {
-    "sglang_references": 3
-  },
   "abi": {
     "dist_info": "mctlassEx 9.9.9",
     "header_line_count": 500,
-    "pybind_exports": ["mctlass_per_channel_combine"]
+    "header_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "pybind_exports": [
+      "mctlass_per_channel_combine"
+    ],
+    "wrapper_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "api": {
+    "combine_symbol": true,
+    "combine_symbol_source": "nm",
+    "header_present": true,
+    "header_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "pybind_exports": [
+      "mctlass_per_channel_combine"
+    ],
+    "python_wrapper_present": true,
+    "wrapper_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "arch": {
+    "evidence_source": "synthetic fixture",
+    "fatbin_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "fatbin_source": "synthetic fixture placeholder; Gate 0 recorded the inventory, not a fatbin hash",
+    "instantiated_arches": [
+      "xcore1000"
+    ],
+    "xcore1000_combine_kernel": true,
+    "xcore1000_kernels": [
+      "Mck_int8_per_channel_masked_group_gemm_combine_tn_wave2_topk"
+    ]
+  },
+  "id": "stale_wheel_hash",
+  "reachability": {
+    "call_path": "synthetic dispatch",
+    "sglang_references": 3,
+    "sglang_tree_commit": "a5817cbe"
+  },
+  "repro": {
+    "standalone_repro_path": null
+  },
+  "routing": {
+    "ep_packed_recv": false,
+    "expert_ids": true,
+    "num_tokens_post_padded": true,
+    "sentinel_token_id": -1,
+    "sorted_token_ids": true,
+    "standard_token_ids": true,
+    "topk": 6
+  },
+  "scale": {
+    "a_dtype": "int8",
+    "a_scale_layout": "per_token_1d",
+    "b_dtype": "int4",
+    "b_scale_layout": "per_channel",
+    "group_size": null,
+    "is_blockwise": false,
+    "per_channel_supported": true
+  },
+  "wheel": {
+    "expected_wheel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "libmctlassEx_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": "synthetic-c550-combine-1.0"
   }
 }

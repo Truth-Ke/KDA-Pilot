@@ -1,10 +1,10 @@
 # Gate 0 local evidence verification
 
-- Generated: 2026-12-14T08:16:34.390990+00:00
+- Generated: 2026-12-14T08:46:40.271515+00:00
 - Run command: `tools/verify_gate0_evidence.py --spec tools/gate0_citations.json --json-out docs/evidence/verify_gate0_local_20261214.json --md-out docs/evidence/verify_gate0_local_20261214.md`
 - Spec: `tools/gate0_citations.json`
 - Overall: **PASS** (exit 0)
-- Content SHA-256 (excluding `generated_at`): `bce3eea14abd7ed1772c37ceeb09caa02b3970fd336d540e2177485a6fc8fd9b`
+- Content SHA-256 (excluding `generated_at`): `6da6773e2723c33592ff82cd3fc095c72813f8906272d965d35f7b84e7eb0e35`
 
 This check is CPU-only. It reproduces the Gate 0 hashes and citations from
 the local source trees and the recorded deployment evidence. It does not
@@ -13,17 +13,19 @@ not use a GPU or a service.
 
 ## Source entries
 
-| id | status | repo HEAD | worktree sha256 | expected | head skew | deployment match (worktree/head) |
+The deployment source is reproduced from the pinned commit plus the recorded staged diff. The shared metax_sglang checkout is not task-owned and may drift; the current-worktree column records that drift separately from the deployment reproduction.
+
+| id | status | pinned blob | reconstructed | current worktree | reproduced from pinned commit | current drift |
 |---|---|---|---|---|---|---|
-| mx_fused_moe_py | match | `a5817cbea75f` | `09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375` | `09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375` | False | True/True |
-| mx_fused_moe_triton_kernels_py | match | `a5817cbea75f` | `528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf` | `528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf` | True | True/False |
-| mx_exec_fields_py | match | `a5817cbea75f` | `85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa` | `85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa` | False | True/True |
-| mx_deepseek_v2_py | match | `a5817cbea75f` | `8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee` | `8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee` | False | True/True |
-| mx_moe_runner_base_py | match | `a5817cbea75f` | `200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7` | `200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7` | False | True/True |
-| mx_fused_moe_layer_py | match | `a5817cbea75f` | `bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b` | `bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b` | False | True/True |
-| mx_server_args_py | match | `a5817cbea75f` | `96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8` | `96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8` | False | True/True |
-| mx_deepseek_v4_config_py | match | `a5817cbea75f` | `d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1` | `d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1` | False | True/True |
-| mcoplib_moe_sum_reduce_cu | match | `e83f730a158a` | `7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f` | `7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f` | False | True/True |
+| mx_fused_moe_py | match | `09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375` | `09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375` | `c4e35b54645c6a2b2c5fb00810a05243108267eb9c5d7136cd1737371eb674d7` | True | True |
+| mx_fused_moe_triton_kernels_py | match | `e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65` | `528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf` | `238590aed604487380e795231a564424142637f012019afd427f75e8f7ac5b56` | True | True |
+| mx_exec_fields_py | match | `85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa` | `85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa` | `b930e6c69ab2554aadf65c56ace2ae547ed6c1ecf19697f222f3bb1ef35bfad4` | True | True |
+| mx_deepseek_v2_py | match | `8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee` | `8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee` | `4f54e61b91b8d40b4198919344bbb63da442b49b4fd6004acf58062ea9633b97` | True | True |
+| mx_moe_runner_base_py | match | `200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7` | `200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7` | `8a187df3cc2d27e9e87852c5b1ba1c13e72e78127c29692dc80d05e248fd3011` | True | True |
+| mx_fused_moe_layer_py | match | `bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b` | `bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b` | `2c7b3933cf1387c9309e50fd12f4d0ed4525b1fbe36e72a684f6c507e7f38cf7` | True | True |
+| mx_server_args_py | match | `96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8` | `96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8` | `c5203f2918ffc07554bf8f22f483e23f8bc788458fe2498f1d9d89738cca7619` | True | True |
+| mx_deepseek_v4_config_py | match | `d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1` | `d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1` | `e8b312da743f2ab0d81ce9f02a2e2c609d32bcfd98d67ef6b995116f4cfb37ab` | True | True |
+| mcoplib_moe_sum_reduce_cu | match | `7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f` | `7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f` | `7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f` | True | False |
 
 ## Anchors
 
@@ -84,25 +86,26 @@ not use a GPU or a service.
 | id | status | sha256 | missing items |
 |---|---|---|---|
 | deploy_probe_49477 | match | `8c4c3e67429912efdc1e4ad3c8da9831163176ad246f1bcc0c1210817ea6945e` | [] |
-| gap0_deployment_claims | match | `cfacd8224d0fdcd7dbdb4aa4d9583ad309c0a5a13d02f2d9d5751a3af456a2fd` | [] |
-| handoff_status | match | `b2dded5efdd57cdb34cd19b8f992d1f1f4d6a3b4a44684933923dbcb4536accc` | [] |
+| gap0_deployment_claims | match | `93fb288d8d254e9de00fe99ad49dd4d2839f8da6f932dcfb1ecb0294c905f1f6` | [] |
+| handoff_status | match | `dafc9e247bdd97b62fa42efe29da855c07f91e8b6a3ee60f74d7086b45190300` | [] |
 
 ## Provenance facts
 
 | id | status | details |
 |---|---|---|
-| mx_head | match | `{"actual_head": "a5817cbea75f11e59446c912f2d70145ad81a9af", "expected_head": "a5817cbea75f11e59446c912f2d70145ad81a9af"}` |
+| mx_pinned_commit | match | `{"actual_head": "15ec9fce0b85d212032e3f543e00a51efec835c7", "expected_head": null, "expected_object": "a5817cbea75f11e59446c912f2d70145ad81a9af", "object_present": true}` |
+| shared_tree_drift | match | `{"actual_head": "15ec9fce0b85d212032e3f543e00a51efec835c7", "drift_observed": true, "expected_head": null, "note": "The shared metax_sglang checkout is not task-owned and may move; the deployment is reproduced from the pinned commit plus the recorded staged diff.", "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af"}` |
 | mcoplib_head | match | `{"absent_commit": "28d5782", "absent_commit_present": false, "actual_head": "e83f730a158a5432000488d19d77b23d22df6803", "expected_head": "e83f730a158a5432000488d19d77b23d22df6803"}` |
 | deployment_dist_info | match | `{"classification": "source-consistent-binary-unverified", "evidence_path": "docs/evidence/probe_summary_49477_20261214.md", "expect_text": "mcoplib: 0.4.15+g28d5782", "found_line": 24, "snippet": "mcoplib: 0.4.15+g28d5782.maca3.9.0.31.torch2.10", "snippet_sha256": "eadbbd22081835f21f6bddf34a0dfc5b04a51b788ef4b51e1465663824834083"}` |
 | task_branch | match | `{"actual_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "actual_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "expected_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "expected_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677"}` |
-| staged_diff_kernel_key | match | `{"actual_head": "a5817cbea75f11e59446c912f2d70145ad81a9af", "expected_head": null, "staged_diff_added_lines": ["    kernel_key: str = \"\",", "                kernel_key=kernel_key,"], "staged_diff_numstat": [2, 0], "staged_diff_numstat_raw": "2\t0\tpython/sglang/kernels/ops/moe/fused_moe_triton_kernels.py", "staged_diff_sha256": "6487f8ffcbf429f36ce6484de7c111e7d068e0013c04c92367813a1b92ae9769"}` |
-| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "391c03e043964cbd59360a8b9d4187c7ee49afa7", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md", " M docs/evidence/wiki_queries_20261214.md", " M docs/gap0.md", " M tools/gate0_citations.json", " M tools/test_verify_gate0_evidence.py", " M tools/verify_gate0_evidence.py"]}` |
+| staged_diff_kernel_key | match | `{"actual_head": "15ec9fce0b85d212032e3f543e00a51efec835c7", "drift_observed": true, "expected_head": null, "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af", "reconstructed_ok": true, "reconstructed_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf", "recorded_staged_diff_path": "tools/fixtures/recorded_staged_diff_kernel_key.patch", "staged_diff_added_lines": ["    kernel_key: str = \"\",", "                kernel_key=kernel_key,"], "staged_diff_numstat": [2, 0], "staged_diff_sha256": "83fd710c458ccfc86b25e1cf9b7f2fad636a415562390d1f5c37901208754ab2"}` |
+| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "5b452efe10b0ebc6a1c5be5506d6dc82338947da", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M docs/evidence/artifact_manifest_20261214.json", " M docs/evidence/no_gpu_audit_20261214.json", " M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md", " M docs/gap0.md", " M docs/gate2_harness_spec.md", " M docs/golden_oracle.md", " M docs/handoff.md", " M docs/process.md", " M docs/reentry_checklist.md", " M docs/vendor_request_moe_down_gemm_epilogue.md", " M tools/classify_vendor_surface.py", " M tools/fixtures/vendor_surface_current.json", " M tools/fixtures/vendor_surface_incomplete.json", " M tools/fixtures/vendor_surface_stale_wheel.json", " M tools/fixtures/vendor_surface_strings_only.json", " M tools/fixtures/vendor_surface_synthetic_c550.json", " M tools/gate0_citations.json", " M tools/generate_golden_vectors.py", " M tools/golden_oracle.py", " M tools/test_classify_vendor_surface.py", " M tools/test_golden_oracle.py", " M tools/test_verify_gate0_evidence.py", " M tools/verify_gate0_evidence.py", "?? docs/evidence/classifier_dispatch_audit.md", "?? docs/evidence/oracle_contract_audit.md", "?? tools/fixtures/recorded_staged_diff_kernel_key.patch"]}` |
 
 ## Staged diff (fused_moe_triton_kernels.py)
 
 ```diff
 diff --git a/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py b/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
-index 49240380f..141105fda 100644
+index 49240380..141105fd 100644
 --- a/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
 +++ b/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
 @@ -850,6 +850,7 @@ def invoke_fused_moe_kernel(

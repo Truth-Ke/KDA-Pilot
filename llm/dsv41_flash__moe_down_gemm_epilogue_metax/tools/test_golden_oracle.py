@@ -169,11 +169,83 @@ class ReducerTests(unittest.TestCase):
             oracle.combine_contract_b([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 1.5, [1.0] * 6, "exact")
 
     def test_double_weight_detected(self) -> None:
-        weighted = [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625]
-        weights = [2.0, 4.0, 8.0, 16.0, 32.0, 64.0]
-        double = oracle.combine_contract_b(weighted, 1.5, weights, "fast")
-        single = oracle.combine_exact(weighted, 1.5)
-        self.assertNotEqual(double, single)
+        candidate_c = [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625]
+        weights = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+        single = oracle.combine_contract_b(candidate_c, 1.5, weights, "fast")
+        double_accumulator = 0.0
+        for contribution, weight in zip(candidate_c, weights):
+            double_accumulator = oracle.f32_add(
+                double_accumulator,
+                oracle.f32_mul(oracle.f32_mul(contribution, weight), weight),
+            )
+        double = oracle.bf16_rne_bits(oracle.f32_mul(double_accumulator, 1.5))
+        self.assertNotEqual(single, double)
+
+    def test_contract_b_rejects_unknown_mode(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_contract_b([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 1.5, [1.0] * 6, "bogus")
+
+    def test_contract_a_rejects_wrong_length_unit_weights(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_contract_a([1.0, 2.0, 3.0], 1.5, [1.0], "exact")
+
+    def test_contract_b_rejects_non_bf16_contributions(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_contract_b([1.0 + 2.0 ** -8] * 6, 1.5, [1.0] * 6, "fast")
+
+    def test_sorted_rows_reject_duplicate_and_missing_k(self) -> None:
+        duplicate = [
+            {"token": 0, "k": 0, "values": [1.0]},
+            {"token": 0, "k": 0, "values": [2.0]},
+        ]
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(duplicate, 1.5, "exact", topk=1)
+        missing = [
+            {"token": 0, "k": 0, "values": [1.0]},
+            {"token": 0, "k": 2, "values": [2.0]},
+        ]
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(missing, 1.5, "exact", topk=3)
+
+    def test_deployed_reducer_sums_nonzero_sentinel_slot(self) -> None:
+        buffer = [1.0, 1.0, 1.0, 1.0, 1.0, 0.0]
+        zeroed = oracle.deployed_reducer_contiguous(buffer, 1, 6, 1, 1.5)
+        buffer_with_sentinel = [1.0, 1.0, 1.0, 1.0, 1.0, 99.0]
+        summed = oracle.deployed_reducer_contiguous(buffer_with_sentinel, 1, 6, 1, 1.5)
+        self.assertNotEqual(zeroed, summed)
+        candidate = [{"token": 0, "k": k, "values": [1.0]} for k in range(6)]
+        candidate_with_sentinel = candidate + [{"token": -1, "k": 0, "values": [99.0]}]
+        self.assertEqual(
+            oracle.combine_sorted_rows(candidate, 1.5, "exact", topk=6),
+            oracle.combine_sorted_rows(candidate_with_sentinel, 1.5, "exact", topk=6),
+        )
+
+    def test_deployed_reducer_requires_contiguous_buffer(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.deployed_reducer_contiguous([1.0] * 11, 1, 6, 2, 1.5)
+
+    def test_fast_order_can_change_result(self) -> None:
+        contributions = [2.0 ** 24, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+        def accumulator(order: list[int]) -> float:
+            value = 0.0
+            for index in order:
+                value = oracle.f32_add(value, contributions[index])
+            return oracle.f32_mul(value, 1.0)
+
+        self.assertNotEqual(accumulator(list(range(6))), accumulator(list(reversed(range(6)))))
+        # The final bf16 cast can collapse the difference, which is exactly why
+        # an order-nondeterministic fast mode needs a ULP bound, not a bitwise claim.
+        oracle.combine_fast_with_order(contributions, 1.0, list(range(6)))
+        oracle.combine_fast_with_order(contributions, 1.0, list(reversed(range(6))))
+
+    def test_bf16_ulp_at_max_finite(self) -> None:
+        self.assertEqual(oracle.bf16_ulp(oracle.bf16_bits_to_float(0x7F7F)), 2.0 ** 120)
+
+    def test_is_bf16_value(self) -> None:
+        self.assertTrue(oracle.is_bf16_value(1.0))
+        self.assertTrue(oracle.is_bf16_value(1.0 + 2.0 ** -7))
+        self.assertFalse(oracle.is_bf16_value(1.0 + 2.0 ** -8))
 
     def test_sentinel_rows_contribute_nothing(self) -> None:
         base = [
@@ -186,8 +258,8 @@ class ReducerTests(unittest.TestCase):
             {"token": -1, "k": 4, "values": [99.0, 99.0]},
         ]
         self.assertEqual(
-            oracle.combine_sorted_rows(base, 1.5, "exact"),
-            oracle.combine_sorted_rows(with_sentinels, 1.5, "exact"),
+            oracle.combine_sorted_rows(base, 1.5, "exact", topk=3),
+            oracle.combine_sorted_rows(with_sentinels, 1.5, "exact", topk=3),
         )
 
     def test_route_order_is_k_ascending(self) -> None:
@@ -198,8 +270,8 @@ class ReducerTests(unittest.TestCase):
         ]
         shuffled = [rows[1], rows[2], rows[0]]
         self.assertEqual(
-            oracle.combine_sorted_rows(rows, 1.5, "exact"),
-            oracle.combine_sorted_rows(shuffled, 1.5, "exact"),
+            oracle.combine_sorted_rows(rows, 1.5, "exact", topk=3),
+            oracle.combine_sorted_rows(shuffled, 1.5, "exact", topk=3),
         )
 
     def test_strided_buffer_matches_contiguous(self) -> None:
@@ -218,7 +290,7 @@ class ReducerTests(unittest.TestCase):
 
     def test_nonzero_out_rejected(self) -> None:
         with self.assertRaises(oracle.ContractError):
-            oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", out=[1])
+            oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", out=[1], accumulate=True)
 
 
 class GoldenVectorTests(unittest.TestCase):

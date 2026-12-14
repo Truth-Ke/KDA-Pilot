@@ -1,0 +1,20 @@
+diff --git a/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py b/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
+index 49240380..141105fd 100644
+--- a/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
++++ b/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py
+@@ -850,6 +850,7 @@ def invoke_fused_moe_kernel(
+     use_fp4_w4a8: bool = False,
+     scale_b: Optional[torch.Tensor] = None,
+     scale_t: Optional[torch.Tensor] = None,
++    kernel_key: str = "",
+ ) -> None:
+     assert topk_weights.stride(1) == 1
+     assert sorted_token_ids.stride(0) == 1
+@@ -1040,6 +1041,7 @@ def invoke_fused_moe_kernel(
+                 num_tokens_post_padded,
+                 mul_routed_weight,
+                 filter_expert=filter_expert,
++                kernel_key=kernel_key,
+             )
+         elif use_int4_w4a16: 
+             assert block_shape is not None, "int4_w4a16 need block_shape is not None"

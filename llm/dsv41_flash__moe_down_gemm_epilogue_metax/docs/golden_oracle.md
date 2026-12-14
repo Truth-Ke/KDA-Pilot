@@ -51,6 +51,25 @@ the deployed binary.
 The frozen `fast_vs_exact_rounding_*` vectors demonstrate a concrete case
 where the two modes produce different bf16 outputs (`0x4110` versus `0x4111`).
 
+**Deterministic fast-staged versus order-nondeterministic atomic.** The
+oracle's `fast` mode is *deterministic fast-staged*: fp32 accumulation in
+ascending `k`, then the scale and one cast. It does not model an atomic
+combine whose accumulation order varies between runs. `combine_fast_with_order`
+can sample an explicit order and shows that two orders can produce different
+fp32 accumulators; the final bf16 cast may or may not expose the difference.
+An atomic candidate is therefore only acceptable under a declared ULP bound and
+the model-QA gate, never under a bitwise-exact claim. The vendor request must
+say which fast design it implements.
+
+**Exact parity caveats.** The exact-mode bitwise claim is limited to finite
+values, the same bf16 `C`, ascending `k`, IEEE fp32 add/multiply without
+flush-to-zero/denormals-are-zero, and the measured static
+`moe_sum_reduce_kernel<1,6>` path. The `num_tokens <= 32` `torch.compile`
+path, the `topk == 2 && routed_scaling_factor == 1.0` `torch.add` path, the
+small-token kernel, and the general fallback kernels are outside the oracle's
+measured contract. NaN payloads, MACA FTZ/DAZ behavior, and the deployed
+`0.4.15+g28d5782` binary are Gate 2 probes, not oracle claims.
+
 ## 4. Weight contracts
 
 The deployed down GEMM passes `mul_routed_weight=True`, so the routed weight
@@ -70,16 +89,31 @@ not assume that a `topk_weights` argument is harmless.
 
 ## 5. Edge conditions covered
 
-- sentinel rows (`token < 0`) contribute nothing;
-- route order is ascending `k`; the sorted-row API enforces it;
-- the output must be zero-initialized before the combine; a nonzero entry is
-  rejected;
-- strided token-major and topk-major buffers produce the same result as the
-  contiguous buffer;
-- signed zero, bf16 subnormals, overflow to infinity, and NaN quieting are
-  implemented and tested;
-- the exact mode preserves the per-contribution bf16 value; the fast mode does
-  not.
+- **Deployed reducer versus candidate combine.** The deployed
+  `moe_sum_reduce` reads a contiguous `(M, topk, N)` buffer, sums all `topk`
+  slots in ascending `k`, and overwrites `out`. It has no sentinel skip, so a
+  filtered `-1` slot must already be zero in `C`. `deployed_reducer_contiguous`
+  models that contract and rejects a non-contiguous buffer.
+- **Candidate combine.** `combine_sorted_rows` skips rows with `token < 0` and
+  requires exactly `topk` unique `k` values in `[0, topk)` per token; a
+  duplicate or missing `k` is a routing error. `combine_token_major` models a
+  candidate accumulating combine; `accumulate=True` requires a zeroed output,
+  while `accumulate=False` models an overwriting combine.
+- **Weight application.** Contract A is the deployed C with the weight already
+  inside each contribution; non-unit or wrong-length weights are rejected.
+  Contract B requires the candidate's bf16 C values (a non-bf16 input is
+  rejected), applies flattened `topk_weights[token*topk + k]`, and is
+  fast-mode only. `topk_weights` is the flattened `(M*topk,)` tensor used by
+  the Triton kernel, not a 2-D indexing.
+- **Strided buffers.** The padded token-major/topk-major test is a
+  candidate-API model, not deployed reducer behavior. The deployed reducer
+  requires contiguous `(M, topk, N)` with `stride_token = topk*N` and
+  `stride_topk = N`; the 16-byte vector loads also assume an aligned base.
+- **Specials.** Signed zero, bf16 subnormals, overflow to infinity, and NaN
+  quieting are implemented and tested; NaN payload preservation and hardware
+  FTZ/DAZ are not claimed.
+- **Modes.** The exact mode preserves the per-contribution bf16 value; the
+  deterministic fast-staged mode does not.
 
 ## 6. What this oracle does NOT prove
 
