@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""Lint benchmark result JSONL for status and provenance discipline.
+"""Lint benchmark result JSONL for status, provenance, and event discipline.
 
 Rules:
 
   * every record carries ``measurement_status``, ``gate_status``, task, host,
     command, and versions;
-  * ``blocked`` records name their ``missing_item`` and carry no timing or
-    speedup field;
+  * the event must agree with the status: ``dry_run`` is ``cpu_only``,
+    ``blocked`` is ``blocked``, and provenance/result/summary/aggregate are
+    ``gpu_measured``;
+  * ``blocked`` records name their ``missing_item`` and carry no timing;
   * ``cpu_only`` records carry hashes and no timing or speedup field;
-  * ``gpu_measured`` records carry the physical GPU identity, PCI bus id,
-    UUID, idle-before/after state, and a measurement field.
+  * ``gpu_measured`` records carry the physical GPU id, PCI bus id, UUID, an
+    arch label, and an evidence class;
+  * a C500 measurement must be labelled ``non_deploy`` -- C500 is the test
+    host, never the C550 deployment target;
+  * event-specific payloads: provenance has idle-before but no timing; result
+    rows carry an id and a workload status (PASSED rows carry both sides and a
+    positive speedup, fallback rows are not headline); summary has both idle
+    states plus pass/total counts; aggregate has chunks, event/wall speedups,
+    a target, and a consistent ``meets_target``.
 
 ``--self-test`` mutates a valid record and requires every mutation to be
 rejected.
@@ -19,6 +28,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -33,6 +43,27 @@ COMMON_REQUIRED = (
 )
 VALID_STATUS = {"cpu_only", "blocked", "gpu_measured"}
 VALID_GATE = {"PASS", "PARTIAL", "BLOCKED", "NO-GO", "NO-CANDIDATE"}
+VALID_EVENT = {"dry_run", "blocked", "provenance", "result", "summary", "aggregate"}
+EVENT_STATUS = {
+    "dry_run": "cpu_only",
+    "blocked": "blocked",
+    "provenance": "gpu_measured",
+    "result": "gpu_measured",
+    "summary": "gpu_measured",
+    "aggregate": "gpu_measured",
+}
+VALID_EVIDENCE = {"deploy", "non_deploy", "unknown"}
+VALID_ARCH = {"C500", "C550", "unknown"}
+WORKLOAD_STATUS = {"PASSED", "INCORRECT", "ERROR", "TIMEOUT"}
+VERSION_KEYS = (
+    "python",
+    "torch",
+    "torch_cuda",
+    "triton",
+    "deep_gemm",
+    "maca",
+    "task_code_sha256",
+)
 TIMING_KEYS = {
     "speedup",
     "S_operator",
@@ -60,15 +91,180 @@ def _timing_fields(record: dict) -> list[str]:
     return found
 
 
+def _is_number(value) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _lint_measured_identity(record: dict) -> list[str]:
+    problems = []
+    physical = record.get("physical_gpu_id")
+    if isinstance(physical, bool) or not isinstance(physical, (int, str)):
+        problems.append("gpu_measured needs a physical_gpu_id")
+    elif str(physical).strip() == "":
+        problems.append("physical_gpu_id is empty")
+    pci = record.get("pci_bus_id")
+    if not isinstance(pci, str) or not PCI_RE.match(pci):
+        problems.append("gpu_measured needs a valid pci_bus_id")
+    uuid = record.get("gpu_uuid")
+    if not isinstance(uuid, str) or not UUID_RE.match(uuid):
+        problems.append("gpu_measured needs a valid gpu_uuid")
+    run_id = record.get("run_id")
+    if not isinstance(run_id, str) or not run_id.strip():
+        problems.append("gpu_measured needs a run_id")
+    code_sha = record.get("task_code_sha256")
+    if not isinstance(code_sha, str) or not re.match(r"^[0-9a-f]{64}$", code_sha):
+        problems.append("gpu_measured needs a task_code_sha256")
+    versions = record.get("versions")
+    if isinstance(versions, dict):
+        missing = [key for key in VERSION_KEYS if key not in versions]
+        if missing:
+            problems.append(f"measured versions missing {missing}")
+    arch = record.get("gpu_arch")
+    if arch not in VALID_ARCH:
+        problems.append(f"invalid gpu_arch {arch!r}")
+    evidence = record.get("evidence_class")
+    if evidence not in VALID_EVIDENCE:
+        problems.append(f"invalid evidence_class {evidence!r}")
+    if arch == "C500" and evidence != "non_deploy":
+        problems.append(
+            "C500 evidence must be labelled non_deploy "
+            f"(got {evidence!r}); it is not the C550 deployment target"
+        )
+    if evidence in {"non_deploy", "unknown"} and record.get("gate_status") == "PASS":
+        problems.append(
+            "non-deploy evidence cannot claim gate_status PASS; "
+            "use PARTIAL and label the host"
+        )
+    return problems
+
+
+def _lint_provenance(record: dict) -> list[str]:
+    problems = []
+    if not record.get("idle_before"):
+        problems.append("provenance missing idle_before")
+    for key in _timing_fields(record):
+        problems.append(f"provenance carries timing/speedup field {key!r}")
+    return problems
+
+
+def _lint_result(record: dict) -> list[str]:
+    problems = []
+    if not record.get("idle_before"):
+        problems.append("result record missing idle_before")
+    workload_id = record.get("id")
+    if not isinstance(workload_id, str) or not workload_id.strip():
+        problems.append("result record needs an id")
+    status = record.get("status")
+    if status not in WORKLOAD_STATUS:
+        problems.append(f"invalid workload status {status!r}")
+    headline = record.get("headline")
+    fallback = record.get("fallback")
+    if not isinstance(headline, bool):
+        problems.append("result record needs a boolean headline")
+    if not isinstance(fallback, bool):
+        problems.append("result record needs a boolean fallback")
+    if fallback is True and headline is True:
+        problems.append("fallback row must not be headline")
+    if status == "PASSED":
+        for key in ("baseline", "candidate"):
+            value = record.get(key)
+            if not isinstance(value, dict) or not _is_number(
+                value.get("median_us")
+            ):
+                problems.append(f"PASSED result needs {key}.median_us")
+        speedup = record.get("speedup")
+        if not _is_number(speedup) or speedup <= 0:
+            problems.append("PASSED result needs a finite positive speedup")
+    return problems
+
+
+def _lint_summary(record: dict) -> list[str]:
+    problems = []
+    if not record.get("idle_before"):
+        problems.append("summary missing idle_before")
+    if not record.get("idle_after"):
+        problems.append("summary missing idle_after")
+    headline = record.get("headline")
+    if not isinstance(headline, dict):
+        problems.append("summary needs a headline object")
+    passed = record.get("passed")
+    total = record.get("total")
+    if not (
+        isinstance(passed, int)
+        and not isinstance(passed, bool)
+        and isinstance(total, int)
+        and not isinstance(total, bool)
+        and 0 <= passed <= total
+    ):
+        problems.append("summary needs 0 <= passed <= total integers")
+    return problems
+
+
+def _lint_aggregate(record: dict) -> list[str]:
+    problems = []
+    if not record.get("idle_before"):
+        problems.append("aggregate missing idle_before")
+    if not record.get("idle_after"):
+        problems.append("aggregate missing idle_after")
+    chunks = record.get("chunks")
+    if not isinstance(chunks, list) or not chunks:
+        problems.append("aggregate needs a non-empty chunks list")
+    else:
+        for index, chunk in enumerate(chunks):
+            if not isinstance(chunk, dict):
+                problems.append(f"aggregate chunk[{index}] is not an object")
+                continue
+            if chunk.get("status") != "PASSED":
+                problems.append(f"aggregate chunk[{index}] is not PASSED")
+    event = record.get("aggregate_speedup_event")
+    wall = record.get("aggregate_speedup_wall")
+    target = record.get("target")
+    if not _is_number(event) or event <= 0:
+        problems.append("aggregate needs a finite positive event speedup")
+    if not _is_number(wall) or wall < 0:
+        problems.append("aggregate needs a finite non-negative wall speedup")
+    if not _is_number(target) or target <= 0:
+        problems.append("aggregate needs a finite positive target")
+    meets = record.get("meets_target")
+    if not isinstance(meets, bool):
+        problems.append("aggregate needs a boolean meets_target")
+    elif _is_number(wall) and _is_number(target) and meets != (wall >= target):
+        problems.append(
+            "aggregate meets_target does not match wall speedup vs target "
+            "(wall is the judging metric)"
+        )
+    return problems
+
+
+EVENT_LINTERS = {
+    "provenance": _lint_provenance,
+    "result": _lint_result,
+    "summary": _lint_summary,
+    "aggregate": _lint_aggregate,
+}
+
+
 def lint_record(record: dict) -> list[str]:
     problems = []
     for key in COMMON_REQUIRED:
         value = record.get(key)
         if value in (None, "", {}):
             problems.append(f"missing {key}")
+    event = record.get("event")
+    if event not in VALID_EVENT:
+        problems.append(f"invalid event {event!r}")
     status = record.get("measurement_status")
     if status not in VALID_STATUS:
         problems.append(f"invalid measurement_status {status!r}")
+    elif event in EVENT_STATUS and EVENT_STATUS[event] != status:
+        problems.append(
+            f"event {event!r} must carry measurement_status "
+            f"{EVENT_STATUS[event]!r}, got {status!r}"
+        )
     if record.get("gate_status") not in VALID_GATE:
         problems.append(f"invalid gate_status {record.get('gate_status')!r}")
     versions = record.get("versions")
@@ -76,34 +272,23 @@ def lint_record(record: dict) -> list[str]:
         problems.append("versions must be an object")
 
     if status == "blocked":
+        if not record.get("event") == "blocked":
+            problems.append("blocked status must use event 'blocked'")
         if not record.get("missing_item"):
             problems.append("blocked record must name missing_item")
         for key in _timing_fields(record):
             problems.append(f"blocked record carries timing/speedup field {key!r}")
     elif status == "cpu_only":
+        if not record.get("event") == "dry_run":
+            problems.append("cpu_only status must use event 'dry_run'")
         if not (record.get("workloads_sha256") or record.get("artifact_hashes")):
             problems.append("cpu_only record must carry workload or artifact hashes")
         for key in _timing_fields(record):
             problems.append(f"cpu_only record carries timing/speedup field {key!r}")
     elif status == "gpu_measured":
-        physical = record.get("physical_gpu_id")
-        if isinstance(physical, bool) or not isinstance(physical, (int, str)):
-            problems.append("gpu_measured needs a physical_gpu_id")
-        elif str(physical).strip() == "":
-            problems.append("physical_gpu_id is empty")
-        pci = record.get("pci_bus_id")
-        if not isinstance(pci, str) or not PCI_RE.match(pci):
-            problems.append("gpu_measured needs a valid pci_bus_id")
-        uuid = record.get("gpu_uuid")
-        if not isinstance(uuid, str) or not UUID_RE.match(uuid):
-            problems.append("gpu_measured needs a valid gpu_uuid")
-        for key in ("idle_before", "idle_after"):
-            if not record.get(key):
-                problems.append(f"gpu_measured missing {key}")
-        if not any(
-            key in record for key in ("speedup", "S_operator", "baseline", "candidate")
-        ):
-            problems.append("gpu_measured record has no measurement")
+        problems.extend(_lint_measured_identity(record))
+        if event in EVENT_LINTERS:
+            problems.extend(EVENT_LINTERS[event](record))
     return problems
 
 
@@ -126,6 +311,18 @@ def lint_file(path: Path) -> list[tuple[int, str]]:
     return problems
 
 
+def _valid_versions() -> dict:
+    return {
+        "python": "3.12.3",
+        "torch": "2.10.0+metax3.10.1.3",
+        "torch_cuda": "12.8",
+        "triton": "3.4.0",
+        "deep_gemm": "0.1.0",
+        "maca": "MACA 3.10.1.11",
+        "task_code_sha256": "d" * 64,
+    }
+
+
 def _valid_dry_run() -> dict:
     return {
         "event": "dry_run",
@@ -142,23 +339,71 @@ def _valid_dry_run() -> dict:
     }
 
 
-def _valid_gpu() -> dict:
+def _identity() -> dict:
     return {
-        "event": "result",
-        "measurement_status": "gpu_measured",
-        "gate_status": "PASS",
-        "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
-        "host": "host-a",
-        "command": "python3 bench/benchmark.py",
-        "versions": {"python": "3.12.3", "torch": "2.10"},
+        "run_id": "ab" * 16,
+        "task_code_sha256": "d" * 64,
         "physical_gpu_id": 7,
         "pci_bus_id": "0000:e4:00.0",
         "gpu_uuid": "GPU-47586373-e8d8-6161-b128-fd4d78a86b6b",
         "idle_before": {"compute_processes": []},
-        "idle_after": {"compute_processes": []},
+        "evidence_class": "deploy",
+        "gpu_arch": "C550",
+        "settings": {"num_trials": 7},
+    }
+
+
+def _base(event: str, gate: str) -> dict:
+    return {
+        "event": event,
+        "measurement_status": "gpu_measured",
+        "gate_status": gate,
+        "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+        "host": "host-a",
+        "command": "python3 bench/benchmark.py",
+        "versions": _valid_versions(),
+        **_identity(),
+    }
+
+
+def _valid_provenance() -> dict:
+    return _base("provenance", "PARTIAL")
+
+
+def _valid_gpu() -> dict:
+    return {
+        **_base("result", "PARTIAL"),
+        "id": "tail_lc131k_m1024_b512m",
+        "status": "PASSED",
+        "headline": True,
+        "fallback": False,
         "baseline": {"median_us": 100.0},
         "candidate": {"median_us": 50.0},
         "speedup": 2.0,
+    }
+
+
+def _valid_summary() -> dict:
+    return {
+        **_base("summary", "PASS"),
+        "idle_after": {"compute_processes": []},
+        "headline": {"headline_workloads": 1, "geomean_speedup": 2.0},
+        "passed": 1,
+        "total": 1,
+    }
+
+
+def _valid_aggregate() -> dict:
+    return {
+        **_base("aggregate", "PASS"),
+        "idle_after": {"compute_processes": []},
+        "chunks": [{"chunk_index": 0, "id": "c0", "status": "PASSED", "speedup": 2.0}],
+        "aggregate_speedup_event": 2.0,
+        "aggregate_speedup_wall": 2.1,
+        "target": 1.5,
+        "meets_target": True,
+        "work_model": {},
+        "plan": {},
     }
 
 
@@ -176,44 +421,98 @@ def self_test() -> int:
             print(f"FAIL {name}")
 
     dry = _valid_dry_run()
+    provenance = _valid_provenance()
     gpu = _valid_gpu()
+    summary = _valid_summary()
+    aggregate = _valid_aggregate()
     check("valid_dry_run", not lint_record(dry))
+    check("valid_provenance", not lint_record(provenance))
     check("valid_gpu_measured", not lint_record(gpu))
+    check("valid_summary", not lint_record(summary))
+    check("valid_aggregate", not lint_record(aggregate))
 
     mutations = []
 
-    def add(name, mutate):
-        record = copy.deepcopy(dry)
+    def add(name, record, mutate):
+        record = copy.deepcopy(record)
         mutate(record)
         mutations.append((name, record))
 
-    add("missing_command", lambda r: r.pop("command"))
-    add("missing_host", lambda r: r.pop("host"))
-    add("missing_versions", lambda r: r.pop("versions"))
+    add("missing_command", dry, lambda r: r.pop("command"))
+    add("missing_host", dry, lambda r: r.pop("host"))
+    add("missing_versions", dry, lambda r: r.pop("versions"))
     add(
         "blocked_without_missing_item",
-        lambda r: (r.__setitem__("measurement_status", "blocked"), r.pop("missing_item")),
+        dry,
+        lambda r: (
+            r.__setitem__("measurement_status", "blocked"),
+            r.__setitem__("event", "blocked"),
+            r.pop("missing_item"),
+        ),
     )
-    add("cpu_only_with_speedup", lambda r: r.__setitem__("speedup", 1.5))
-    add("cpu_only_with_latency", lambda r: r.__setitem__("wall_us", 12.0))
-    add("bad_status", lambda r: r.__setitem__("measurement_status", "maybe"))
-    add("bad_gate", lambda r: r.__setitem__("gate_status", "DONE"))
+    add("cpu_only_with_speedup", dry, lambda r: r.__setitem__("speedup", 1.5))
+    add("cpu_only_with_latency", dry, lambda r: r.__setitem__("wall_us", 12.0))
+    add("bad_status", dry, lambda r: r.__setitem__("measurement_status", "maybe"))
+    add("bad_gate", dry, lambda r: r.__setitem__("gate_status", "DONE"))
+    add("bad_event", dry, lambda r: r.__setitem__("event", "measurement"))
+    add("dry_run_wrong_status", dry, lambda r: r.__setitem__("measurement_status", "gpu_measured"))
+
+    add("provenance_with_speedup", provenance, lambda r: r.__setitem__("speedup", 2.0))
+    add("provenance_missing_arch", provenance, lambda r: r.pop("gpu_arch"))
+    add("provenance_missing_idle", provenance, lambda r: r.pop("idle_before"))
+    add(
+        "c500_labelled_deploy",
+        provenance,
+        lambda r: (r.__setitem__("gpu_arch", "C500"), r.__setitem__("evidence_class", "deploy")),
+    )
+    add("bad_evidence_class", provenance, lambda r: r.__setitem__("evidence_class", "official"))
+    add(
+        "c500_non_deploy_gate_pass",
+        _valid_summary(),
+        lambda r: (
+            r.__setitem__("gpu_arch", "C500"),
+            r.__setitem__("evidence_class", "non_deploy"),
+        ),
+    )
+
+    add("result_missing_id", gpu, lambda r: r.pop("id"))
+    add("result_bad_status", gpu, lambda r: r.__setitem__("status", "DONE"))
+    add("result_missing_baseline", gpu, lambda r: r.pop("baseline"))
+    add("result_zero_speedup", gpu, lambda r: r.__setitem__("speedup", 0.0))
+    add("result_fallback_headline", gpu, lambda r: r.__setitem__("fallback", True))
+    add("result_missing_pci", gpu, lambda r: r.pop("pci_bus_id"))
+    add("result_missing_uuid", gpu, lambda r: r.pop("gpu_uuid"))
+    add("result_missing_run_id", gpu, lambda r: r.pop("run_id"))
+    add("result_missing_idle", gpu, lambda r: r.pop("idle_before"))
+
+    add("summary_missing_idle_after", summary, lambda r: r.pop("idle_after"))
+    add("summary_bad_counts", summary, lambda r: r.__setitem__("passed", 3))
+    add("summary_missing_headline", summary, lambda r: r.pop("headline"))
+
+    add("aggregate_missing_chunks", aggregate, lambda r: r.pop("chunks"))
+    add("aggregate_empty_chunks", aggregate, lambda r: r.__setitem__("chunks", []))
+    add(
+        "aggregate_chunk_not_passed",
+        aggregate,
+        lambda r: r["chunks"][0].__setitem__("status", "INCORRECT"),
+    )
+    add("aggregate_missing_idle_after", aggregate, lambda r: r.pop("idle_after"))
+    add("aggregate_zero_target", aggregate, lambda r: r.__setitem__("target", 0.0))
+    add(
+        "aggregate_inconsistent_meets",
+        aggregate,
+        lambda r: r.__setitem__("meets_target", False),
+    )
+    add(
+        "aggregate_event_passes_wall_fails",
+        aggregate,
+        lambda r: r.__setitem__("aggregate_speedup_wall", 0.5),
+    )
+    add("aggregate_no_event_speedup", aggregate, lambda r: r.pop("aggregate_speedup_event"))
 
     blocked = copy.deepcopy(gpu)
     blocked["measurement_status"] = "blocked"
     mutations.append(("blocked_with_speedup", blocked))
-
-    bad_gpu = copy.deepcopy(gpu)
-    bad_gpu["physical_gpu_id"] = ""
-    mutations.append(("fabricated_empty_gpu_id", bad_gpu))
-
-    bad_pci = copy.deepcopy(gpu)
-    bad_pci["pci_bus_id"] = "fake-bus"
-    mutations.append(("fabricated_pci", bad_pci))
-
-    bad_uuid = copy.deepcopy(gpu)
-    bad_uuid["gpu_uuid"] = "GPU-not-a-real-uuid-format"
-    mutations.append(("fabricated_uuid", bad_uuid))
 
     for name, record in mutations:
         check(f"reject_{name}", bool(lint_record(record)))

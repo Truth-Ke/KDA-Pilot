@@ -141,6 +141,11 @@ def _pre_window_contract(rows):
             int(shapes["rows"]), int(shapes["lc_min"]), int(shapes["lc_max"])
         )
         starts, ends = index.window_vectors(lens)
+        if not (len(starts) == len(ends) == len(lens)):
+            raise ValueError(
+                f"window vector length mismatch for {row['id']}: "
+                f"rows={len(lens)} starts={len(starts)} ends={len(ends)}"
+            )
         table.append(
             {
                 "id": row["id"],
@@ -240,7 +245,7 @@ def _pre_record(args, *, measurement_status, missing_item, error=None):
         record["ok"] = False
         record["error"] = error
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("a", encoding="utf-8") as handle:
+    with args.out.open("w", encoding="utf-8") as handle:
         handle.write(json.dumps(record) + "\n")
     return record
 
@@ -331,7 +336,17 @@ _PREFLIGHT = _preflight()
 if _PREFLIGHT is not None:
     raise SystemExit(_PREFLIGHT)
 
-import torch
+try:
+    import torch
+except BaseException as _torch_import_exc:  # noqa: BLE001 - record the failure
+    _torch_args = _pre_args()
+    _pre_record(
+        _torch_args,
+        measurement_status="blocked",
+        missing_item="torch import probe (MACA stack)",
+        error=f"{type(_torch_import_exc).__name__}: {_torch_import_exc}",
+    )
+    raise SystemExit(2)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -400,6 +415,7 @@ def _stable_u16(text: str) -> int:
 # --- MetaX additions (see docs/benchmark_method.md for the full delta) ---
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metax_gate  # noqa: E402
+import result_schema  # noqa: E402
 
 
 def _poison_self_test() -> None:
@@ -617,15 +633,33 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         baseline_fn()
         candidate_fn()
         torch.cuda.synchronize()
+        total_rows = int(baseline_outputs.shape[0])
+        compare_rows = total_rows if args.correctness_rows <= 0 else min(
+            total_rows, args.correctness_rows
+        )
+        if compare_rows < total_rows:
+            # Deterministic row-prefix sample. Timing always covers every row;
+            # only the CPU per-cell comparator is bounded. The aggregate driver
+            # declares its sample size in the aggregate record.
+            compare_baseline = baseline_outputs[:compare_rows]
+            compare_candidate = candidate_outputs[:compare_rows]
+        else:
+            compare_baseline = baseline_outputs
+            compare_candidate = candidate_outputs
         correctness = compare(
-            workload, baseline_outputs, candidate_outputs, tolerance
+            workload, compare_baseline, compare_candidate, tolerance
         )
         if not correctness.get("ok", False):
             return {
                 "id": workload_id,
                 "status": "INCORRECT",
-                "workload": workload,
+                "production": bool(workload.get("production", True)),
+                "headline": bool(workload.get("headline", False)),
+                "fallback": bool(workload.get("fallback", False)),
+                "workload": result_schema.public_workload(workload),
                 "correctness": correctness,
+                "correctness_rows": compare_rows,
+                "rows": total_rows,
             }
 
         for _ in range(args.warmup_runs):
@@ -680,12 +714,16 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "id": workload_id,
         "status": "PASSED",
         "production": bool(workload.get("production", True)),
-        "workload": workload,
+        "headline": bool(workload.get("headline", False)),
+        "fallback": bool(workload.get("fallback", False)),
+        "workload": result_schema.public_workload(workload),
         "baseline": _stats_dict(baseline),
         "candidate": _stats_dict(candidate),
         "baseline_wall_us": baseline_wall_samples,
         "candidate_wall_us": candidate_wall_samples,
         "speedup": speedup,
+        "correctness_rows": compare_rows,
+        "rows": total_rows,
     }
 
 
@@ -702,7 +740,10 @@ def _worker_main(
             {
                 "id": workload.get("id") or workload.get("name") or "<unknown>",
                 "status": "ERROR",
-                "workload": workload,
+                "production": bool(workload.get("production", True)),
+                "headline": bool(workload.get("headline", False)),
+                "fallback": bool(workload.get("fallback", False)),
+                "workload": result_schema.public_workload(workload),
                 "error": traceback.format_exc(),
             }
         )
@@ -713,25 +754,28 @@ def _run_isolated(workload: dict[str, Any], args: argparse.Namespace) -> dict[st
     result_queue = ctx.Queue()
     proc = ctx.Process(target=_worker_main, args=(workload, vars(args), result_queue))
     proc.start()
-    proc.join(args.timeout_seconds)
-    if proc.is_alive():
+    workload_id = workload.get("id") or workload.get("name") or "<unknown>"
+    # Read the queue before joining: a worker cannot exit until its feeder
+    # thread flushes, and joining first can deadlock on a large payload.
+    try:
+        result = result_queue.get(timeout=args.timeout_seconds)
+    except queue.Empty:
         proc.terminate()
         proc.join(10)
         return {
-            "id": workload.get("id") or workload.get("name") or "<unknown>",
+            "id": workload_id,
             "status": "TIMEOUT",
-            "workload": workload,
+            "production": bool(workload.get("production", True)),
+            "headline": bool(workload.get("headline", False)),
+            "fallback": bool(workload.get("fallback", False)),
+            "workload": result_schema.public_workload(workload),
             "timeout_seconds": args.timeout_seconds,
         }
-    try:
-        return result_queue.get_nowait()
-    except queue.Empty:
-        return {
-            "id": workload.get("id") or workload.get("name") or "<unknown>",
-            "status": "ERROR",
-            "workload": workload,
-            "error": f"worker exited with code {proc.exitcode} and returned no result",
-        }
+    proc.join(10)
+    if proc.is_alive():
+        proc.terminate()
+        proc.join(5)
+    return result
 
 
 def _gpu_name() -> str:
@@ -749,17 +793,113 @@ def _device_smi() -> str:
         return f"unavailable: {exc}"
 
 
+def _pkg_version(name: str) -> str:
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+        return version(name)
+    except (PackageNotFoundError, ValueError, OSError):
+        return "unavailable"
+
+
+def _smi_versions() -> dict[str, str]:
+    """Read MACA, kernel-driver, and mx-smi versions from the platform tool."""
+    import re
+
+    try:
+        output = subprocess.check_output(
+            ["mx-smi"], text=True, stderr=subprocess.STDOUT, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {
+            "maca": f"unavailable: {exc}",
+            "driver": "unavailable",
+            "mx_smi": "unavailable",
+        }
+    found = {}
+    for key, pattern in (
+        ("maca", r"MACA Version:\s*(\S+)"),
+        ("driver", r"Kernel Mode Driver Version:\s*(\S+)"),
+        ("mx_smi", r"MX-SMI\s+(\d+(?:\.\d+)*)"),
+    ):
+        match = re.search(pattern, output)
+        found[key] = match.group(1) if match else "unavailable"
+    return found
+
+
+def _smi_listing() -> str:
+    try:
+        return subprocess.check_output(
+            ["mx-smi", "-L"], text=True, stderr=subprocess.STDOUT, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"mx-smi -L failed: {exc}") from exc
+
+
+def _probe_pci_bus_id(physical_id: int, listing: str) -> str:
+    return result_schema.pci_bus_id_from_listing(listing, physical_id)
+
+
+def _probe_gpu_uuid(physical_id: int, listing: str) -> str:
+    """Prefer the torch-reported UUID; fall back to the platform listing.
+
+    Both are read from the machine; nothing is synthesized. If neither source
+    yields exactly one well-formed UUID for the assigned device, the run is
+    blocked rather than guessed.
+    """
+    props = torch.cuda.get_device_properties(0)
+    text = str(getattr(props, "uuid", ""))
+    if result_schema.UUID_RE.match(text):
+        return text
+    return result_schema.uuid_from_listing(listing, physical_id)
+
+
+def _evidence_class(gpu_name: str) -> str:
+    override = os.environ.get("KDA_EVIDENCE_CLASS")
+    if override:
+        return override
+    upper = (gpu_name or "").upper()
+    if "C550" in upper:
+        return "deploy"
+    if "C500" in upper:
+        return "non_deploy"
+    return "unknown"
+
+
+def _gpu_arch(gpu_name: str) -> str:
+    upper = (gpu_name or "").upper()
+    if "C550" in upper:
+        return "C550"
+    if "C500" in upper:
+        return "C500"
+    return "unknown"
+
+
 def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        **metax_gate.run_identity(ROOT),
-        "task_dir": str(ROOT),
-        "command": " ".join(sys.argv),
-        "python": sys.version,
-        "platform": platform.platform(),
+    identity = metax_gate.run_identity(ROOT)
+    gpu_name = _gpu_name()
+    versions = {
+        "python": platform.python_version(),
         "torch": torch.__version__,
         "torch_cuda": torch.version.cuda,
+        "triton": _pkg_version("triton"),
+        "deep_gemm": _pkg_version("deep_gemm"),
+        **_smi_versions(),
+        "task_code_sha256": identity.get("task_code_sha256"),
+    }
+    return {
+        **identity,
+        "measurement_status": "gpu_measured",
+        "gate_status": "PARTIAL",
+        "task": result_schema.TASK,
+        "host": platform.node(),
+        "command": " ".join(sys.argv),
+        "versions": versions,
+        "gpu_arch": _gpu_arch(gpu_name),
+        "evidence_class": _evidence_class(gpu_name),
+        "task_dir": str(ROOT),
+        "platform": platform.platform(),
         "cuda_available": torch.cuda.is_available(),
-        "gpu": _gpu_name(),
+        "gpu": gpu_name,
         "smi_tool": "mx-smi",
         "device_smi_before": _device_smi(),
         "workload_count": len(workloads),
@@ -775,19 +915,25 @@ def _provenance(args: argparse.Namespace, workloads: list[dict[str, Any]]) -> di
             "target_sample_us": args.target_sample_us,
             "timeout_seconds": args.timeout_seconds,
             "isolated": args.isolated,
+            "correctness_rows": args.correctness_rows,
         },
     }
 
 
 def _headline(results: list[dict[str, Any]]) -> dict[str, Any]:
     passed = [r for r in results if r.get("status") == "PASSED"]
-    production = [r for r in passed if r.get("production", True)]
-    speedups = [float(r["speedup"]) for r in production if float(r["speedup"]) > 0]
+    headline_rows = [r for r in passed if r.get("headline") is True]
+    if not headline_rows:
+        headline_rows = [
+            r for r in passed
+            if r.get("production", True) and r.get("fallback") is not True
+        ]
+    speedups = [float(r["speedup"]) for r in headline_rows if float(r["speedup"]) > 0]
     if not speedups:
-        return {"production_workloads": len(production), "geomean_speedup": None}
+        return {"headline_workloads": len(headline_rows), "geomean_speedup": None}
     log_mean = sum(math.log(x) for x in speedups) / len(speedups)
     return {
-        "production_workloads": len(production),
+        "headline_workloads": len(headline_rows),
         "geomean_speedup": math.exp(log_mean),
         "arithmetic_mean_speedup": statistics.mean(speedups),
         "min_speedup": min(speedups),
@@ -821,6 +967,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--inner-iterations-max", type=int, default=4096)
     parser.add_argument("--target-sample-us", type=float, default=1000.0)
     parser.add_argument("--timeout-seconds", type=int, default=600)
+    parser.add_argument(
+        "--correctness-rows",
+        type=int,
+        default=0,
+        help=(
+            "compare only the first N rows per trial (0 = all rows); timing "
+            "always covers every row. Used by the aggregate driver, whose "
+            "8,368-row chunks would otherwise exceed the CPU comparator budget."
+        ),
+    )
     parser.add_argument("--atol", type=float, default=1e-2)
     parser.add_argument("--rtol", type=float, default=1e-2)
     parser.add_argument("--no-isolated", dest="isolated", action="store_false")
@@ -830,8 +986,24 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if not torch.cuda.is_available():
-        raise SystemExit("CUDA is required for this benchmark")
+    try:
+        cuda_available = torch.cuda.is_available()
+    except BaseException as exc:  # noqa: BLE001 - a broken stack must block
+        _pre_record(
+            args,
+            measurement_status="blocked",
+            missing_item="torch CUDA probe (MACA stack)",
+            error=f"{type(exc).__name__}: {exc}",
+        )
+        return 2
+    if not cuda_available:
+        _pre_record(
+            args,
+            measurement_status="blocked",
+            missing_item="torch reports CUDA unavailable",
+            error="CUDA is required for this benchmark",
+        )
+        return 2
     workloads = _load_workloads(args.workloads, args.only)
     if not workloads:
         raise SystemExit(f"no workloads selected from {args.workloads}")
@@ -839,24 +1011,45 @@ def main() -> int:
     physical_id = metax_gate.assert_device_identity()
     if torch.cuda.device_count() != 1 or torch.device(args.device) != torch.device("cuda:0"):
         raise SystemExit("Pin one physical GPU and run the MetaX benchmark on logical cuda:0")
+    try:
+        listing = _smi_listing()
+        pci_bus_id = _probe_pci_bus_id(physical_id, listing)
+    except ValueError as exc:
+        _pre_record(
+            args,
+            measurement_status="blocked",
+            missing_item="PCI bus id probe (mx-smi -L)",
+            error=str(exc),
+        )
+        return 2
+    try:
+        gpu_uuid = _probe_gpu_uuid(physical_id, listing)
+    except ValueError as exc:
+        _pre_record(
+            args,
+            measurement_status="blocked",
+            missing_item="GPU UUID probe (torch device properties or mx-smi -L)",
+            error=str(exc),
+        )
+        return 2
     idle_before = metax_gate.assert_idle(physical_id, "start")
     _poison_self_test()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     provenance = _provenance(args, workloads)
     provenance["physical_gpu_id"] = physical_id
-    gpu_uuid = getattr(torch.cuda.get_device_properties(0), "uuid", None)
-    provenance["gpu_uuid"] = str(gpu_uuid) if gpu_uuid is not None else None
+    provenance["pci_bus_id"] = pci_bus_id
+    provenance["gpu_uuid"] = gpu_uuid
     provenance["idle_before"] = idle_before
     results: list[dict[str, Any]] = []
     with args.out.open("w") as f:
-        f.write(json.dumps({"event": "provenance", **provenance}) + "\n")
+        f.write(json.dumps(result_schema.provenance_record(provenance)) + "\n")
         for workload in workloads:
             workload_id = workload.get("id") or workload.get("name") or workload.get("function")
             print(f"== workload {workload_id} ==", flush=True)
             result = _run_isolated(workload, args) if args.isolated else _run_one_workload(workload, args)
             results.append(result)
-            f.write(json.dumps({"event": "result", **result}) + "\n")
+            f.write(json.dumps(result_schema.result_record(provenance, result)) + "\n")
             f.flush()
             if result.get("status") == "PASSED":
                 print(
@@ -868,14 +1061,15 @@ def main() -> int:
             else:
                 print(f"{result.get('status')} {result.get('error') or result.get('correctness')}", flush=True)
 
-        summary = {
-            "event": "summary",
-            "headline": _headline(results),
-            "passed": sum(r.get("status") == "PASSED" for r in results),
-            "total": len(results),
-            "device_smi_after": _device_smi(),
-            "idle_after": metax_gate.assert_idle(physical_id, "end"),
-        }
+        idle_after = metax_gate.assert_idle(physical_id, "end")
+        summary = result_schema.summary_record(
+            provenance,
+            headline=_headline(results),
+            passed=sum(r.get("status") == "PASSED" for r in results),
+            total=len(results),
+            idle_after=idle_after,
+        )
+        summary["device_smi_after"] = _device_smi()
         f.write(json.dumps(summary) + "\n")
 
     print(json.dumps(summary, indent=2))

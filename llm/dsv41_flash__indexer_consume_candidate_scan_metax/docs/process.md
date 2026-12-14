@@ -452,3 +452,143 @@ and the deployed `index_logits.py` source for the window/width contract; no new
 wiki query was needed because the remaining route-specific inventory (MCTlass
 on MACA 3.10.0.10) still requires the coordinator container window, and no
 per-row event/wall measurement exists while the GPU is blocked.
+
+---
+
+# Round 4 (2026-12-14 17:50–18:10) — Gate 1 harness executable on C500 (NON-DEPLOY)
+
+Round contract: BS-3 (serialization/queue), BS-4 (measured record schema,
+PCI/UUID, linter), BS-5 (pre-bound timed path), MG-1 (executable aggregate),
+then a C500 NON-DEPLOY harness smoke on an idle GPU. Formal C550 Gate 1/2/3
+remain blocked; the C500 test host is a separate, non-deploy environment.
+
+## Implementation
+
+- `bench/result_schema.py` (new, stdlib): `public_workload` sanitizer (drops
+  every `_`-prefixed key, including `_generated_case`), block-wise `mx-smi -L`
+  parser for PCI/UUID, `common_fields`, `provenance_record`, `result_record`,
+  `summary_record`, `aggregate_record`. Gate PASS requires deployment-class
+  evidence; C500/unknown stays PARTIAL.
+- `bench/benchmark.py`: sanitizes every INCORRECT/PASSED/ERROR/TIMEOUT payload;
+  reads the isolated queue before joining and terminates on timeout; probes
+  `mx-smi -L` before timing (missing/ambiguous PCI or UUID writes a blocked
+  record and exits 2); writes provenance/result/summary through
+  `result_schema`; `versions` now carries python/torch/torch_cuda/triton/
+  deep_gemm/MACA/driver/mx-smi/task_code_sha256; `_headline` prefers
+  `headline:true` rows and excludes fallback; dry-run writes one line (mode
+  `w`); window contract asserts vector lengths; `--correctness-rows N`
+  (default 0 = all) bounds the CPU comparator sample while timing covers all
+  rows.
+- `solution/candidate_scores.py`: validation factored into
+  `_prepare_candidate_call`; new `make_candidate_launcher` validates once and
+  returns a zero-argument kernel closure.
+- `bench/adapter.py`: `_bind_deployed` imports the wheel, inspects
+  `max_seqlen_k` once, fixes kwargs, accepts `shape[1] >= width` and slices;
+  `make_case` binds the baseline closure and the candidate launcher once;
+  `call_baseline`/`call_candidate` are single closure calls. Dispatch counters
+  now require eligible calls for eligible rows and fallback calls (and no
+  eligible call) for fallback rows.
+- `bench/aggregate_consume.py`: `chunk_workloads` (16 rows: 15×8,368 + 5,552;
+  13 eligible; 105,968 eligible rows; `lc_min=start+1`, `lc_max=end`,
+  `candidate_width=n_blocks*8`, `n_blocks<=2048`), `--plan PATH`, and `--run`
+  which executes each chunk through `bench/benchmark.py --only ...` and writes
+  one `event="aggregate"` record. Wall is the judging metric; event is
+  explanatory. Self-test grew from 15 to 28 checks.
+- `scripts/check_results.py`: event-specific schemas for provenance/result/
+  summary/aggregate plus dry-run/blocked; measured identity requires run_id,
+  task_code_sha256, physical id, PCI, UUID, arch, evidence class, and the
+  version set; C500 must be `non_deploy`; non-deploy evidence cannot claim
+  gate PASS; aggregate `meets_target` must match wall vs target. Self-test
+  grew from 14 to 42 checks.
+- `scripts/epilogue_probe.py` (new, GPU diagnostic, NON-DEPLOY): separates
+  kernel-vs-plan agreement from wheel-vs-exact-math agreement.
+- New tests: `bench/test_result_schema.py` (23 checks),
+  `bench/test_timed_path.py` (20 static AST checks).
+
+## Local CPU verification (WSL, Python 3.12.3)
+
+```
+bench/correctness.py 22/22; test_contract 9/9; test_candidate_index 14/14;
+l2_working_set 19/19; validate_workloads 15/15; compare_selected 7/7;
+aggregate_consume 28/28; route audit 18/18 + PASS; check_results 42/42;
+test_result_schema 23/23; test_timed_path 20/20.
+bench/benchmark.py --dry-run --out bench/results.jsonl -> exit 0, 1 line,
+  lint PASS, sha256 3f8f14fa0324972d81a3fb1f28d8f58b2f7f7294a242b224abd5159999aa994f.
+blocked preflight (no KDA slot) -> exit 2, event=blocked, lint PASS.
+```
+
+## C500 staging and CPU suite
+
+Probed the host read-only first: `mx-smi -L` returned the per-line form
+`GPU#0 MXC500 0000:08:00.0 Available (UUID: GPU-…)`; `mx-smi` reported MACA
+3.10.1.11 / driver 2.15.9 / mx-smi 3.100.0; torch 2.10.0+metax3.10.1.3,
+triton 3.6.0+metax3.10.1.3, deep_gemm 0.5.0+maca3.10.1.1; all 8 GPUs
+Available, 0 %, 864/65536 MiB, no compute processes. The block parser was
+checked against that exact line and a real-form test was added.
+
+Staging used the documented tar pipe (excluding `.humanize/.git/runs/
+__pycache__/*.pyc`); `md5sum` of `bench/result_schema.py`, `bench/benchmark.py`,
+and `bench/aggregate_consume.py` matched on both sides. In the container
+(`/opt/conda/bin/python -I`) the same suite passed: 22/22, 9/9, 14/14, 19/19,
+15/15, 7/7, 28/28, 18/18, route PASS, 42/42, 23/23, 20/20; dry-run exit 0 and
+lint PASS.
+
+## GPU smoke (GPU 7, NON-DEPLOY)
+
+Identity: `KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=7 REMOTE_GPU_ID=7
+CUDA_VISIBLE_DEVICES=7 MACA_VISIBLE_DEVICES=7 KDA_EVIDENCE_CLASS=non_deploy`.
+GPU 7 was idle before/after (0 %, 864 MiB, no foreign process); only this
+task's own processes were started and stopped.
+
+1. First eligible smoke (`edge_partial_newest_block`, 7 trials) returned
+   INCORRECT: candidate `717.2775` vs reference `698.5613`; `max_abs` 911.1,
+   179,326/1,048,360 valid cells outside `0.15 / 1e-3`; eligible dispatch
+   counter 1, fallback 0; records serialized. This exposed a semantic
+   question, so a diagnostic was run before recording any conclusion.
+
+2. Diagnostic on 8 exact cells of row 0:
+
+```
+quad_tf32=True  max_abs=818.4 tol_fail=187881
+quad_tf32=False max_abs=677.6 tol_fail=140906
+m=0 exact=-7754.938 baseline=-7763.327 cand_tf32=-7757.923 cand_plain=-7754.937
+m=7 exact=-4106.452 baseline=-4111.171 cand_tf32=-4081.630 cand_plain=-4106.446
+```
+
+   `cand_plain` matches exact fp32; the planned TF32 epilogue matches its
+   emulation; the installed baseline differs from both. A reproducible probe
+   (`scripts/epilogue_probe.py`) then measured: candidate TF32 vs its
+   emulation 0.00357; candidate plain vs exact 0.00843; **installed baseline
+   vs exact 76.07** (8 cells; full-row baseline vs plain 664.0). Decision: the
+   C500 wheel's epilogue is a different low-precision reduction and cannot be
+   the correctness oracle; the provisional tolerance is below that wheel's
+   own spread on synthetic data. No candidate-kernel failure is claimed.
+
+3. Fallback measured smoke (`fallback_8k_tail_lc8384`,
+   `--correctness-rows 256 --num-trials 3`): **PASSED**, baseline median
+   1,044.992 us, candidate median 6,191.616 us (fallback arm = deployed +
+   gather; speedup 0.1688, excluded from headline, not a candidate claim).
+   Records lint clean with real PCI/UUID/idle and `evidence_class=non_deploy`.
+
+4. The eligible smoke was rerun after the record-schema patch so the
+   INCORRECT evidence is lint clean (still INCORRECT, no timing written).
+   `aggregate_consume.py --run` was **not** executed: every eligible chunk
+   would fail the correctness gate, and the runner refuses failed chunks. The
+   aggregate path stays implemented + CPU-tested, not measured.
+
+Evidence fetched into `runs/c500_smoke/` and hashed:
+`idx01_c500_epilogue.json` `2fb40067…`, `idx01_c500_smoke_fallback.jsonl`
+`51eb2707…`, `idx01_c500_smoke1.jsonl` `cf837ed3…`,
+`idx01_c500_smoke1.log` `c35f5a96…`.
+
+## Decisions and negatives
+
+- C500 evidence is NON-DEPLOY only; every record carries `evidence_class =
+  non_deploy`, `gpu_arch = C500`, `gate_status` at most PARTIAL. The linter
+  enforces this.
+- The eligible-side A/B is INCORRECT on C500 because the wheel's epilogue is
+  not the planned semantics; the tolerance must be re-derived from
+  `E_baseline_oracle` on the deployment wheel. This is a new blocking item for
+  formal Gate 1 correctness, not a reason to change the kernel blind.
+- No C550 container/service action, no unassigned GPU, no fabricated
+  benchmark/GPU-id/activation evidence.

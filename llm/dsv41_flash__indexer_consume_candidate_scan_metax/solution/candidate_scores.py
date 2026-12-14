@@ -109,7 +109,7 @@ def _candidate_kernel(
     tl.store(OUT + row * width + m, score, mask=mmask)
 
 
-def candidate_scores_int8(
+def _prepare_candidate_call(
     q: torch.Tensor,
     w: torch.Tensor,
     k_payload: torch.Tensor,
@@ -117,18 +117,14 @@ def candidate_scores_int8(
     blocks: torch.Tensor,
     lens: torch.Tensor,
     lc: int,
-    out: torch.Tensor | None = None,
-    *,
-    block_size: int = 8,
-    bn: int = 64,
-    quad_tf32: bool = True,
-    num_warps: int = 4,
-) -> torch.Tensor:
-    """Score only the published candidate columns; returns fp32 [rows, 8n].
+    out: torch.Tensor | None,
+    block_size: int,
+) -> tuple[int, int, int, torch.Tensor]:
+    """Validate one operand set; return (rows, n, width, out).
 
-    The caller must have applied the eligibility guard; this wrapper rejects an
-    ineligible ``lc`` or a malformed operand set with ``ValueError`` so the
-    integration can fall back to the deployed path.
+    Validation is deliberately separate from the kernel launch so that the
+    benchmark can bind a launcher once and never re-validate inside its timed
+    loop. Any contract violation raises ``ValueError``.
     """
     if blocks.dim() != 2:
         raise ValueError(f"blocks must be 2-D, got shape {tuple(blocks.shape)}")
@@ -181,13 +177,39 @@ def candidate_scores_int8(
             "out": str(out.device),
         },
     )
-    if rows == 0 or width == 0:
-        return out
-
     validate_request_length(lc, k_payload.shape[0])
     reason = candidate_fallback_reason(lc, block_size, n, 1)
     if reason is not None:
         raise ValueError(f"candidate path not eligible: {reason}")
+    return rows, n, width, out
+
+
+def candidate_scores_int8(
+    q: torch.Tensor,
+    w: torch.Tensor,
+    k_payload: torch.Tensor,
+    k_scale: torch.Tensor,
+    blocks: torch.Tensor,
+    lens: torch.Tensor,
+    lc: int,
+    out: torch.Tensor | None = None,
+    *,
+    block_size: int = 8,
+    bn: int = 64,
+    quad_tf32: bool = True,
+    num_warps: int = 4,
+) -> torch.Tensor:
+    """Score only the published candidate columns; returns fp32 [rows, 8n].
+
+    The caller must have applied the eligibility guard; this wrapper rejects an
+    ineligible ``lc`` or a malformed operand set with ``ValueError`` so the
+    integration can fall back to the deployed path.
+    """
+    rows, n, width, out = _prepare_candidate_call(
+        q, w, k_payload, k_scale, blocks, lens, lc, out, block_size
+    )
+    if rows == 0 or width == 0:
+        return out
     _candidate_kernel[(rows, triton.cdiv(width, bn))](
         q, w, k_payload, k_scale, blocks, lens, out,
         width, n, lc, k_payload.shape[0],
@@ -195,3 +217,44 @@ def candidate_scores_int8(
         num_warps=num_warps,
     )
     return out
+
+
+def make_candidate_launcher(
+    q: torch.Tensor,
+    w: torch.Tensor,
+    k_payload: torch.Tensor,
+    k_scale: torch.Tensor,
+    blocks: torch.Tensor,
+    lens: torch.Tensor,
+    lc: int,
+    out: torch.Tensor,
+    *,
+    block_size: int = 8,
+    bn: int = 64,
+    quad_tf32: bool = True,
+    num_warps: int = 4,
+):
+    """Validate once and return a zero-argument launch closure.
+
+    This is the benchmark entry point: the timed loop calls the closure, so no
+    dtype/shape/device/eligibility validation runs per launch.
+    """
+    if out is None:
+        raise ValueError("make_candidate_launcher needs an explicit out buffer")
+    rows, n, width, out = _prepare_candidate_call(
+        q, w, k_payload, k_scale, blocks, lens, lc, out, block_size
+    )
+    if rows == 0 or width == 0:
+        return lambda: None
+    grid = (rows, triton.cdiv(width, bn))
+    kcols = k_payload.shape[0]
+
+    def launch() -> None:
+        _candidate_kernel[grid](
+            q, w, k_payload, k_scale, blocks, lens, out,
+            width, n, lc, kcols,
+            H=32, D=128, BLOCK=block_size, BN=bn, QUAD_TF32=quad_tf32,
+            num_warps=num_warps,
+        )
+
+    return launch

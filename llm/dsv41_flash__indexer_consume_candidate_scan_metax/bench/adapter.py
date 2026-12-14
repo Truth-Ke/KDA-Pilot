@@ -33,7 +33,7 @@ sys.path.insert(0, str(TASK_DIR / "solution"))
 import candidate_index  # noqa: E402
 import compare_selected  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
-from candidate_scores import candidate_scores_int8  # noqa: E402
+from candidate_scores import make_candidate_launcher  # noqa: E402
 
 GENERATED_KEY = "_generated_case"
 CHUNK_ROWS = 256
@@ -81,6 +81,46 @@ def _make_blocks(lens: torch.Tensor, n_blocks: int, block_size: int, lc_max: int
     newest = ((lens - 1).clamp(min=0)) // block_size
     blocks[:, n_blocks - 1] = newest.to(torch.int32)
     return blocks
+
+
+def _bind_deployed(inputs, width: int, target):
+    """Bind the deployed API once; the returned closure is the timed call.
+
+    ``inspect.signature`` and the module import happen here, never per launch.
+    The deployed API allocates its own output; copying that result into the
+    preallocated buffer is part of the baseline call and is measured on both
+    sides of the A/B.
+    """
+    import deep_gemm
+
+    kwargs = {"clean_logits": False}
+    try:
+        params = inspect.signature(deep_gemm.int8_mqa_logits).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "max_seqlen_k" in params:
+        kwargs["max_seqlen_k"] = width
+    rows = int(inputs["q"].shape[0])
+
+    def launch() -> None:
+        output = deep_gemm.int8_mqa_logits(
+            inputs["q"],
+            (inputs["k_payload"], inputs["k_scale"]),
+            inputs["w"],
+            inputs["starts"],
+            inputs["ends"],
+            **kwargs,
+        )
+        shape = tuple(int(dim) for dim in output.shape)
+        if len(shape) != 2 or shape[0] != rows or shape[1] < width:
+            raise RuntimeError(
+                f"deployed output shape {shape} cannot supply [{rows}, {width}]; "
+                "the installed wheel's compact-output width is below "
+                "ceil_align(lc_max, 64)"
+            )
+        target.copy_(output[:, :width])
+
+    return launch
 
 
 def make_case(workload: dict, *, device: torch.device, seed: int):
@@ -147,6 +187,37 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "scratch_full": scratch_full,
         "eligible": eligible,
     }
+    # Bind both sides once. The timed loop calls these closures; no import,
+    # signature inspection, or operand validation runs per launch.
+    inputs["baseline_launch"] = _bind_deployed(inputs, width, baseline_outputs)
+    if eligible:
+        kernel_launch = make_candidate_launcher(
+            q,
+            w,
+            k_payload,
+            k_scale,
+            blocks,
+            lens,
+            lc_max,
+            candidate_outputs,
+        )
+
+        def candidate_launch() -> None:
+            _CALL_COUNTS["eligible"] += 1
+            kernel_launch()
+
+    else:
+        fallback_deployed = _bind_deployed(inputs, width, scratch_full)
+        fallback_meta = workload[GENERATED_KEY]
+
+        def candidate_launch() -> None:
+            _CALL_COUNTS["fallback"] += 1
+            fallback_deployed()
+            _fill_candidate_from_baseline(
+                fallback_meta, scratch_full, candidate_outputs
+            )
+
+    inputs["candidate_launch"] = candidate_launch
     return {
         "inputs": inputs,
         "baseline_outputs": baseline_outputs,
@@ -158,36 +229,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     }
 
 
-def _deployed_call(inputs, width: int):
-    import deep_gemm
-
-    kwargs = {"clean_logits": False}
-    try:
-        params = inspect.signature(deep_gemm.int8_mqa_logits).parameters
-    except (TypeError, ValueError):
-        params = {}
-    if "max_seqlen_k" in params:
-        kwargs["max_seqlen_k"] = width
-    output = deep_gemm.int8_mqa_logits(
-        inputs["q"],
-        (inputs["k_payload"], inputs["k_scale"]),
-        inputs["w"],
-        inputs["starts"],
-        inputs["ends"],
-        **kwargs,
-    )
-    expected = (inputs["q"].shape[0], width)
-    if tuple(output.shape) != expected:
-        raise RuntimeError(
-            f"deployed output shape {tuple(output.shape)} != expected {expected}; "
-            "the installed wheel's compact-output width does not match "
-            "ceil_align(lc_max, 64)"
-        )
-    return output
-
-
 def call_baseline(workload: dict, inputs, outputs) -> None:
-    outputs.copy_(_deployed_call(inputs, outputs.shape[1]))
+    inputs["baseline_launch"]()
 
 
 def _gather_reference_chunk(meta, baseline, row_start: int, row_end: int):
@@ -225,27 +268,10 @@ def _fill_candidate_from_baseline(meta, baseline, out) -> None:
 
 
 def call_candidate(workload: dict, inputs, outputs) -> None:
-    meta = workload[GENERATED_KEY]
-    if inputs["eligible"]:
-        _CALL_COUNTS["eligible"] += 1
-        candidate_scores_int8(
-            inputs["q"],
-            inputs["w"],
-            inputs["k_payload"],
-            inputs["k_scale"],
-            inputs["blocks"],
-            inputs["lens"],
-            inputs["lc"],
-            out=outputs,
-        )
-        return
-    # Fallback arm: run the deployed path and gather the candidate columns.
-    # This proves the fill/mask behavior; it is not an independent candidate
-    # execution, and the eligible-call counter must stay zero for this row.
-    _CALL_COUNTS["fallback"] += 1
-    scratch = inputs["scratch_full"]
-    scratch.copy_(_deployed_call(inputs, scratch.shape[1]))
-    _fill_candidate_from_baseline(meta, scratch, outputs)
+    # The bound closure implements both arms: eligible rows launch the
+    # candidate kernel; fallback rows run the deployed path and gather the
+    # candidate columns. Eligibility was decided once in make_case.
+    inputs["candidate_launch"]()
 
 
 def _merge_verdict(aggregate: dict, verdict: dict) -> None:
@@ -290,6 +316,14 @@ def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, toleran
     if meta["eligible"] and counts["eligible"] == 0:
         aggregate["ok"] = False
         aggregate["message"] = "eligible row dispatched zero candidate calls"
+        return aggregate
+    if meta["eligible"] and counts["fallback"] != 0:
+        aggregate["ok"] = False
+        aggregate["message"] = "eligible row dispatched the fallback path"
+        return aggregate
+    if (not meta["eligible"]) and counts["fallback"] == 0:
+        aggregate["ok"] = False
+        aggregate["message"] = "fallback row dispatched zero fallback calls"
         return aggregate
     if (not meta["eligible"]) and counts["eligible"] != 0:
         aggregate["ok"] = False

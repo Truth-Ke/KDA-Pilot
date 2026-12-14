@@ -1,0 +1,164 @@
+{
+ "event": "epilogue_probe",
+ "measurement_status": "gpu_measured",
+ "gate_status": "PARTIAL",
+ "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+ "host": "localhost",
+ "command": "scripts/epilogue_probe.py --out /tmp/idx01_c500_epilogue.json",
+ "evidence_class": "non_deploy",
+ "gpu_arch": "C500",
+ "physical_gpu_id": 7,
+ "pci_bus_id": "0000:3c:00.0",
+ "gpu_uuid": "GPU-ac5d20bd-6443-f1fe-94cf-60ef8c9d5b72",
+ "gpu": "MetaX C500",
+ "versions": {
+  "python": "3.12.11",
+  "torch": "2.10.0+metax3.10.1.3",
+  "triton": "3.6.0+metax3.10.1.3torch2.10",
+  "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+  "maca": "3.10.1.11",
+  "driver": "2.15.9",
+  "mx_smi": "3.100.0"
+ },
+ "workload": "edge_partial_newest_block",
+ "seed": 1,
+ "tolerance": {
+  "atol": 0.15,
+  "rtol": 0.001
+ },
+ "cells": [
+  {
+   "row": 0,
+   "m": 0,
+   "pos": 106792,
+   "acc_sum": 339301,
+   "exact_fp32": 110363.31129274238,
+   "tf32_quad_emulated": 110371.7041721344,
+   "baseline": 110362.125,
+   "candidate_tf32": 110371.703125,
+   "candidate_plain": 110363.3046875
+  },
+  {
+   "row": 0,
+   "m": 1,
+   "pos": 106793,
+   "acc_sum": 246416,
+   "exact_fp32": -46844.79891270213,
+   "tf32_quad_emulated": -46827.290828704834,
+   "baseline": -46849.9765625,
+   "candidate_tf32": -46827.2890625,
+   "candidate_plain": -46844.8046875
+  },
+  {
+   "row": 0,
+   "m": 2,
+   "pos": 106794,
+   "acc_sum": -46702,
+   "exact_fp32": -104919.89067047182,
+   "tf32_quad_emulated": -104934.58461391926,
+   "baseline": -104886.9140625,
+   "candidate_tf32": -104934.5859375,
+   "candidate_plain": -104919.890625
+  },
+  {
+   "row": 0,
+   "m": 3,
+   "pos": 106795,
+   "acc_sum": -368877,
+   "exact_fp32": 23946.63294885261,
+   "tf32_quad_emulated": 23942.04445850849,
+   "baseline": 23934.5078125,
+   "candidate_tf32": 23942.044921875,
+   "candidate_plain": 23946.63671875
+  },
+  {
+   "row": 0,
+   "m": 4,
+   "pos": 106796,
+   "acc_sum": -82985,
+   "exact_fp32": 103144.58606785536,
+   "tf32_quad_emulated": 103147.84799194336,
+   "baseline": 103116.8671875,
+   "candidate_tf32": 103147.8515625,
+   "candidate_plain": 103144.5859375
+  },
+  {
+   "row": 0,
+   "m": 5,
+   "pos": 106797,
+   "acc_sum": 85124,
+   "exact_fp32": -44024.914679830894,
+   "tf32_quad_emulated": -44033.07867693901,
+   "baseline": -43948.84375,
+   "candidate_tf32": -44033.078125,
+   "candidate_plain": -44024.90625
+  },
+  {
+   "row": 0,
+   "m": 6,
+   "pos": 106798,
+   "acc_sum": -16426,
+   "exact_fp32": 100353.1764627127,
+   "tf32_quad_emulated": 100306.19765281677,
+   "baseline": 100342.28125,
+   "candidate_tf32": 100306.1953125,
+   "candidate_plain": 100353.1796875
+  },
+  {
+   "row": 0,
+   "m": 7,
+   "pos": 106799,
+   "acc_sum": -526458,
+   "exact_fp32": -30748.21503125038,
+   "tf32_quad_emulated": -30742.900035381317,
+   "baseline": -30756.609375,
+   "candidate_tf32": -30742.900390625,
+   "candidate_plain": -30748.21484375
+  }
+ ],
+ "sanity": {
+  "candidate_tf32_matches_emulation_max_abs": 0.003570556640625,
+  "candidate_plain_matches_exact_max_abs": 0.008429830893874168,
+  "baseline_matches_exact_max_abs": 76.07092983089387,
+  "baseline_matches_candidate_plain_max_abs": 76.0625
+ },
+ "verdicts": {
+  "candidate_tf32_vs_gathered_baseline": {
+   "ok": false,
+   "max_abs": 926.375,
+   "max_rel": 66560.99826603201,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 64,
+   "tolerance_failures": 191885,
+   "cells": 1048357,
+   "message": "row 0 cell exceeds tolerance: candidate=-44033.078125 reference=-43948.84375; row 0 cell exceeds tolerance: candidate=-7812.9228515625 reference=-7869.33837890625; row 0 cell exceeds tolerance: candidate=4561.39453125 reference=4556.4052734375; row 0 cell exceeds tolerance: candidate=-2864.50439453125 reference=-2887.58349609375"
+  },
+  "candidate_plain_vs_gathered_baseline": {
+   "ok": false,
+   "max_abs": 664.0,
+   "max_rel": 76396.99875145273,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 64,
+   "tolerance_failures": 144928,
+   "cells": 1048357,
+   "message": "row 0 cell exceeds tolerance: candidate=-44024.90625 reference=-43948.84375; row 0 cell exceeds tolerance: candidate=-7835.8603515625 reference=-7869.33837890625; row 0 cell exceeds tolerance: candidate=4568.57470703125 reference=4556.4052734375; row 0 cell exceeds tolerance: candidate=-2884.177490234375 reference=-2887.58349609375"
+  }
+ },
+ "idle_after": {
+  "physical_id": 7,
+  "util_pct": 0.0,
+  "mem_used_mib": 1376.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 18.46,
+   "load5": 16.7,
+   "nproc": 160
+  },
+  "xcore_mhz": 1125,
+  "power_mode": "Normal"
+ },
+ "note": "NON-DEPLOY C500 diagnostic: separates kernel-vs-plan agreement from wheel-vs-exact-math agreement; not Gate 1 evidence"
+}
