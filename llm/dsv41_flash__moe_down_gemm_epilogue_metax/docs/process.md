@@ -705,3 +705,36 @@ process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-118 — Round 8 review fix (Gate 0 evidence refresh)
+
+The Round 8 review found that the dated Gate 0 verifier evidence still
+recorded the pre-Round-5 `docs/handoff.md` hash. Re-ran:
+
+```text
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0
+```
+
+The refreshed evidence records `recorded_evidence[handoff_status].sha256 =
+a9dd5144...`, equal to the committed `docs/handoff.md`; the Gate 0
+reproduction and recorded-artifact statuses are unchanged. Refreshed file
+hashes:
+
+```text
+a4e496a16b568a339211002fae35fbd1be9e8aa06c7fba65f922ed8f4e3e6004  docs/evidence/verify_gate0_local_20261214.json
+e8160b77d3f1d7b19001e2bf3a17c6bc1a8e727d599a51adaf37cc46e309404a  docs/evidence/verify_gate0_local_20261214.md
+```
+
+Checks: 124 tests OK; verifier PASS; workload validator PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+The evidence bytes changed, so the stable manifest aggregate moves from
+`d6b9e511...` to
+`8fc1e3c63c92f255380898b8b44c14d59bd74722f8cc7b77d42b4011c9f4b55c`;
+its generation HEAD and first manifest commit are recorded after that commit.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.

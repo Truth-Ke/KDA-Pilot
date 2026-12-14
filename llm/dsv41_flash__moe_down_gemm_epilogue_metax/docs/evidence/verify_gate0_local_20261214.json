@@ -1,8 +1,8 @@
 {
-  "content_sha256": "6c3ea2e2b89f288650c3d65ede2ebc8bf23fe864f5f6cb156d752051bf286f6d",
+  "content_sha256": "5550195ff3f6bf40d593e7c4f308fe42bb3db01ec9b09c7a8ad53c2223f8097c",
   "errors": [],
   "exit_code": 0,
-  "generated_at": "2026-12-14T10:51:16.790224+00:00",
+  "generated_at": "2026-12-14T11:53:01.487214+00:00",
   "limitations": [
     "CPU-only local check; no GPU, service, or vendor contact.",
     "The deployment binary is not present locally; its claims are checked only against the recorded probe summary.",
@@ -115,7 +115,7 @@
       "snapshot_note": "task_head_commit, task_branch, and task_worktree_status are the snapshot at verification time, not the Gate-1A initial tree. The initial-tree evidence is the base_commit/docs_commit comparison.",
       "status": "match",
       "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22",
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce",
       "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/",
       "task_worktree_status": []
     }
@@ -424,7 +424,7 @@
       "locally_verifiable": false,
       "missing_items": [],
       "path": "docs/handoff.md",
-      "sha256": "194c339429ab6dcd9711458725a6246dbcd7db4a67e8d63a293e899012168c56",
+      "sha256": "a9dd5144c7f2e62ce69be78afb43e2b310ae23862c2f971c438037497431eddb",
       "status": "match"
     }
   ],
@@ -515,7 +515,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -606,7 +606,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -668,7 +668,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/arg_groups/fields/exec_.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/arg_groups/fields/exec_.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/arg_groups/fields/exec_.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -730,7 +730,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/models/deepseek_v2.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/models/deepseek_v2.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/models/deepseek_v2.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -779,7 +779,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/layers/moe/moe_runner/base.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/layers/moe/moe_runner/base.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/layers/moe/moe_runner/base.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -841,7 +841,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/layers/moe/fused_moe_triton/layer.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/layers/moe/fused_moe_triton/layer.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/layers/moe/fused_moe_triton/layer.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -890,7 +890,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/server_args.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/server_args.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/server_args.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -939,7 +939,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/metax_sglang/python/sglang/srt/configs/deepseek_v4.py; git -C /home/tk/work_new/metax_sglang show HEAD:python/sglang/srt/configs/deepseek_v4.py | sha256sum; git -C /home/tk/work_new/metax_sglang status --short -- python/sglang/srt/configs/deepseek_v4.py; git -C /home/tk/work_new/metax_sglang rev-parse HEAD",
       "shared_tree_drift": true,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     },
     {
       "anchors": [
@@ -1014,7 +1014,7 @@
       "reproduction_command": "sha256sum /home/tk/work_new/mcoplib-0.4.15/op/sglang/csrc/moe/moe_sum_reduce.cu; git -C /home/tk/work_new/mcoplib-0.4.15 show HEAD:op/sglang/csrc/moe/moe_sum_reduce.cu | sha256sum; git -C /home/tk/work_new/mcoplib-0.4.15 status --short -- op/sglang/csrc/moe/moe_sum_reduce.cu; git -C /home/tk/work_new/mcoplib-0.4.15 rev-parse HEAD",
       "shared_tree_drift": false,
       "status": "match",
-      "task_head_commit": "031725d3d41f14ed9bfb4dcd2f41745f8d047b22"
+      "task_head_commit": "51d75ade0ded4e1fdaabc4eaf75cb4479f6c46ce"
     }
   ],
   "run_command": "tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json --json-out docs/evidence/verify_gate0_local_20261214.json --md-out docs/evidence/verify_gate0_local_20261214.md",
