@@ -456,3 +456,79 @@ CPU-only checks were rerun. Gate 2 still requires a vendor wheel with a
 C550/xcore1000 per-channel combine and a coordinator-assigned slot on the
 deployment-class hardware. No GPU command, service action, staging, or vendor
 contact was performed.
+
+### P-113 — Round 1 review corrections
+
+The Round 1 review reproduced five blocking gaps (BSI-1..BSI-5). Fixes and
+verification:
+
+- BSI-1: `tools/verify_gate0_evidence.py` now fails with `worktree_missing`
+  and exit 3 when a cited source worktree file is absent. The
+  `allow_missing_worktree` escape requires a non-empty
+  `worktree_missing_reason`; a missing reason is
+  `worktree_missing_reason_missing`, also exit 3. Tests use a temp git repo:
+  `test_missing_worktree_file_fails_even_when_pinned_blob_reconstructs`,
+  `test_missing_worktree_file_can_be_allowed_with_a_recorded_reason`, and
+  `test_allow_missing_worktree_without_reason_fails`.
+- BSI-2: `render_markdown()` now renders per-source expected worktree/pinned
+  hashes, actual pinned/worktree hashes, reproduction commands, and a
+  worktree-missing exception list; recorded artifacts now show `path` and
+  `reproduction_command`. `test_markdown_records_commands_paths_and_expected_hashes`
+  asserts every row's command and expected hashes plus `Overall: **PASS**`.
+- BSI-3 (this entry): the R1 manifest at commit `2d613d7` recorded
+  `content_sha256` `afb352f1481c3f3402fc9b3757c7569d38760720442986ac3d1603bca589dad1`
+  and `current_head` `2113cf8`. After the Round 1 corrections, the manifest
+  built before this entry records `content_sha256`
+  `3ed7de2e8d186d4c0eeb3f0861d65b705932582cc249b954ec68167734efdddb`,
+  `current_head` `4dbb971`, 48 files, and the four raw Codex logs. The final
+  manifest is rebuilt after this entry and committed in the next commit
+  (`current_head_note` explains the one-commit self-reference: a manifest
+  cannot hash itself, and this file is itself hashed by the manifest).
+- BSI-4: `docs/gate2_harness_spec.md` has the route-permutation correctness
+  row; `test_route_row_permutation_is_invariant` uses a cancellation vector
+  and a negative control; `docs/golden_oracle.md` states the coverage.
+- BSI-5: `docs/vendor_request_moe_down_gemm_epilogue.md` §5.3 is
+  mode-specific (exact contract A `max_abs_diff == 0` and mismatch 0;
+  fast-staged ≤1 ULP + bitwise graph replay; fast-atomic measured
+  at-most-one-ULP, never bitwise); §6 says "reported external 1.17 %,
+  unverified". The consistency checker requires the mode strings and rejects
+  the stale blanket sentence and unqualified `(measured` text, with negative
+  fixtures.
+- Queued hardening: `combine_sorted_rows` infers a uniform contiguous topk
+  for contract A with weights and raises `ContractError` when ambiguous; the
+  classifier audit records the exact test-only current-fixture recipe; the
+  consistency checker uses clause-level negation and scans the three evidence
+  audit docs; the no-GPU audit records its excluded metadata files and scope
+  note.
+
+Commands and results:
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 111 tests ... OK
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0
+python3 tools/validate_workloads.py --json-out docs/evidence/workloads_validation_20261214.json
+  -> PASS
+python3 tools/audit_no_gpu.py --root . --json-out docs/evidence/no_gpu_audit_20261214.json
+  -> PASS, attempted 0
+python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency_check_20261214.json
+  -> PASS
+python3 tools/build_artifact_manifest.py
+  -> 48 files + 4 raw Codex logs
+```
+
+Regenerated evidence hashes:
+
+```text
+387d7707bcfc57cf71a9f4fa450057f072c41830fd6c1c6a577fabced03e86fe  docs/evidence/verify_gate0_local_20261214.json
+83e6708c57c14941fb46de5b6df0dadd3db645e83c99712773f579d07f6c161f  docs/evidence/verify_gate0_local_20261214.md
+103b1a1e4768d44a9a540d65c66fef0979bbd4e292911a4865818c1d06ce5453  docs/evidence/workloads_validation_20261214.json
+072e872547838b2046960cc6aa3f10327d21e7cf193f8d08030b37f2db78091a  docs/evidence/no_gpu_audit_20261214.json
+a01b04d6057e1f95943ee08e47de6bfdd65ed4583541d33b529cf5f5f1d5a7e1  docs/evidence/consistency_check_20261214.json
+```
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
