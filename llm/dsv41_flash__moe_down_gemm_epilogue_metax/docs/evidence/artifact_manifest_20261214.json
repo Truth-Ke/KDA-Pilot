@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "a03ecd62cc2fc2d290167ae5250a9bb1fbccac7df08a82bde1fe4e630a1ca361",
+  "content_sha256": "af53561b5648ef415d78ba2a2cbce6dec00f9f1b1910e6e9e4a641df552db1e5",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "fe213385eb53b4e26ed0672b012fe3c254e1d786",
+  "current_head": "b466916723ce8f2fac182670edc02a22e31cdd3a",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -99,8 +99,8 @@
     },
     {
       "path": "docs/evidence/workloads_validation_20261214.json",
-      "sha256": "103b1a1e4768d44a9a540d65c66fef0979bbd4e292911a4865818c1d06ce5453",
-      "size": 301
+      "sha256": "ff3bb380d4f1ce3f69e178814c4b18ca7c4eda6086f6485fbb19f3fd65cf0222",
+      "size": 578
     },
     {
       "path": "docs/gap0.md",
@@ -129,8 +129,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "e052eac63a3f16bdffc7534c0f613ca412f7ae4259954f122f44dd1dfd3d43db",
-      "size": 33743
+      "sha256": "b23c564160beb038143624efe9a639def34163f2b26a1b9249b7f1aac27f0e49",
+      "size": 35441
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -229,8 +229,8 @@
     },
     {
       "path": "tools/golden_oracle.py",
-      "sha256": "f2add64b0ca6c5923c99ef2e5ea92792c88efdd6a6cee5ce9acfaf076f5a11bf",
-      "size": 18434
+      "sha256": "eb5d0d2f03cfe25243eda5bc8acdf900815c06ee70938d80c51c93e2c5ba6f32",
+      "size": 18430
     },
     {
       "path": "tools/golden_vectors.json",
@@ -259,13 +259,13 @@
     },
     {
       "path": "tools/test_golden_oracle.py",
-      "sha256": "982fc020ea0e3fe19936ae1f215ab60ffd2a8a7083743336d3a434da9e31cee0",
-      "size": 22074
+      "sha256": "7603a2c8ca1d8908e7d89e46e192858bd813e4427428bf4295b0c846e66fd8b6",
+      "size": 22788
     },
     {
       "path": "tools/test_validate_workloads.py",
-      "sha256": "0efb95c6b3dab8adf3c92007ee5b62108e0e8d6e0499d45ee9341e35e1ad19c0",
-      "size": 7469
+      "sha256": "4078405025c2932f720a06bbd4fe36235e431de0819f371748048570832091b0",
+      "size": 8034
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
@@ -274,8 +274,8 @@
     },
     {
       "path": "tools/validate_workloads.py",
-      "sha256": "325721e61b4c5c8e5d21ef5278f723f29b7183a13d8a5db9208b09a46caf181e",
-      "size": 11592
+      "sha256": "c1642b6e9d9c11f6dc070dacdf575ae57b0a2dd66d920a3509dae3bab37fb2ed",
+      "size": 12039
     },
     {
       "path": "tools/verify_gate0_evidence.py",
@@ -283,7 +283,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T11:22:58.966617+00:00",
+  "generated_at": "2026-12-14T11:32:55.524597+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
