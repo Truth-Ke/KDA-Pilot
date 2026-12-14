@@ -1,0 +1,90 @@
+== workload tail_lc131k_m1024_b512m ==
+PASSED speedup=0.1504 baseline=4032.256us candidate=24603.392us
+{
+  "event": "summary",
+  "measurement_status": "gpu_measured",
+  "gate_status": "PARTIAL",
+  "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+  "host": "localhost",
+  "command": "bench/benchmark.py --only tail_lc131k_m1024_b512m --num-trials 7 --correctness-rows 256 --correctness-stratified --out /tmp/idx01_r9_tail_t1024.jsonl",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.10.0+metax3.10.1.3",
+    "torch_cuda": "11.6",
+    "triton": "3.6.0+metax3.10.1.3torch2.10",
+    "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+    "maca": "3.10.1.11",
+    "driver": "2.15.9",
+    "mx_smi": "3.100.0",
+    "task_code_sha256": "00faef5fcf2a01df64213a747a9d4ca21db0a8b2111a511fcd61365a898b7199"
+  },
+  "headline": {
+    "headline_workloads": 1,
+    "geomean_speedup": 0.1503919557090498,
+    "arithmetic_mean_speedup": 0.15039195570904978,
+    "min_speedup": 0.15039195570904978,
+    "max_speedup": 0.15039195570904978
+  },
+  "passed": 1,
+  "total": 1,
+  "eligible_passed": 1,
+  "idle_after": {
+    "physical_id": 5,
+    "util_pct": 0.0,
+    "mem_used_mib": 1122.0,
+    "mem_total_mib": 65536.0,
+    "compute_processes": [],
+    "host_load": {
+      "load1": 32.18,
+      "load5": 30.38,
+      "nproc": 160
+    },
+    "xcore_mhz": 1125,
+    "power_mode": "Normal"
+  },
+  "run_id": "a716831cd2914ba3833a9a4cf9f838a8",
+  "task_code_sha256": "00faef5fcf2a01df64213a747a9d4ca21db0a8b2111a511fcd61365a898b7199",
+  "hostname": "localhost",
+  "physical_gpu_id": 5,
+  "pci_bus_id": "0000:38:00.0",
+  "gpu_uuid": "GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13",
+  "idle_before": {
+    "physical_id": 5,
+    "util_pct": 0.0,
+    "mem_used_mib": 867.0,
+    "mem_total_mib": 65536.0,
+    "compute_processes": [],
+    "host_load": {
+      "load1": 31.78,
+      "load5": 30.05,
+      "nproc": 160
+    },
+    "xcore_mhz": 428,
+    "power_mode": "Normal"
+  },
+  "device_smi_before": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Mon Dec 14 22:50:34 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 60455/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 68W / 350W       | 34C          P9 | 60455/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 0%          Disabled |\n| 70W / 350W       | 33C          P9 | 2661/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 0%          Disabled |\n| 69W / 350W       | 32C          P9 | 2661/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 60W / 350W       | 32C          P0 | 867/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 62W / 350W       | 33C          P9 | 1123/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 48231/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 48231/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  0                   719672         sglang::schedul              59456          |\n|  1                   719833         sglang::schedul              59456          |\n|  2                   723994         sglang::schedul              1792           |\n|  3                   724450         sglang::schedul              1792           |\n|  5                   725016         python                       256            |\n|  6                   721959         sglang::schedul              47360          |\n|  7                   722259         sglang::schedul              47360          |\n+---------------------------------------------------------------------------------+\n\nEnd of Log",
+  "settings": {
+    "seed": 1234,
+    "atol": 0.01,
+    "rtol": 0.01,
+    "warmup_runs": 10,
+    "num_trials": 7,
+    "inner_iterations_min": 1,
+    "inner_iterations_max": 4096,
+    "target_sample_us": 1000.0,
+    "timeout_seconds": 600,
+    "isolated": true,
+    "correctness_rows": 256
+  },
+  "evidence_class": "non_deploy",
+  "gpu_arch": "C500",
+  "workload_count": 1,
+  "workloads_total": 13,
+  "selected_workload_ids": [
+    "tail_lc131k_m1024_b512m"
+  ],
+  "workloads_path": "/mnt2/kezengxiang/kda-tasks/dsv41_flash__indexer_consume_candidate_scan_metax/bench/workloads.json",
+  "workloads_sha256": "38b1960ef829168749883e9e9492e92e43639d84aadca962ad03443a94ab4b31",
+  "skipped_composite": [],
+  "device_smi_after": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Mon Dec 14 22:51:23 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 866/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 56W / 350W       | 33C          P0 | 866/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 85%         Disabled |\n| 160W / 350W      | 37C          P9 | 60261/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 84%         Disabled |\n| 154W / 350W      | 36C          P9 | 60261/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 58W / 350W       | 32C          P0 | 866/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 1122/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 49254/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 49254/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  2                   723994         sglang::schedul              59264          |\n|  3                   724450         sglang::schedul              59264          |\n|  5                   725016         python                       256            |\n|  6                   721959         sglang::schedul              48384          |\n|  7                   722259         sglang::schedul              48384          |\n+---------------------------------------------------------------------------------+\n\nEnd of Log"
+}

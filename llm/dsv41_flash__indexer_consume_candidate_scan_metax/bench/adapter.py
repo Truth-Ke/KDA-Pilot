@@ -216,6 +216,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     fill_us = 0.0
     block_entries = 0
     block_segments = 0
+    block_k_unique_bytes = 0
     block_schedule = None
     if eligible:
         schedule_mode = os.environ.get(
@@ -229,6 +230,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
             )
             block_entries = int(block_schedule["entries"])
             block_segments = int(block_schedule["n_segments"])
+            block_k_unique_bytes = int(k_payload.shape[0]) * 128
             kernel_launch = make_candidate_launcher(
                 q,
                 w,
@@ -323,6 +325,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "candidate_fill_us": fill_us,
         "candidate_entries": block_entries,
         "candidate_segments": block_segments,
+        "candidate_k_unique_bytes": block_k_unique_bytes,
         "tolerance": {
             "atol": float(workload.get("atol", 0.15)),
             "rtol": float(workload.get("rtol", 1e-3)),

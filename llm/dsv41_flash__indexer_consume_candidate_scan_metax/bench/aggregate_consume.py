@@ -316,6 +316,9 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "candidate_fill_us": float(result.get("candidate_fill_us", 0.0)),
         "candidate_entries": int(result.get("candidate_entries", 0)),
         "candidate_segments": int(result.get("candidate_segments", 0)),
+        "candidate_k_unique_bytes": int(
+            result.get("candidate_k_unique_bytes", 0)
+        ),
         "speedup": float(result["speedup"]),
         "baseline_wall_median_us": statistics.median(
             float(value) for value in baseline_wall
@@ -457,11 +460,45 @@ def run_plan(
     work_model["measured_chunk_count"] = len(measurements)
     total_entries = sum(m["candidate_entries"] for m in measurements)
     total_segments = sum(m["candidate_segments"] for m in measurements)
+    block_rows = sum(
+        m["rows"] for m in measurements if m["candidate_entries"] > 0
+    )
+    row_tiles = {
+        m["candidate_row_tile"]
+        for m in measurements
+        if m["candidate_entries"] > 0 and m["candidate_row_tile"] > 0
+    }
+    if len(row_tiles) > 1:
+        raise ValueError(f"aggregate mixes candidate row tiles: {sorted(row_tiles)}")
+    row_tile = next(iter(row_tiles), 0)
+    q_tile_bytes = row_tile * 32 * 128
+    q_table_bytes = block_rows * 32 * 128
+    q_tile_fits_l2 = bool(row_tile and q_tile_bytes <= 8 * 1024 * 1024)
+    q_hbm_modeled_bytes = (
+        0
+        if not row_tile
+        else q_table_bytes
+        if q_tile_fits_l2
+        else q_table_bytes
+        * max(1, (max((m["rows"] for m in measurements), default=1) + row_tile - 1) // row_tile)
+    )
     work_model["block_major_traffic"] = {
         "entries": total_entries,
         "segments": total_segments,
+        "row_tile": row_tile,
+        "q_bytes_per_entry": 32 * 128,
+        "q_logical_bytes_total": total_entries * 32 * 128,
         "q_bytes_total": total_entries * 32 * 128,
+        "q_tile_bytes": q_tile_bytes,
+        "q_table_bytes": q_table_bytes,
+        "q_tile_fits_l2": q_tile_fits_l2,
+        "q_table_fits_l2": bool(row_tile and q_table_bytes <= 8 * 1024 * 1024),
+        "q_hbm_modeled_bytes": q_hbm_modeled_bytes,
+        "q_hbm_model": "q_table_once" if q_tile_fits_l2 else "q_table_per_tile",
         "k_bytes_total": total_segments * 8 * 128,
+        "k_unique_bytes": sum(
+            m["candidate_k_unique_bytes"] for m in measurements
+        ),
         "store_bytes_total": total_entries * 8 * 4,
         "modeled_from_schedule": True,
     }

@@ -382,10 +382,40 @@ def test_block_major_segment_offsets_are_exact() -> None:
             f"segment {key} index gap",
         )
         _require(
-            all(record["key"] == expected_block * schedule["n_tiles"] + expected_tile
-                for record in segment),
+            all(
+                record["key"]
+                == expected_tile * schedule["key_bound"] + expected_block
+                for record in segment
+            ),
             f"segment {key} key mismatch",
         )
+
+
+def test_block_major_tile_major_segment_order() -> None:
+    blocks_rows = [[0, 1], [2, 3], [0, 1], [2, 3]]
+    row_tile = 2
+    schedule = index.block_major_schedule(blocks_rows, row_tile=row_tile)
+    records = index.block_major_records(blocks_rows, row_tile=row_tile)
+    expected = [(block, tile) for tile in range(2) for block in range(4)]
+    got = list(zip(schedule["seg_block"], schedule["seg_tile"]))
+    _require(got == expected, f"segment order {got} != {expected}")
+    _require(
+        schedule["key_bound"] == 4,
+        f"key_bound {schedule['key_bound']}",
+    )
+    tile0 = [record for record in records if record["tile"] == 0]
+    tile1 = [record for record in records if record["tile"] == 1]
+    _require(
+        records[: len(tile0)] == tile0 and records[len(tile0) :] == tile1,
+        "tile 0 and tile 1 records are not contiguous",
+    )
+    _require(
+        all(
+            record["key"] == record["tile"] * schedule["key_bound"] + record["block"]
+            for record in records
+        ),
+        "record key is not tile-major",
+    )
 
 
 def test_block_major_same_block_different_tiles() -> None:
@@ -447,6 +477,7 @@ TESTS = [
     test_block_major_short_rows_partial_newest,
     test_block_major_rows_not_divisible_by_tile,
     test_block_major_segment_offsets_are_exact,
+    test_block_major_tile_major_segment_order,
     test_block_major_same_block_different_tiles,
     test_block_major_stable_row_major_within_segment,
     test_block_major_rejections,

@@ -1154,10 +1154,10 @@ enumerates valid `(row, block-column)` pairs, stable-sorts
   address.
 
 `bench/candidate_index.py` adds the stdlib CSR reference;
-`bench/test_candidate_index.py` (27/27) covers unsorted blocks, duplicates,
+`bench/test_candidate_index.py` (28/28) covers unsorted blocks, duplicates,
 `-1`, short rows, partial newest, rows not divisible by the tile, segment
 boundaries, same block across tiles, stable row-major order, and rejections.
-`bench/test_block_major.py` (60/60) statically checks the CSR, kernel,
+`bench/test_block_major.py` (70/70) statically checks the CSR, kernel,
 launcher, W clamp, and roofline provenance. `bench/test_timed_path.py`
 (37/37) covers both launcher closures. `bench/test_kernel_fold.py` (16/16)
 retains the exact-fold/split-tree checks.
@@ -1279,8 +1279,8 @@ Local workstation and the C500 container (`/opt/conda/bin/python -I`):
 ```text
 bench/correctness.py                          -> 22/22
 bench/test_contract.py                        ->  9/9
-bench/test_candidate_index.py                 -> 27/27
-bench/test_block_major.py                     -> 60/60
+bench/test_candidate_index.py                 -> 28/28
+bench/test_block_major.py                     -> 70/70
 bench/test_kernel_fold.py                     -> 16/16
 bench/test_timed_path.py                      -> 37/37
 bench/test_result_schema.py                   -> 36/36
@@ -1294,3 +1294,109 @@ bench/benchmark.py --dry-run                  -> exit 0; lint PASS
 All C500 records are `evidence_class=non_deploy`, `gpu_arch=C500`; the
 aggregate is `PARTIAL` by evidence class. The performance verdict is a C500
 NON-DEPLOY NO-GO, not a C550 promotion decision.
+
+---
+
+# Round 9 (2026-12-14 22:45–23:xx) — tile-major CSR and q-tile/HBM accounting
+
+Round contract: `.humanize/rlcr/2026-12-14_15-50-07/round-9-contract.md`.
+Mainline BS-22/BS-23/BS-24: replace the block-first key with tile-major,
+complete the 7-trial ROW_TILE grid, and separate logical q loads from modeled
+HBM q traffic. C500 NON-DEPLOY only; no C550 claim.
+
+## Tile-major CSR
+
+- `build_block_major_schedule` now stable-sorts
+  `key = tile_idx * key_bound + block_ids` with `key_bound =
+  max(valid block)+1`, returns `key_bound`, and decodes
+  `seg_tile = key // key_bound`, `seg_block = key % key_bound`. The
+  compressed active-key CSR (`offsets[n_segments+1]`, int32 entries) is
+  unchanged. The validator checks `key_bound`, seg-block bounds, and seg-tile
+  bounds.
+- `bench/candidate_index.py` mirrors the same key/decode; docstrings now say
+  tile-major.
+- `bench/test_candidate_index.py` (28/28) adds the four-row/four-block/two-tile
+  ordering case `(0,0),(1,0),(2,0),(3,0),(0,1),(1,1),(2,1),(3,1)` and asserts
+  tile 0/tile 1 occupy contiguous record ranges. The old block-first key
+  fails this test.
+- `bench/test_block_major.py` (70/70) replaces the old key check with
+  `builder_key_is_tile_major`, rejects `block_ids * n_tiles`, and checks the
+  key_bound/decode literals.
+- `bench/adapter.py`/`bench/benchmark.py`/`bench/result_schema.py` carry
+  `candidate_k_unique_bytes`; aggregate `work_model.block_major_traffic`
+  carries row_tile, q per entry, logical q, q tile/table, L2 fits, modeled HBM
+  q, and K unique.
+- `scripts/perf_roofline.py` records the same q-tile/table/L2/logical/HBM
+  terms and the block-major profiler.
+
+## C500 tile-major tail grid (GPU 5, 7 trials, 256 stratified)
+
+```
+ROW_TILE 512 : PASSED event 0.1632 / wall 0.1653; schedule 2085.1 us,
+               fill 56.8 us, kernel 22719.2 us; entries 2,097,152 / 32,768
+ROW_TILE 1024: PASSED event 0.1504 / wall 0.1522; schedule 2208.3 us,
+               kernel 24603.4 us
+ROW_TILE 2048: PASSED event 0.1490 / wall 0.1507; schedule 2193.4 us,
+               kernel 24589.8 us
+```
+
+All variants: 256 stratified rows, `max_abs 0.125`, 4,194,304 cells, zero
+invalid/tolerance/multiset failures. Best tile 512. `DOT_M=8` is excluded as a
+non-authoritative one-trial screen, not rerun.
+
+## C500 tile-major roofline (GPU 5, NON-DEPLOY)
+
+`runs/c500_smoke/roofline_r9/` (JSON `a5a064fd…`, `no_go=true`):
+copy 789.2 us (1360.5 GB/s), stable sort 403.7 us, tile-major CSR build
+2211.8 us, K-load-only 1213.1 us, baseline 3967.5 us, best per-row 2499.2 us
+(1.5875), tile-major kernel 22670.3 us (effective 24882.2, 0.1595),
+`_block_major_kernel` 22,543.8 us/call, q tile 2 MiB fits L2, q table 4 MiB
+fits L2, modeled HBM q 4 MiB (`q_table_once`), unique K 16 MiB does not fit.
+The logical q load volume remains 8.0 GiB.
+
+## C500 tile-major aggregate
+
+The 16-chunk aggregate (ROW_TILE=512, 7 trials, 256 stratified) writes
+`runs/c500_smoke/aggregate_r9_t512/`:
+
+```
+event_speedup 0.1477587437353298
+wall_speedup  0.14832880579438584
+target 1.5, meets False, gate PARTIAL, evidence non_deploy, gpu_arch C500
+chunks 16, eligible 13, production True, task 00faef5f...
+q logical 835,896,090,624 B; q tile 2,097,152 B fits L2
+q table 434,044,928 B (sum; q_table_fits_l2 false)
+modeled HBM q 434,044,928 B (q_table_once); unique K 138,919,936 B
+K segment bytes 2,158,149,632; stores 6,530,438,208; L2 8,388,608
+```
+
+The first eligible chunk c03 is 0.0742 event / 0.0747 wall (kernel 152.7 ms,
+schedule 10.3 ms) vs a 12.2 ms baseline. The logical q load volume is still
+835.9 GB; at the target candidate time (222.6 ms) the required sustained L2
+read bandwidth is ~3.75 TB/s (per-chunk 2.43-7.97, median 3.77), so the
+one-dimensional tile-major design is rejected by measurement.
+
+## Verification (round 9)
+
+Local workstation and C500:
+
+```
+bench/correctness.py                          -> 22/22
+bench/test_contract.py                        ->  9/9
+bench/test_candidate_index.py                 -> 28/28
+bench/test_block_major.py                     -> 70/70
+bench/l2_working_set.py --self-test           -> 19/19
+bench/validate_workloads.py --self-test       -> 15/15
+bench/compare_selected.py --self-test         ->  7/7
+bench/aggregate_consume.py --self-test        -> 28/28
+bench/test_result_schema.py                   -> 36/36
+bench/test_timed_path.py                      -> 37/37
+bench/epilogue_contracts.py                   -> 16/16
+bench/test_aggregate_run.py                   -> 13/13
+bench/test_kernel_fold.py                     -> 16/16
+scripts/candidate_route_audit.py --self-test  -> 18/18
+scripts/check_results.py --self-test          -> 77/77
+```
+
+All C500 records are `evidence_class=non_deploy`, `gpu_arch=C500`; the
+aggregate is `PARTIAL` by evidence class. No C550 claim.

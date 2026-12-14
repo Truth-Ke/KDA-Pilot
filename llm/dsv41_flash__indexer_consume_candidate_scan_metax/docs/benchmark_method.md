@@ -5,10 +5,12 @@ functional smoke PASSED after the route/oracle correction (2026-12-14), and
 the round-7 production-geometry performance run measured the best correct tail
 at 1.5680 wall / 1.5695 event against the 2.0x target and the corrected
 16-chunk aggregate wall
-at 1.2458 against 1.5x. Round 8 implemented and measured the row-tiled
-block-major CSR; it is correct but loses at 0.1570 wall because it reloads q
-per entry. The roofline-backed NO-GO is recorded below; no C550
-claim is made.** The
+at 1.2458 against 1.5x. Round 9 implemented the tile-major CSR and measured the
+full 7-trial ROW_TILE grid; the best tile-major tail is 0.1653 wall and the
+16-chunk aggregate is 0.1483 wall (event 0.1478). The tile-major key makes the
+q tile fit L2, but the kernel still issues 835.9 GB of logical q loads, so the
+L2-bandwidth ceiling rejects the one-dimensional design. The roofline-backed
+NO-GO is recorded below; no C550 claim is made.** The
 coordinator opened the shared C500 test host `10.201.6.8` / container
 `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
 torch 2.10.0+metax3.10.1.3, mx-smi 3.100.0, triton 3.6.0+metax3.10.1.3,
@@ -132,20 +134,23 @@ The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
   8,368-row chunk); it is allocated once outside the timed path and the
   recorded schedule cost is zero. Production needs no such tensor because
   `slot == rank`.
-- `block_major` builds the row-tiled block-major CSR and uses
+- `block_major` builds the row-tiled **tile-major** CSR and uses
   `KDA_CANDIDATE_ROW_TILE` (512/1024/2048) and `KDA_CANDIDATE_DOT_M` (16).
   `blocks[row, col]` holds a **KV block id** (0 .. lc/8-1), not a candidate
   column index. A dense `(n_blocks, n_tiles)` table is therefore not the key
   space: `n_blocks` is the number of candidate columns (2,048), while the KV
   block id ranges to 16,384. The builder enumerates valid `(row, block-column)`
-  pairs, stable-sorts `key = block * n_tiles + row // row_tile`, and emits a
+  pairs, stable-sorts `key = tile_idx * key_bound + block` with
+  `key_bound = max(block)+1`, and emits a
   **compressed active-key CSR**: `seg_block[p]`/`seg_tile[p]` identify segment
   `p`, `offsets[p] .. offsets[p+1]` bound its entries, and `entry_row`/
   `entry_col` scatter each result back to its original candidate slot. The
-  literal `offsets[n_blocks*n_tiles+1]` shape in the round contract assumed
-  block ids were column indices; it is impossible for this data and would
-  allocate 16,384 x n_tiles segments. The compressed CSR preserves the
-  intended `(block, row_tile)` grouping with `n_segments + 1` offsets and a
+  tile-major key makes every block for one row tile adjacent, so the
+  `ROW_TILE*32*128` q tile (2 MiB at 512, 4 MiB at 1024, 8 MiB at 2048) can
+  stay in the 8 MiB L2. The literal `offsets[n_blocks*n_tiles+1]` shape in the
+  round contract assumed block ids were column indices; it is impossible for
+  this data and would allocate 16,384 x n_tiles segments. The compressed CSR
+  preserves the tile-major grouping with `n_segments + 1` offsets and a
   `(n_segments,)` grid.
 - The block-major timed closure prefills `OUT` with `-inf`, then launches one
   program per active segment. The K tile `[DOT_M=16, D]` is loaded once outside
@@ -154,14 +159,16 @@ The adapter selects the candidate traversal with `KDA_CANDIDATE_SCHEDULE`:
   `schedule_median_us` is the CSR build; the fill is inside the kernel sample
   and `candidate_fill_us` is diagnostic only.
 
-The block-major traffic model is derived from the schedule because MACA
-exposes no hardware counters: `q_bytes_total = entries * 32 * 128`,
-`k_bytes_total = segments * 8 * 128`, and `store_bytes_total = entries * 8 * 4`.
+The traffic model is derived from the schedule because MACA exposes no
+hardware counters. `q_bytes_total`/`q_logical_bytes_total = entries * 32 * 128`
+are **logical issued q load bytes**, not HBM traffic. The separate modeled HBM
+q term is `q_table_bytes = rows*32*128` when the `q_tile_bytes =
+ROW_TILE*32*128` tile fits L2 (`q_table_once`); otherwise it is
+`q_table_bytes * n_tiles` (`q_table_per_tile`). `k_bytes_total = segments*8*128`
+and `k_unique_bytes = k_columns*128`; `store_bytes_total = entries*8*4`.
 The model makes the design tradeoff explicit: per-row order reuses q and
 streams the candidate K payload once per row, while block-major reuses K but
-loads a 4 KiB q row per entry. The active q table is `rows*32*128` bytes and
-the unique K payload is `width*128` bytes; both are compared with the 8 MiB L2
-working set in the roofline record.
+issues a q row load per entry even when that q row is an L2 hit.
 
 ## Frozen workloads
 
@@ -242,9 +249,9 @@ quad, and a reshape/split head extractor (no per-head `tl.sum`). The frozen
 `0.15 / 1e-3` envelope passes on two eligible C500 rows (max abs 0.0625 and
 0.125, zero tolerance/multiset failures). The best correct per-row tail is
 **1.5680 wall / 1.5695 event** (7 trials, BN=256/BM=4, original order); the
-optional block-major CSR is correct but only **0.1570 wall** because it
-reloads q per entry. These are functional/performance NON-DEPLOY numbers, not
-a C550 A/B claim. The tolerance remains provisional for the C550 deployment
+optional tile-major CSR is correct but only **0.1653 wall** (best ROW_TILE
+512) because each entry still issues a 4 KiB q load. These are
+functional/performance NON-DEPLOY numbers, not a C550 A/B claim. The tolerance remains provisional for the C550 deployment
 wheel, where `E_baseline_oracle` must be repeated.
 
 ## Workload contract and re-freeze protocol
@@ -348,23 +355,24 @@ over 3 calls (2,490.7 us/call). The earlier 2 GiB copy screen measured
 1,436.3 GB/s. MACA has no hardware counters; these are measured copy,
 load-only, and profiler device times.
 
-The round-8 roofline artifact (`runs/c500_smoke/roofline_r8/`) repeats the
-copy/load-only/profiler measurements on the frozen final code and adds the
-block-major kernel plus its modeled traffic. It asserts `REMOTE_GPU_ID`
+The round-9 roofline artifact (`runs/c500_smoke/roofline_r9/`) repeats the
+copy/load-only/profiler measurements on the tile-major code and adds the
+tile-major kernel plus its modeled traffic. It asserts `REMOTE_GPU_ID`
 against the single visible device before timing and records run id, task code
 hash, physical GPU id, PCI bus id, UUID, hostname, idle state before/after,
 command, and python/torch/torch_cuda/triton/deep_gemm/MACA/driver/mx-smi
-versions. The block-major section reports `entries*32*128` q bytes,
-`segments*8*128` K bytes, and the 8 MiB L2 comparison; the q/K counts are
-modeled from the schedule because MACA exposes no counters, while copy and
-profiler times are measured. Measured values: copy 784.1 us (1,369.3 GB/s),
-stable sort 394.2 us, CSR build 2,220.3 us, K-load-only 1,210.5 us, best
-per-row kernel 2,500.7 us (1.6041), block-major kernel 23,540.2 us
-(effective 25,760.5, 0.1557), `_block_major_kernel` 23,421.6 us/call; L2
-8 MiB holds the 4 MiB q table but not the 16 MiB unique K. The committed
-artifact is `runs/c500_smoke/roofline_r8/idx01_r8_roofline.json`, sha256
-`e6a51c2c8a42683c6eaacad4ad1dcef33da1ff69d42860140ff0c5d3cbac925e`, with
-`no_go=true`.
+versions. The tile-major section reports logical q load bytes, q tile/table
+bytes, L2 fits, modeled HBM q, `segments*8*128` K bytes, and the 8 MiB L2
+comparison; the q/K counts are modeled from the schedule because MACA exposes
+no counters, while copy and profiler times are measured. Measured values:
+copy 789.2 us (1,360.5 GB/s), stable sort 403.7 us, CSR build 2,211.8 us,
+K-load-only 1,213.1 us, best per-row kernel 2,499.2 us (1.5875), tile-major
+kernel 22,670.3 us (effective 24,882.2, 0.1595), `_block_major_kernel`
+22,543.8 us/call; q tile 2 MiB and q table 4 MiB fit the 8 MiB L2, unique K
+16 MiB does not, and the modeled HBM q term is the 4 MiB q table. The
+committed artifact is `runs/c500_smoke/roofline_r9/idx01_r9_roofline.json`,
+sha256 `a5a064fd95bc0eaac74ee5baa121c7b0add695c8d824e6f73127c8094896d101`,
+with `no_go=true`.
 
 
 The candidate is not faster at production chunk geometry: the per-chunk

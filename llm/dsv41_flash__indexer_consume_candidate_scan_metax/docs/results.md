@@ -3,9 +3,10 @@
 Status: **CPU lane complete; C500 NON-DEPLOY functional smoke PASSED after the
 route/oracle correction. Round 7 fixed the fallback timed path, measured the
 best correct tail at 1.5680 wall / 1.5695 event against the 2.0x target, and
-recorded a roofline-backed C500 performance NO-GO; round 8 implemented and
-measured the row-tiled block-major CSR, which is correct but loses at 0.1570
-wall because it reloads q per entry. Formal C550 Gate 1/2/3 remain BLOCKED.**
+recorded a roofline-backed C500 performance NO-GO; rounds 8-9 implemented and
+measured the tile-major CSR, which is correct but loses at 0.1653 wall (best
+tile) because every entry still issues a q load. The tile-major 16-chunk
+aggregate is 0.1483 wall. Formal C550 Gate 1/2/3 remain BLOCKED.**
 The only GPU measurements are
 from the coordinator's C500 test host and are labelled
 `evidence_class = non_deploy`, `gpu_arch = C500`, MACA 3.10.1.11, driver
@@ -22,7 +23,7 @@ gate.
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
 | Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables, and the C550 `E_baseline_oracle`/tolerance. The C550 target wheel is not installed on the C500 host |
-| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 8 row-tiled block-major CSR is correct but **0.1570 wall** (q reload per entry, 8.0 GiB modeled q traffic vs 32 MiB K); its 16-chunk aggregate is event 0.1235 / wall 0.1240 (PARTIAL, non-deploy), recorded in the round-8 section. Both the per-row and block-major designs miss the 2.0/1.5 targets. Roofline: copy 1,436 GB/s, K-load-only floor 1.22–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
+| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; the L2-bandwidth ceiling is ~3.75 TB/s at target. Roofline: copy 1,360–1,436 GB/s, K-load-only floor 1.21–1.35 ms, full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
@@ -286,12 +287,13 @@ Round-8 evidence:
 
 The performance verdict against the plan targets is therefore **NO-GO**
 (tail 1.5680 wall / 1.5695 event < 2.0; aggregate below 1.5). This is a C500
-NON-DEPLOY diagnostic; the formal C550 Gate 1/2/3 remain blocked. Round 8
-implemented and measured the row-tiled block-major CSR: it is correct but
-loses at 0.1570 wall because it reloads q per entry (8.0 GiB modeled q
-traffic vs 32 MiB K) and uses a tiny `DOT_M=16` MMA shape. One-dimensional
-block-major is rejected; a two-dimensional q/K tile with sparse membership
-(or production block tables) would be a new design.
+NON-DEPLOY diagnostic; the formal C550 Gate 1/2/3 remain blocked. Round 9
+implemented and measured the tile-major CSR: the q tile fits L2, but every
+entry still issues a 4 KiB q load (835.9 GB logical q across the aggregate;
+tail 8.0 GiB), and the tiny `DOT_M=16` MMA shape keeps the kernel at ~22.7 ms.
+One-dimensional tile-major is rejected (tail 0.1653 wall, aggregate 0.1483
+wall); a two-dimensional q/K tile with sparse membership (or production
+block tables) would be a new design.
 
 ### Round-6 evidence
 
@@ -332,7 +334,7 @@ python3 -I bench/benchmark.py --dry-run --out bench/results.jsonl
 ```
 
 The record (`bench/results.jsonl`, one JSONL line, sha256
-`ff176850b2f835e52fd3197fb412a3957813939d01f005f967017eab5b43fdff`) has
+`ed2d850b52ab6bcbf0001c22c6d34ad1e6d9978e86cabda6d43ad10b114a37b1`) has
 `event = dry_run`, `measurement_status = cpu_only`, `gate_status = BLOCKED`,
 `missing_item = "coordinator GPU recovery and physical slot; 128K long1
 trace/counter"`, `workload_count = 13`, a validated workload hash, artifact
@@ -379,17 +381,17 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
 - `bench/epilogue_contracts.py`:
   `a3bae1dd50c2b6c0b0cc715cad0a7f4d3a467e85de16db7e4ba25e31c8f94db9`
 - `bench/adapter.py`:
-  `97378f762d0d54c604b39655db735eac541673a006acf3a66e2e70e85dfb183c`
+  `1cbb92759975f774301326ed9cb594875d9296b911739b539b055ea710a919aa`
 - `bench/candidate_launch.py` (correctness vs timed fallback factories):
   `21831b73845c7f3b52e395282fb71339708adbecde04024dfd8472408cc0e064`
-- `bench/candidate_index.py` (sorted-block + block-major CSR reference):
-  `077fad08665742336e0bdc0b2268b46bf73a6a552045a71b2acc605c478649d7`
+- `bench/candidate_index.py` (sorted-block + tile-major CSR reference):
+  `40bcd07b82385df4f1b0a5ee3efea2bc051e74d0c725b50756eb9b30fc573f54`
 - `bench/result_schema.py`:
-  `964815f48ab89ab731559543aca91bb2c29b2bf4b2f6b86ef46289c8db132d90`
+  `ec270589e2d1840038ee2ad357af999c9ac42885be09ddc77b0f67ae44ea1476`
 - `bench/aggregate_consume.py`:
-  `6d417a2f2a5f8825a714cb7a0b9099854e525433fa1b65257d448f9d30ee1200`
+  `821ec8b5edfa928833411bcc28574de22c782acfa07793202e75f6f4348c8473`
 - `bench/benchmark.py`:
-  `0a07727bfc41ae1dae455c875e794681fc700958acdff00c8e0e2d88ba3e43e9`
+  `7ea88354c2a3fe10c01d70fbf6b7c568108ea13f582b98e7d8c758881086d48a`
 - `bench/test_result_schema.py`:
   `37e8f1d64c06c63d8258b1233bc8cf5d3d8c542ef5440dea1d4d7de4ede83aa7`
 - `bench/test_timed_path.py`:
@@ -399,11 +401,11 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
 - `bench/test_kernel_fold.py`:
   `e15b7120bd13c8bbc4fd5f916848e27e0fc78316cfbcbd29a7ba94631e951511`
 - `bench/test_candidate_index.py`:
-  `0bf13274b6e2de84a803203acc33028f9df09ed9ae4cdd0e3062aec8d4f3d8a7`
+  `453ff4ac649a2d4437a95fcc77782444fda1bf3cb5f4f3a805d24c8642d8df6f`
 - `bench/test_block_major.py` (block-major static checks):
-  `2ed6650a08a87a2578bacd271dda7e75cdee08523012c4ec8eda07e5060ffbcb`
+  `d22d37533488998282fe400da038258026d74e079a58e03c62db61a6e349bbbd`
 - `solution/candidate_scores.py` (pinned fold + per-row/block-major kernels):
-  `cd5bf16ab6cb901ea26d670e3cda9014ec910503a9f14f20a181db79957daa16`
+  `a99b49c0cc658136e21d4993caf173867835471e46c459e3f89e56f77be96a8b`
 - `solution/contract.py`:
   `b20e42539401fc16ec3e1e3a2faaa5b35e83fadb392d8eea0e7c1cb1e9b67c3a`
 - `scripts/check_results.py`:
@@ -411,9 +413,9 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
 - `scripts/epilogue_probe.py`:
   `92eda30fc9bb8337186f261a71106c211ac974e8efb7f986835c6d93a89f86be`
 - `scripts/perf_roofline.py`:
-  `794585ea7fe86f29bc657ecab812eeb7dbad2d52a627e7665ba8890f462d5012`
+  `93a214747c865e3a8208a63573523ae2ff2088ab252ae4821c4914b5456f6a44`
 - `bench/results.jsonl`:
-  `ff176850b2f835e52fd3197fb412a3957813939d01f005f967017eab5b43fdff`
+  `ed2d850b52ab6bcbf0001c22c6d34ad1e6d9978e86cabda6d43ad10b114a37b1`
 
 ## Round-6 harness and correctness changes (CPU-verified)
 
@@ -499,9 +501,11 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
   `_block_major_kernel` grid is `(n_segments,)`; it loads the K tile once per
   segment, prefills `OUT` with `-inf` inside the timed closure, applies the
   exact pinned fold/scale, and stores with an int64 address to the original
-  candidate slot. CPU reference/tests: `test_candidate_index.py` 27/27,
-  `test_block_major.py` 60/60, `test_timed_path.py` 37/37,
-  `test_kernel_fold.py` 16/16.
+  candidate slot. CPU reference/tests: `test_candidate_index.py` 28/28,
+  `test_block_major.py` 70/70, `test_timed_path.py` 37/37,
+  `test_kernel_fold.py` 16/16. **Round 9 supersedes this block-first key** with
+  the tile-major key; the round-8 0.1570/0.1240 measurements are historical
+  block-first evidence, not the tile-major design verdict.
 - **BS-19 wall evidence**: result records carry `baseline_wall`/
   `candidate_wall` Stats, `candidate_effective_wall_us`, and `wall_speedup`;
   the linter checks the wall ratio, fill, and fallback-zero rules
@@ -579,7 +583,96 @@ schedule because MACA exposes no hardware counters.
 
 
 
-## Verification (round 8)
+## Round 9 — tile-major CSR and q-tile/HBM accounting
+
+Round 8 sorted by `block*n_tiles + tile`, which is block-first; the round-8
+review rejected that traversal because all blocks for one row tile were not
+adjacent, so the q tile could not stay in L2. Round 9 changes the key to
+`tile_idx * key_bound + block` (`key_bound = max(block)+1`), keeping the
+compressed active-key CSR and exact kernel. CPU tests
+`test_candidate_index.py` 28/28 and `test_block_major.py` 70/70 include the
+four-row/four-block/two-tile adjacency case that fails on the old key.
+
+### Tile-major tail grid (C500 NON-DEPLOY, GPU 5, 7 trials, 256 stratified)
+
+```text
+ROW_TILE 512 : PASSED event 0.1632 / wall 0.1653
+               schedule 2085.1 us, fill 56.8 us, kernel 22719.2 us,
+               effective 24804.4 us; entries 2,097,152 / segments 32,768
+ROW_TILE 1024: PASSED event 0.1504 / wall 0.1522
+               schedule 2208.3 us, fill 56.8 us, kernel 24603.4 us
+ROW_TILE 2048: PASSED event 0.1490 / wall 0.1507
+               schedule 2193.4 us, fill 57.6 us, kernel 24589.8 us
+```
+
+All variants compare 256 stratified rows, `max_abs 0.125`, 4,194,304 cells,
+zero invalid/tolerance/multiset failures. Best tile: 512. `DOT_M=8` is not
+retained; it is excluded from this authoritative grid.
+
+### Tile-major roofline
+
+`runs/c500_smoke/roofline_r9/` (`no_go=true`, task `00faef5f…`):
+
+```text
+copy 1 GiB: 789.2 us -> 1360.5 GB/s (read+write)
+stable sort 403.7 us (one-shot 415.5); tile-major CSR build 2211.8 us
+K-load-only 1213.1 us; baseline 3967.5 us
+best per-row kernel 2499.2 us (1.5875)
+tile-major kernel 22670.3 us; effective 24882.2 us; 0.1595
+traffic: q logical 8.0 GiB; q tile 2 MiB fits L2; q table 4 MiB fits L2;
+         modeled HBM q 4 MiB (q_table_once); K unique 16 MiB does not fit
+```
+
+The tile-major key improves tail wall from 0.1570 to 0.1653 but cannot change
+the issued-load count: 2,097,152 entries × 4 KiB q = 8.0 GiB of logical q
+loads. The q tile now fits L2, so the modeled HBM q term drops to the 4 MiB q
+table; the 16 MiB unique K payload still exceeds the 8 MiB L2. The measured
+kernel remains ~22.7 ms, ~9x the per-row 2.5 ms.
+
+### Tile-major 16-chunk aggregate
+
+`runs/c500_smoke/aggregate_r9_t512/` (7 trials, 256 stratified rows,
+`ROW_TILE=512`):
+
+```text
+event_speedup 0.1477587437353298
+wall_speedup  0.14832880579438584
+target 1.5, meets False, gate PARTIAL, evidence non_deploy, gpu_arch C500
+chunks 16, eligible 13, production True, task 00faef5f…
+q logical 835,896,090,624 B; q tile 2,097,152 B (fits L2)
+q table 434,044,928 B (per-chunk sum; q_table_fits_l2 false)
+modeled HBM q 434,044,928 B (q_table_once); unique K 138,919,936 B
+K segment bytes 2,158,149,632; stores 6,530,438,208; L2 8,388,608
+```
+
+The first eligible chunk (`chunk8k_c03_lc33472`) is 0.0742 event / 0.0747
+wall, kernel 152.7 ms, schedule 10.3 ms vs a 12.2 ms deployed baseline. The
+tile-major key improves the aggregate over block-first (0.1240 → 0.1483) but
+remains 10x below the 1.5 target. Even with a perfect q-tile L2 hit, the
+kernel still issues 204,076,194 × 4 KiB = 835.9 GB of logical q loads; at the
+target candidate time (baseline/1.5 = 222.6 ms) that requires ~3.75 TB/s of
+sustained L2 read bandwidth (per-chunk range 2.43–7.97 TB/s, median 3.77).
+The design is rejected by measurement; a two-dimensional q/K tile that loads
+q once per tile and reuses it across blocks is a new design.
+
+Round-9 evidence (all C500 NON-DEPLOY, task `00faef5f…`):
+
+- `runs/c500_smoke/tail_r9_tiles/idx01_r9_tail_t512.jsonl` sha256
+  `f2b699e17bff7a8164668703c309c631a3822ba7ccc896aa774e760095483057`;
+  1024 `a8a6132254cd020e1adf3cb6049b776cf23d62eac8769424c260b27f553cf79e`;
+  2048 `884f38cc7de9ec9b8bdda4e7855e036488fc72058e0b23d675588f448aaab6fb`;
+  manifest `9d6890dc7ab414ff61e141a2dca90d8171d5db0f7a5859d19bd188bc2a95d3ad`.
+- `runs/c500_smoke/roofline_r9/idx01_r9_roofline.json` sha256
+  `a5a064fd95bc0eaac74ee5baa121c7b0add695c8d824e6f73127c8094896d101`;
+  log `95426a148f148b90a5089554562f26e3c0d96756e50a7146b51d3e55a2325039`;
+  manifest `85e147ff3e37d7bbbbc70b630e00a0e100408649899ebaed2295f109735bfe50`.
+- `runs/c500_smoke/aggregate_r9_t512/idx01_r9_aggregate_t512.jsonl` sha256
+  `12c0d129cdbd7adc463686dbb8f633c22f3e31bb4de34df817e23b08e1f5425f`;
+  log `b9e3e3ce5df2d7e7237e8b82b8431f9ccfe1027e22a3e157a4ce0b309933fc98`;
+  plan `e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f`;
+  manifest `a9197f24e61facae13c24c8bf591a72b2518134bef27a7a7957411ddbbb90264`.
+
+## Verification (round 9)
 
 Local workstation (Python 3.12.3, stdlib only) and the C500 container
 (`/opt/conda/bin/python -I`):
@@ -587,8 +680,8 @@ Local workstation (Python 3.12.3, stdlib only) and the C500 container
 ```text
 bench/correctness.py                          -> 22/22
 bench/test_contract.py                        ->  9/9
-bench/test_candidate_index.py                 -> 27/27
-bench/test_block_major.py                     -> 60/60
+bench/test_candidate_index.py                 -> 28/28
+bench/test_block_major.py                     -> 70/70
 bench/l2_working_set.py --self-test           -> 19/19
 bench/validate_workloads.py --self-test       -> 15/15
 bench/compare_selected.py --self-test         ->  7/7
@@ -642,14 +735,15 @@ scripts/check_results.py bench/results.jsonl  -> PASS
   NON-DEPLOY only.
 - **Performance verdict (C500 NON-DEPLOY)**: the corrected per-row aggregate
   wall is 1.2458 and the best correct tail is 1.5680 wall / 1.5695 event,
-  below the 1.5/2.0 targets. The round-8 row-tiled block-major CSR was
-  implemented and measured: it reuses K but reloads a 4 KiB q row per entry
-  (8.0 GiB modeled q traffic on the 1,024-row tail), and the tiny `DOT_M=16`
-  MMA shape makes it 23.5 ms vs the per-row 2.5 ms; tail wall 0.1570. The
-  one-dimensional block-major design is rejected by measurement. The copy/
-  load-only roofline still shows the per-row candidate-only design cannot
-  close the gap on independent synthetic block tables; a two-dimensional
-  q/K tiling with sparse membership or production block tables would be a new
-  design, not a tuning change. The Gate 1 A/B speedup cannot pass before it.
+  below the 1.5/2.0 targets. The round-9 tile-major CSR was implemented and
+  measured: it reuses K and makes the q tile fit L2, but every entry still
+  issues a 4 KiB q row load (8.0 GiB logical on the tail; 835.9 GB across the
+  aggregate), and the tiny `DOT_M=16` MMA shape makes it ~22.7 ms vs the
+  per-row 2.5 ms; best tail wall 0.1653 and aggregate wall 0.1483. The
+  one-dimensional tile-major design is rejected by measurement; at the 1.5
+  target the issued q loads alone need ~3.75 TB/s sustained L2 read. A
+  two-dimensional q/K tiling with sparse membership or production block
+  tables would be a new design, not a tuning change. The Gate 1 A/B speedup
+  cannot pass before it.
   This is not a C550 promotion decision; the C550 assets remain blocked.
 - Gate 0.5 and Gate 2/3 remain BLOCKED as listed in the gate ledger.

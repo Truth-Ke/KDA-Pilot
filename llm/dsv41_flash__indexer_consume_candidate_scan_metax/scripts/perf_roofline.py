@@ -247,9 +247,26 @@ def main(argv=None) -> int:
         "entries": block_entries,
         "segments": block_segments,
         "q_bytes_per_entry": 32 * 128,
+        "q_logical_bytes_total": block_entries * 32 * 128,
         "q_bytes_total": block_entries * 32 * 128,
+        "q_tile_bytes": BLOCK_MAJOR_ROW_TILE * 32 * 128,
+        "q_table_bytes": rows * 32 * 128,
+        "q_tile_fits_l2": BLOCK_MAJOR_ROW_TILE * 32 * 128 <= L2_BYTES,
+        "q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
+        "q_hbm_modeled_bytes": (
+            rows * 32 * 128
+            if BLOCK_MAJOR_ROW_TILE * 32 * 128 <= L2_BYTES
+            else rows * 32 * 128
+            * ((rows + BLOCK_MAJOR_ROW_TILE - 1) // BLOCK_MAJOR_ROW_TILE)
+        ),
+        "q_hbm_model": (
+            "q_table_once"
+            if BLOCK_MAJOR_ROW_TILE * 32 * 128 <= L2_BYTES
+            else "q_table_per_tile"
+        ),
         "k_bytes_per_segment": 8 * 128,
         "k_bytes_total": block_segments * 8 * 128,
+        "k_unique_bytes": k_columns * 128,
         "store_bytes_total": block_entries * 8 * 4,
         "prefill_bytes_total": rows * width * 4,
         "entry_index_bytes_total": block_entries * 2 * 4,
@@ -468,8 +485,10 @@ def main(argv=None) -> int:
         },
         "l2_working_set": {
             "l2_bytes": L2_BYTES,
+            "q_tile_bytes": BLOCK_MAJOR_ROW_TILE * 32 * 128,
             "q_table_bytes": rows * 32 * 128,
             "k_unique_bytes": k_columns * 128,
+            "q_tile_fits_l2": BLOCK_MAJOR_ROW_TILE * 32 * 128 <= L2_BYTES,
             "q_table_fits_l2": rows * 32 * 128 <= L2_BYTES,
             "k_unique_fits_l2": k_columns * 128 <= L2_BYTES,
         },

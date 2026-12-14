@@ -165,13 +165,15 @@ def build_block_major_schedule(
     """Row-tiled block-major CSR over valid ``(row, block-column)`` pairs.
 
     ``blocks`` holds KV block ids (0 .. lc/BLOCK), not candidate column
-    indices, so the schedule compresses the active ``(block, row_tile)`` keys
+    indices, so the schedule compresses the active ``(row_tile, block)`` keys
     instead of allocating one segment per possible KV block. ``-1`` padding is
     omitted; duplicates are distinct entries. The stable sort key is
-    ``block * n_tiles + row // row_tile``; because the original enumeration is
-    row-major, entries inside each segment stay in ascending row order.
-    ``offsets`` has ``n_segments + 1`` entries, ``offsets[-1] == m``, and
-    ``seg_block[p]`` is the KV block reused by segment ``p``.
+    ``tile * key_bound + block`` with ``key_bound = max(block)+1``; all blocks
+    for one row tile are therefore adjacent, and because the original
+    enumeration is row-major, entries inside each segment stay in ascending
+    row order. ``offsets`` has ``n_segments + 1`` entries,
+    ``offsets[-1] == m``, and ``seg_block[p]`` is the KV block reused by
+    segment ``p``.
     """
     if blocks.dim() != 2:
         raise ValueError(f"blocks must be 2-D, got shape {tuple(blocks.shape)}")
@@ -187,12 +189,13 @@ def build_block_major_schedule(
     row_idx, col_idx = torch.nonzero(valid, as_tuple=True)
     block_ids = blocks[row_idx, col_idx].to(torch.int64)
     tile_idx = torch.div(row_idx, row_tile, rounding_mode="floor")
-    key = block_ids * n_tiles + tile_idx
+    m = int(block_ids.numel())
+    key_bound = int(block_ids.max()) + 1 if m else 1
+    key = tile_idx * key_bound + block_ids
     order = torch.argsort(key, stable=True)
     entry_row = row_idx[order].to(torch.int32).contiguous()
     entry_col = col_idx[order].to(torch.int32).contiguous()
     keys_sorted = key[order]
-    m = int(keys_sorted.numel())
     if m:
         starts_mask = torch.ones_like(keys_sorted, dtype=torch.bool)
         starts_mask[1:] = keys_sorted[1:] != keys_sorted[:-1]
@@ -210,10 +213,10 @@ def build_block_major_schedule(
         offsets[0] = 0
         offsets[1:] = torch.cumsum(counts, dim=0).to(torch.int32)
         unique_keys = keys_sorted[starts]
-        seg_block = torch.div(
-            unique_keys, n_tiles, rounding_mode="floor"
+        seg_tile = torch.div(
+            unique_keys, key_bound, rounding_mode="floor"
         ).to(torch.int32).contiguous()
-        seg_tile = torch.remainder(unique_keys, n_tiles).to(torch.int32).contiguous()
+        seg_block = torch.remainder(unique_keys, key_bound).to(torch.int32).contiguous()
     else:
         starts = torch.empty((0,), dtype=torch.int64, device=blocks.device)
         offsets = torch.zeros((1,), dtype=torch.int32, device=blocks.device)
@@ -228,6 +231,7 @@ def build_block_major_schedule(
         "n_blocks": int(n_blocks),
         "n_tiles": int(n_tiles),
         "row_tile": int(row_tile),
+        "key_bound": int(key_bound),
         "n_segments": int(seg_block.numel()),
         "entries": m,
     }
@@ -288,6 +292,7 @@ def _validate_block_major_schedule(
         "n_blocks",
         "n_tiles",
         "row_tile",
+        "key_bound",
         "n_segments",
         "entries",
     }
@@ -302,6 +307,9 @@ def _validate_block_major_schedule(
         raise ValueError("block-major n_tiles mismatch")
     if int(schedule["row_tile"]) != int(row_tile):
         raise ValueError("block-major row_tile mismatch")
+    key_bound = int(schedule["key_bound"])
+    if key_bound < 1:
+        raise ValueError("block-major key_bound must be positive")
     offsets = schedule["offsets"]
     seg_block = schedule["seg_block"]
     seg_tile = schedule["seg_tile"]
@@ -330,6 +338,13 @@ def _validate_block_major_schedule(
             raise ValueError(f"block-major {name} device mismatch")
     if int(seg_block.numel()) != n_segments or int(seg_tile.numel()) != n_segments:
         raise ValueError("block-major segment arrays do not match n_segments")
+    if n_segments:
+        if int(seg_block.max().item()) >= key_bound:
+            raise ValueError("block-major seg_block exceeds key_bound")
+        if int(seg_tile.max().item()) >= n_tiles:
+            raise ValueError("block-major seg_tile exceeds n_tiles")
+        if int(seg_block.min().item()) < 0 or int(seg_tile.min().item()) < 0:
+            raise ValueError("block-major segment ids must be non-negative")
     m = int(entry_row.numel())
     if m != int(entry_col.numel()) or m != int(schedule["entries"]):
         raise ValueError("block-major entry count mismatch")

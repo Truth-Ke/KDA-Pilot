@@ -112,8 +112,26 @@ def main() -> int:
         "torch.argsort(key, stable=True)" in builder,
     )
     check(
-        "builder_key_is_block_times_tiles",
-        "key = block_ids * n_tiles + tile_idx" in builder,
+        "builder_key_is_tile_major",
+        "key = tile_idx * key_bound + block_ids" in builder,
+    )
+    check(
+        "builder_rejects_block_first_key",
+        "block_ids * n_tiles" not in builder,
+    )
+    check(
+        "builder_emits_key_bound",
+        "key_bound" in builder and '"key_bound": int(key_bound)' in builder,
+    )
+    check(
+        "builder_decodes_tile_then_block",
+        "unique_keys, key_bound" in builder
+        and "unique_keys, key_bound)" in builder,
+    )
+    check(
+        "builder_segments_tile_major",
+        "seg_tile = torch.div(" in builder
+        and "seg_block = torch.remainder(" in builder,
     )
     check(
         "builder_compresses_active_keys",
@@ -131,7 +149,7 @@ def main() -> int:
         "validator_requires_segments",
         all(
             f'"{field}"' in validator
-            for field in ("seg_block", "seg_tile", "n_segments")
+            for field in ("seg_block", "seg_tile", "n_segments", "key_bound")
         ),
     )
     check(
@@ -250,6 +268,12 @@ def main() -> int:
         ("idle_after_field", '"idle_after": idle_after'),
         ("block_major", '"block_major": {'),
         ("traffic_model", '"traffic_modeled_from_schedule"'),
+        ("q_tile", '"q_tile_bytes"'),
+        ("q_table", '"q_table_bytes"'),
+        ("q_tile_fits_l2", '"q_tile_fits_l2"'),
+        ("q_hbm_modeled", '"q_hbm_modeled_bytes"'),
+        ("q_logical", '"q_logical_bytes_total"'),
+        ("k_unique", '"k_unique_bytes"'),
         ("l2_working_set", '"l2_bytes": L2_BYTES'),
         ("target", '"target_speedup": 2.0'),
     )

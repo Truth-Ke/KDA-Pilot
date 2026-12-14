@@ -246,6 +246,7 @@ def result_record(provenance: dict, result: dict) -> dict:
         "candidate_fill_us",
         "candidate_entries",
         "candidate_segments",
+        "candidate_k_unique_bytes",
         "rows",
         "error",
         "timeout_seconds",

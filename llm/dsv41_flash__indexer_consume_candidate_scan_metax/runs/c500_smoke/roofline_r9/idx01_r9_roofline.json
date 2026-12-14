@@ -1,0 +1,357 @@
+{
+ "event": "perf_roofline",
+ "measurement_status": "gpu_measured",
+ "gate_status": "PARTIAL",
+ "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+ "evidence_class": "non_deploy",
+ "gpu_arch": "C500",
+ "workload": "tail_lc131k_m1024_b512m",
+ "gpu": "MetaX C500",
+ "host": "localhost",
+ "hostname": "localhost",
+ "command": "KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=5 REMOTE_GPU_ID=5 CUDA_VISIBLE_DEVICES=5 MACA_VISIBLE_DEVICES=5 KDA_EVIDENCE_CLASS=non_deploy scripts/perf_roofline.py --out /tmp/idx01_r9_roofline.json",
+ "run_id": "b35d9b42edbf4f04b4fc66576f3c6cc1",
+ "task_code_sha256": "00faef5fcf2a01df64213a747a9d4ca21db0a8b2111a511fcd61365a898b7199",
+ "physical_gpu_id": 5,
+ "pci_bus_id": "0000:38:00.0",
+ "gpu_uuid": "GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13",
+ "idle_before": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 867.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 30.55,
+   "load5": 30.4,
+   "nproc": 160
+  },
+  "xcore_mhz": 428,
+  "power_mode": "Normal"
+ },
+ "idle_after": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 1507.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 31.46,
+   "load5": 30.62,
+   "nproc": 160
+  },
+  "xcore_mhz": 1125,
+  "power_mode": "Normal"
+ },
+ "versions": {
+  "python": "3.12.11",
+  "torch": "2.10.0+metax3.10.1.3",
+  "torch_cuda": "11.6",
+  "triton": "3.6.0",
+  "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+  "maca": "3.10.1.11",
+  "driver": "2.15.9",
+  "mx_smi": "3.100.0",
+  "task_code_sha256": "00faef5fcf2a01df64213a747a9d4ca21db0a8b2111a511fcd61365a898b7199"
+ },
+ "shape": {
+  "rows": 1024,
+  "n_blocks": 2048,
+  "candidate_width": 16384,
+  "k_columns": 131072
+ },
+ "copy_bandwidth": {
+  "bytes_per_direction": 1073741824,
+  "copy_us": 789.247989654541,
+  "gbps_read_plus_write": 1360.461905604579
+ },
+ "schedule": {
+  "stable_sort_us": 403.7120044231415,
+  "one_shot_us": 415.48800468444824,
+  "block_major_us": 2211.8399143218994
+ },
+ "baseline_us": 3967.4880504608154,
+ "load_only_us": 1213.055968284607,
+ "block_major": {
+  "row_tile": 512,
+  "dot_m": 16,
+  "schedule_us": 2211.8399143218994,
+  "kernel_us": 22670.33576965332,
+  "effective_us": 24882.17568397522,
+  "speedup_vs_baseline": 0.1594510102674013,
+  "traffic_modeled_from_schedule": {
+   "entries": 2097152,
+   "segments": 32768,
+   "q_bytes_per_entry": 4096,
+   "q_logical_bytes_total": 8589934592,
+   "q_bytes_total": 8589934592,
+   "q_tile_bytes": 2097152,
+   "q_table_bytes": 4194304,
+   "q_tile_fits_l2": true,
+   "q_table_fits_l2": true,
+   "q_hbm_modeled_bytes": 4194304,
+   "q_hbm_model": "q_table_once",
+   "k_bytes_per_segment": 1024,
+   "k_bytes_total": 33554432,
+   "k_unique_bytes": 16777216,
+   "store_bytes_total": 67108864,
+   "prefill_bytes_total": 67108864,
+   "entry_index_bytes_total": 16777216
+  },
+  "profiler": [
+   {
+    "name": "_block_major_kernel",
+    "self_device_us": 67631.35999999999,
+    "calls": 3
+   },
+   {
+    "name": "void at::native::vectorized_elementwise_kernel_nullary_opt<1024, 4, float, at::native::FillFunctor<float>, at::detail::Array<char*, 1>, 0, 0>(int, at::native::FillFunctor<float>, char*)",
+    "self_device_us": 264.44799999999253,
+    "calls": 3
+   }
+  ],
+  "measured_on": "C500 NON-DEPLOY; modeled counts, no hardware counters"
+ },
+ "l2_working_set": {
+  "l2_bytes": 8388608,
+  "q_tile_bytes": 2097152,
+  "q_table_bytes": 4194304,
+  "k_unique_bytes": 16777216,
+  "q_tile_fits_l2": true,
+  "q_table_fits_l2": true,
+  "k_unique_fits_l2": false
+ },
+ "kernels": [
+  {
+   "schedule": "original",
+   "bm": 1,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 2895.103931427002,
+   "schedule_us": 0.0,
+   "effective_us": 2895.103931427002,
+   "speedup_vs_baseline": 1.370412995330787
+  },
+  {
+   "schedule": "original",
+   "bm": 1,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2734.976053237915,
+   "schedule_us": 0.0,
+   "effective_us": 2734.976053237915,
+   "speedup_vs_baseline": 1.4506481860284444
+  },
+  {
+   "schedule": "original",
+   "bm": 2,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2603.6479473114014,
+   "schedule_us": 0.0,
+   "effective_us": 2603.6479473114014,
+   "speedup_vs_baseline": 1.5238189381777798
+  },
+  {
+   "schedule": "original",
+   "bm": 4,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 3041.7919158935547,
+   "schedule_us": 0.0,
+   "effective_us": 3041.7919158935547,
+   "speedup_vs_baseline": 1.304325923719647
+  },
+  {
+   "schedule": "original",
+   "bm": 4,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2499.2001056671143,
+   "schedule_us": 0.0,
+   "effective_us": 2499.2001056671143,
+   "speedup_vs_baseline": 1.5875031540948856
+  },
+  {
+   "schedule": "original",
+   "bm": 8,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2515.712022781372,
+   "schedule_us": 0.0,
+   "effective_us": 2515.712022781372,
+   "speedup_vs_baseline": 1.5770835511110526
+  },
+  {
+   "schedule": "original",
+   "bm": 4,
+   "bn": 256,
+   "warps": 8,
+   "kernel_us": 4203.775882720947,
+   "schedule_us": 0.0,
+   "effective_us": 4203.775882720947,
+   "speedup_vs_baseline": 0.9437915248452323
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 1,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 2507.391929626465,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 2911.1039340496063,
+   "speedup_vs_baseline": 1.362880934636258
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 1,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2262.6559734344482,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 2666.3679778575897,
+   "speedup_vs_baseline": 1.4879746844427182
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 2,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2267.008066177368,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 2670.7200706005096,
+   "speedup_vs_baseline": 1.4855499436781963
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 4,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 2627.3279190063477,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 3031.039923429489,
+   "speedup_vs_baseline": 1.3089527524176507
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 4,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2179.58402633667,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 2583.2960307598114,
+   "speedup_vs_baseline": 1.5358240028317154
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 8,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 2200.576066970825,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 2604.2880713939667,
+   "speedup_vs_baseline": 1.523444389290308
+  },
+  {
+   "schedule": "sorted_contiguous",
+   "bm": 4,
+   "bn": 256,
+   "warps": 8,
+   "kernel_us": 3680.6399822235107,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 4084.351986646652,
+   "speedup_vs_baseline": 0.9713873984005514
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 1,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 5745.151996612549,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 6148.86400103569,
+   "speedup_vs_baseline": 0.6452391937425429
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 1,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 5011.199951171875,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 5414.9119555950165,
+   "speedup_vs_baseline": 0.7326966870368715
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 2,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 5489.151954650879,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 5892.86395907402,
+   "speedup_vs_baseline": 0.6732699207066456
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 4,
+   "bn": 128,
+   "warps": 4,
+   "kernel_us": 6200.191974639893,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 6603.903979063034,
+   "speedup_vs_baseline": 0.6007791850153044
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 4,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 5385.3440284729,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 5789.056032896042,
+   "speedup_vs_baseline": 0.6853428310100557
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 8,
+   "bn": 256,
+   "warps": 4,
+   "kernel_us": 5433.343887329102,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 5837.055891752243,
+   "speedup_vs_baseline": 0.6797070516434276
+  },
+  {
+   "schedule": "sorted_scatter",
+   "bm": 4,
+   "bn": 256,
+   "warps": 8,
+   "kernel_us": 5452.544212341309,
+   "schedule_us": 403.7120044231415,
+   "effective_us": 5856.25621676445,
+   "speedup_vs_baseline": 0.6774785637116183
+  }
+ ],
+ "best": {
+  "schedule": "original",
+  "bm": 4,
+  "bn": 256,
+  "warps": 4,
+  "kernel_us": 2499.2001056671143,
+  "schedule_us": 0.0,
+  "effective_us": 2499.2001056671143,
+  "speedup_vs_baseline": 1.5875031540948856
+ },
+ "profiler": [
+  {
+   "name": "_candidate_kernel",
+   "self_device_us": 7478.0160000000005,
+   "calls": 3
+  }
+ ],
+ "profiler_error": null,
+ "target_speedup": 2.0,
+ "no_go": true,
+ "note": "copy bandwidth and torch.profiler are measured; schedule traffic counts are modeled from entries/segments because MACA exposes no hardware counters. This is NON-DEPLOY C500 diagnostic evidence."
+}

@@ -160,17 +160,18 @@ def block_major_schedule(
     blocks_rows: list[list[int]],
     row_tile: int = 1024,
 ) -> dict:
-    """Row-tiled block-major CSR reference for the sparse score.
+    """Row-tiled tile-major CSR reference for the sparse score.
 
     Only valid ``(row, block-column)`` pairs become entries. A pair's segment
-    key is ``block * n_tiles + row // row_tile``; a stable ascending sort of
-    that key groups every entry that reuses the same K block for the same row
-    tile. ``blocks_rows`` holds *KV block ids* (0 .. lc/8-1), not candidate
-    column indices, so the schedule compresses the active keys instead of
-    allocating one segment per possible KV block: ``seg_block[p]`` is the KV
-    block id of segment ``p`` and ``seg_tile[p]`` its row tile. ``offsets`` has
-    ``n_segments + 1`` positions; segment ``p`` spans
-    ``[offsets[p], offsets[p+1])``. ``entry_row``/``entry_col`` are the
+    key is ``tile * key_bound + block`` with
+    ``key_bound = max(block)+1``; a stable ascending sort of that key groups
+    every entry that reuses the same K block for the same row tile and keeps
+    all blocks of one tile adjacent. ``blocks_rows`` holds *KV block ids*
+    (0 .. lc/8-1), not candidate column indices, so the schedule compresses
+    the active keys instead of allocating one segment per possible KV block:
+    ``seg_block[p]`` is the KV block id of segment ``p`` and ``seg_tile[p]``
+    its row tile. ``offsets`` has ``n_segments + 1`` positions; segment ``p``
+    spans ``[offsets[p], offsets[p+1])``. ``entry_row``/``entry_col`` are the
     original row and block-column, so the kernel writes each result back to
     its own candidate slot.
     """
@@ -181,12 +182,16 @@ def block_major_schedule(
     if any(len(row) != n_blocks for row in blocks_rows):
         raise ValueError("all block rows must have the same length")
     n_tiles = _ceil_div(rows, row_tile)
+    valid_blocks = [
+        block for blocks_row in blocks_rows for block in blocks_row if block >= 0
+    ]
+    key_bound = max(valid_blocks) + 1 if valid_blocks else 1
     entries = []
     for row, blocks_row in enumerate(blocks_rows):
         tile = row // row_tile
         for col, block in enumerate(blocks_row):
             if block >= 0:
-                entries.append((block * n_tiles + tile, row, col, block))
+                entries.append((tile * key_bound + block, row, col, block))
     entries.sort(key=lambda entry: entry[0])
     offsets = [0]
     seg_block = []
@@ -194,11 +199,11 @@ def block_major_schedule(
     for index, (key, _row, _col, block) in enumerate(entries):
         if index == 0:
             seg_block.append(block)
-            seg_tile.append(key % n_tiles)
+            seg_tile.append(key // key_bound)
         elif key != entries[index - 1][0]:
             offsets.append(index)
             seg_block.append(block)
-            seg_tile.append(key % n_tiles)
+            seg_tile.append(key // key_bound)
     offsets.append(len(entries))
     return {
         "offsets": offsets,
@@ -210,6 +215,7 @@ def block_major_schedule(
         "n_blocks": n_blocks,
         "n_tiles": n_tiles,
         "row_tile": row_tile,
+        "key_bound": key_bound,
         "n_segments": len(seg_block),
         "entries": len(entries),
     }
@@ -222,7 +228,7 @@ def block_major_records(
     """Per-entry rows in global CSR order, annotated with their segment."""
     schedule = block_major_schedule(blocks_rows, row_tile)
     records = []
-    n_tiles = schedule["n_tiles"]
+    key_bound = schedule["key_bound"]
     for index, (row, col, block) in enumerate(
         zip(
             schedule["entry_row"],
@@ -230,14 +236,15 @@ def block_major_records(
             schedule["entry_block"],
         )
     ):
+        tile = row // row_tile
         records.append(
             {
                 "index": index,
                 "row": row,
                 "col": col,
                 "block": block,
-                "tile": row // row_tile,
-                "key": block * n_tiles + row // row_tile,
+                "tile": tile,
+                "key": tile * key_bound + block,
             }
         )
     return records

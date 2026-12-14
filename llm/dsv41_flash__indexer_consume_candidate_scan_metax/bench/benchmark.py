@@ -646,6 +646,9 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         candidate_segments = int(
             _case_get_optional(case, "candidate_segments") or 0
         )
+        candidate_k_unique_bytes = int(
+            _case_get_optional(case, "candidate_k_unique_bytes") or 0
+        )
         candidate_schedule = str(
             _case_get_optional(case, "candidate_schedule") or "none"
         )
@@ -823,6 +826,7 @@ def _run_one_workload(workload: dict[str, Any], args: argparse.Namespace) -> dic
         "candidate_fill_us": candidate_fill_us,
         "candidate_entries": candidate_entries,
         "candidate_segments": candidate_segments,
+        "candidate_k_unique_bytes": candidate_k_unique_bytes,
         "rows": total_rows,
     }
 
