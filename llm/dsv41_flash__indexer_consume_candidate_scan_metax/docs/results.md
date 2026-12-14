@@ -23,7 +23,7 @@ gate.
 | Gate 1 Step 0 — legal route probe | **PARTIAL** | mcTriton int8 `tl.dot` bit-exact on xcore1004, no `lds_trans` (`runs/gate1_step0/probe.json`); MCTlassEx/Base inventory on MACA 3.10.0.10 and the coordinator's operator-category decision are pending |
 | Gate 0.5 — 128K single-request trace/counter | **BLOCKED** | coordinator GPU service window + `_SCORE_TILE_STATS` counter (owner `indexer_score_stream`); never 8x128K |
 | Gate 1 — GPU correctness and standalone A/B | **BLOCKED** | stopped C550 deployment container, physical C550 slot, 128K trace, category decision, production block tables, and the C550 `E_baseline_oracle`/tolerance. The C550 target wheel is not installed on the C500 host |
-| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order, round-7 code `251d5745`): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Round 10 added the two-dimensional bucket-window tile: it is correct but 1.1896 wall (kernel 2,336.5 us, schedule 996.4 us), so the bucket sort + permutation overhead exceeds the ~18% kernel gain, and its production 16-chunk aggregate is **0.6931 wall** because the sorts grow to ~10.3 ms per 8,368-row chunk; the final-code identity per-row tail is 1.5548 wall / 1.5653 event (7-trial winner 1.5561 wall); the 16-chunk production `lc>=70k` dispatch is 1.3457 wall, already at the oracle bound and below 1.5. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; ~3.75 TB/s is the sustained L2 read demand at the 1.5x aggregate target, a target-demand estimate rather than a measured hardware ceiling. Roofline: copy 1,360–1,436 GB/s, K-load-only 1.21–1.35 ms measured with L2 reuse (not a pure HBM floor), full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
+| C500 NON-DEPLOY functional + performance characterization | **NO-GO (performance, non_deploy)** | route pinned (`resident_kv256`); pinned emulation matches baseline; corrected candidate PASSED the eligible rows at the frozen tolerance. Best correct tail (BN=256/BM=4, original slot order, round-7 code `251d5745`): **1.5680 wall / 1.5695 event** (2,535.9 vs 3,980.0 us, 7 trials); the sorted-block schedule with direct slot scatter is 0.6805 because the sort costs 0.40 ms and the scatter adds ~3 ms. Round 9 tile-major CSR is correct but **0.1653 wall** (best ROW_TILE 512; q tile fits L2, but 8.0 GiB logical q loads remain); its 16-chunk aggregate is event 0.1478 / wall 0.1483 (PARTIAL, non-deploy), recorded in the round-9 section. Round 10 added the two-dimensional bucket-window tile: it is correct but 1.1896 wall (kernel 2,336.5 us, schedule 996.4 us), so the bucket sort + permutation overhead exceeds the ~18% kernel gain, and its production 16-chunk aggregate is **0.6931 wall** because the sorts grow to ~10.3 ms per 8,368-row chunk; the final-code identity per-row tail is 1.5548 wall / 1.5653 event (7-trial winner 1.5561 wall); the 16-chunk production `lc>=70k` dispatch is 1.3457 wall (candidate-side; policy estimator 1.3468, hard-eligible oracle 1.3471), within 0.1% of the oracle and below 1.5. Both the per-row and one-dimensional tile-major designs miss the 2.0/1.5 targets; ~3.75 TB/s is the sustained L2 read demand at the 1.5x aggregate target, a target-demand estimate rather than a measured hardware ceiling. Roofline: copy 1,360–1,436 GB/s, K-load-only 1.21–1.35 ms measured with L2 reuse (not a pure HBM floor), full kernel 2.18–2.50 ms. This is a C500 diagnostic NO-GO, not a C550 promotion decision |
 | Gate 2 — guarded workspace integration | **BLOCKED** | Gate 1 promotion + P1 candidate-ordered selection interface |
 | Gate 3 — coordinator e2e | **BLOCKED** | Gate 2 exit + coordinator single-instance window; this task never controls the service |
 
@@ -336,13 +336,13 @@ python3 -I bench/benchmark.py --dry-run --out bench/results.jsonl
 ```
 
 The record (`bench/results.jsonl`, one JSONL line, sha256
-`ed2d850b52ab6bcbf0001c22c6d34ad1e6d9978e86cabda6d43ad10b114a37b1`) has
+`b170975feaa186b7c64363b7ddbd10b8dc6d6ef4f89bd4ebf11f06c2b4e0b4d2`) has
 `event = dry_run`, `measurement_status = cpu_only`, `gate_status = BLOCKED`,
 `missing_item = "coordinator GPU recovery and physical slot; 128K long1
 trace/counter"`, `workload_count = 13`, a validated workload hash, artifact
 hashes, versions, the dispatch table below, and an `adapter_window_contract`
 block for all 13 workloads. It has no timing or speedup field. The linter
-accepts it; the linter self-test passes 77/77.
+accepts it; the linter self-test passes 87/87.
 
 A non-dry-run invocation without the assigned-slot environment writes a
 `blocked` record and exits 2 before importing torch. The preflight enforces
@@ -353,28 +353,42 @@ and lint clean.
 
 ## Candidate/fallback dispatch table (from the dry-run)
 
-| workload | candidate | fallback | aggregate | lc_max | n_blocks |
-|---|:---:|:---:|:---:|---:|---:|
-| tail_lc131k_m1024_b512m | yes | no | no | 131072 | 2048 |
-| tail_lc131k_m4096_b2g | yes | no | no | 131072 | 2048 |
-| chunk_late_ramp_m1024 | yes | no | no | 131072 | 2048 |
-| chunk_first_elig_ramp_m1024 | yes | no | no | 33472 | 2048 |
-| chunk_aggregate_8k | yes | no | **yes** | 131072 | 2048 |
-| boundary_lc32768_m4096 | yes | no | no | 32768 | 2048 |
-| boundary_below_lc32767 | no | yes | no | 32767 | 2048 |
-| fallback_lc15360 | no | yes | no | 15360 | 1920 |
-| fallback_8k_tail_lc8384 | no | yes | no | 8384 | 1048 |
-| edge_m1_lc131k | yes | no | no | 131072 | 2048 |
-| edge_short_rows_lc131k | yes | no | no | 131072 | 2048 |
-| edge_partial_newest_block | yes | no | no | 131069 | 2048 |
-| edge_padded_blocks | yes | no | no | 131072 | 2048 |
+The table is path-derived, not just the hard gate: `hard_eligible` is
+`candidate_eligible(lc_max, block_size, n_blocks, 1)`, and the production
+performance policy applies `KDA_CANDIDATE_MIN_LC=70,000` (an environment
+override is recorded in the `min_lc` column). `fallback_dispatch` is a
+hard-eligible request below the policy threshold; `fallback_ineligible`
+fails the hard guard. The stdlib preflight and the measured adapter call the
+same `dispatch_decision`, and the dry-run linter validates the path
+invariants.
 
-The gate is request-level on `lc_max`; the `chunk_aggregate_8k` row is
-composite and is skipped by a full-suite single-call benchmark with a recorded
-`skipped_composite` list (an explicit `--only` on it exits before allocation).
-Its per-chunk rows are measured by `aggregate_consume.py --run`.
+| workload | path | candidate | fallback | hard_eligible | aggregate | lc_max | n_blocks | min_lc |
+|---|---|:---:|:---:|:---:|:---:|---:|---:|---:|
+| tail_lc131k_m1024_b512m | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
+| tail_lc131k_m4096_b2g | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
+| chunk_late_ramp_m1024 | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
+| chunk_first_elig_ramp_m1024 | fallback_dispatch | no | yes | yes | no | 33472 | 2048 | 70000 |
+| chunk_aggregate_8k | candidate | yes | no | yes | yes | 131072 | 2048 | 70000 |
+| boundary_lc32768_m4096 | fallback_dispatch | no | yes | yes | no | 32768 | 2048 | 70000 |
+| boundary_below_lc32767 | fallback_ineligible | no | yes | no | no | 32767 | 2048 | 70000 |
+| fallback_lc15360 | fallback_ineligible | no | yes | no | no | 15360 | 1920 | 70000 |
+| fallback_8k_tail_lc8384 | fallback_ineligible | no | yes | no | no | 8384 | 1048 | 70000 |
+| edge_m1_lc131k | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
+| edge_short_rows_lc131k | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
+| edge_partial_newest_block | candidate | yes | no | yes | no | 131069 | 2048 | 70000 |
+| edge_padded_blocks | candidate | yes | no | yes | no | 131072 | 2048 | 70000 |
 
-## Frozen inputs and artifact hashes
+The `chunk_aggregate_8k` row is composite and is skipped by a full-suite
+single-call benchmark with a recorded `skipped_composite` list (an explicit
+`--only` on it exits before allocation). Its per-chunk rows are measured by
+`aggregate_consume.py --run`.
+
+## Round-0 frozen inputs and artifact hashes (snapshot)
+
+These are the round-0 snapshot hashes; later rounds' measured artifacts and
+manifests are recorded in `docs/process.md` and the per-evidence
+`SHA256SUMS` files. The current dry-run `bench/results.jsonl` hash is the
+b170975f value above.
 
 - Workloads: `bench/workloads.json`,
   sha256 `38b1960ef829168749883e9e9492e92e43639d84aadca962ad03443a94ab4b31`
@@ -417,7 +431,7 @@ Its per-chunk rows are measured by `aggregate_consume.py --run`.
 - `scripts/perf_roofline.py`:
   `93a214747c865e3a8208a63573523ae2ff2088ab252ae4821c4914b5456f6a44`
 - `bench/results.jsonl`:
-  `ed2d850b52ab6bcbf0001c22c6d34ad1e6d9978e86cabda6d43ad10b114a37b1`
+  `b170975feaa186b7c64363b7ddbd10b8dc6d6ef4f89bd4ebf11f06c2b4e0b4d2`
 
 ## Round-6 harness and correctness changes (CPU-verified)
 
@@ -832,9 +846,11 @@ the candidate. Measured aggregate: event **1.346492** / wall **1.345747**
 (target 1.5, `meets_target=false`, PARTIAL, non-deploy C500, task
 `9809affc…`, plan `28f8b3ef…`).
 
-Per-regime wall times (microseconds) and wall speedup:
+Per-regime wall times (microseconds) and wall speedup; the right-hand time
+is the candidate-side sample (for fallback rows it is the harness
+re-measurement of the deployed path, not the baseline arm):
 
-| chunk | lc_max | path | baseline wall | chosen wall | wall S |
+| chunk | lc_max | path | baseline wall | candidate-side wall | candidate-side S |
 |---:|---:|---|---:|---:|---:|
 | 0 | 8,368 | fallback_ineligible | 2,651.6 | 2,624.5 | 1.0103 |
 | 1 | 16,736 | fallback_ineligible | 4,858.0 | 4,878.3 | 0.9958 |
@@ -856,15 +872,24 @@ Per-regime wall times (microseconds) and wall speedup:
 The eight candidate chunks run at weighted wall speedup **1.5516**, while
 the plan work model requires S **1.8214**
 (`eligible_work / (full_work/1.5 - ineligible_work)`) to reach the 1.5
-aggregate, so the production dispatch misses. The analysis of the same
-record confirms the bound: oracle min-dispatch wall **1.346772**,
-`lc >= 70,000` wall **1.346772** (50k/60k identical), `lc >= 80,000`
-1.309657, 90k 1.307475, 100k 1.245350, 110k 1.150806; wall parity
-`lc=75,312`. The measured dispatch already realizes the oracle, and no `lc`
-threshold reaches 1.5. Evidence
+aggregate, so the production dispatch misses. Three estimators are reported
+explicitly: the record's **candidate-side** aggregate wall **1.345747**
+(fallback chunks use the candidate-arm re-measurement), the production
+**policy** estimator at the recorded `dispatch_min_lc=70,000`
+(deployed baseline for `fallback_*` chunks, candidate arm for `candidate`
+chunks) **1.346772**, and the hard-eligible **oracle** (per-chunk min over
+both arms, hard-ineligible chunks on the baseline) **1.347103**. The
+hard-eligible `lc` table is 50k **1.346808**, 60k **1.346619**, 70k
+**1.346772**, 80k 1.309657, 90k 1.307475, 100k 1.245350, 110k 1.150806.
+The first hard-eligible wall win is `lc=50,208` (1.0034, single-sample
+noise); the first consistent win is `lc=75,312` (sustained >1.01), which is
+why the 70k default keeps the sub-threshold chunks on the deployed path. No
+`lc` threshold reaches 1.5. The record was regenerated metadata-only
+(`production=true`, `hard_gate_plan=false`, `dispatch_min_lc=70000`) from
+the same chunk JSONLs; timings and run ids are unchanged. Evidence
 `runs/c500_smoke/aggregate_r11_dispatch/` (JSONL sha256
-`47964bc4…96a68`, plan `28f8b3ef…`, `dispatch_analysis.json` sha256
-`8585e9f4…5e2f1`, manifest `4ac0321e…d5cb1`).
+`9061cdfd…6ca2f`, plan `28f8b3ef…`, `dispatch_analysis.json` sha256
+`ea26eaf2…ac6a`, manifest `9b616eba…b991f`).
 
 ### Window aggregate (final code, 7 trials)
 
@@ -886,9 +911,12 @@ and is modeled as per-tile HBM (q HBM model 27,778,875,392 B); k logical
 **208,974,022,656 B**, k unique/HBM **138,919,936 B** (sweep of
 262,144-byte buckets); permutation 13,889,437,696 B, sorted store
 6,944,718,848 B. The BN K tile **32,768 B** and bucket **262,144 B** are
-recorded separately. Evidence `runs/c500_smoke/aggregate_r10_window/`
-(JSONL sha256 `475440b8…5c5bc`, log `bae527fc…13236d`, plan
-`e0c23a97…`, manifest `b5b47e7b…d11dec`).
+recorded separately. The modeled K HBM term is an optimistic lower bound:
+it assumes one shared bucket sweep, while actual traffic is higher when
+bucket occupancy does not align. Evidence
+`runs/c500_smoke/aggregate_r10_window/` (JSONL sha256
+`649098c2…479846`, log `bae527fc…13236d`, plan `e0c23a97…`, manifest
+`6c63b5e2…7278f`).
 
 ### Baseline medians reproduced (final code, 7 trials)
 

@@ -433,6 +433,87 @@ def _lint_summary(record: dict) -> list[str]:
     return problems
 
 
+VALID_DISPATCH_PATHS = {
+    "candidate",
+    "fallback_dispatch",
+    "fallback_ineligible",
+    "fallback_plan",
+}
+
+
+def _lint_dispatch_table(table) -> list[str]:
+    problems = []
+    if not isinstance(table, list) or not table:
+        return ["cpu_only record needs a non-empty dispatch_table list"]
+    for row in table:
+        if not isinstance(row, dict):
+            problems.append("dispatch_table row is not an object")
+            continue
+        label = row.get("id", "?")
+        for key in (
+            "id",
+            "candidate",
+            "fallback",
+            "hard_eligible",
+            "path",
+            "lc_max",
+            "n_blocks",
+            "min_lc",
+        ):
+            if key not in row:
+                problems.append(f"dispatch_table {label}: missing {key}")
+        path = row.get("path")
+        if path not in VALID_DISPATCH_PATHS:
+            problems.append(f"dispatch_table {label}: invalid path {path!r}")
+        candidate = row.get("candidate")
+        fallback = row.get("fallback")
+        hard = row.get("hard_eligible")
+        lc_max = row.get("lc_max")
+        min_lc = row.get("min_lc")
+        if not isinstance(candidate, bool):
+            problems.append(f"dispatch_table {label}: candidate is not bool")
+        if not isinstance(fallback, bool):
+            problems.append(f"dispatch_table {label}: fallback is not bool")
+        elif isinstance(candidate, bool) and fallback is not (not candidate):
+            problems.append(
+                f"dispatch_table {label}: fallback is not the inverse of candidate"
+            )
+        if not isinstance(hard, bool):
+            problems.append(f"dispatch_table {label}: hard_eligible is not bool")
+        for key, value in (("lc_max", lc_max), ("min_lc", min_lc), ("n_blocks", row.get("n_blocks"))):
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                problems.append(
+                    f"dispatch_table {label}: {key} must be a non-negative int"
+                )
+        if not isinstance(lc_max, int) or not isinstance(min_lc, int):
+            continue
+        if path == "candidate":
+            if not (hard is True and candidate is True and lc_max >= min_lc):
+                problems.append(
+                    f"dispatch_table {label}: candidate needs hard_eligible, "
+                    "candidate=true, and lc_max >= min_lc"
+                )
+        elif path == "fallback_dispatch":
+            if not (hard is True and candidate is False and lc_max < min_lc):
+                problems.append(
+                    f"dispatch_table {label}: fallback_dispatch needs hard_eligible, "
+                    "candidate=false, and lc_max < min_lc"
+                )
+        elif path == "fallback_ineligible":
+            if not (hard is False and candidate is False):
+                problems.append(
+                    f"dispatch_table {label}: fallback_ineligible needs "
+                    "hard_eligible=false and candidate=false"
+                )
+        elif path == "fallback_plan":
+            if not (hard is True and candidate is False and lc_max >= min_lc):
+                problems.append(
+                    f"dispatch_table {label}: fallback_plan needs hard_eligible, "
+                    "candidate=false, and lc_max >= min_lc"
+                )
+    return problems
+
+
 def _lint_aggregate(record: dict) -> list[str]:
     problems = []
     if not record.get("idle_before"):
@@ -506,15 +587,24 @@ def _lint_aggregate(record: dict) -> list[str]:
             problems.append(
                 "aggregate plan.total_rows does not match the chunk rows"
             )
-        if plan.get("production") is True:
-            work_model = record.get("work_model")
-            if not isinstance(work_model, dict):
-                problems.append("production aggregate needs a work_model object")
-                work_model = {}
-            if chunk_count != 16:
-                problems.append("production aggregate must have 16 chunks")
-            if total_rows != 131072:
-                problems.append("production aggregate must cover 131,072 rows")
+        geometry = chunk_count == 16 and total_rows == 131072
+        production = plan.get("production")
+        if not isinstance(production, bool):
+            problems.append("aggregate plan needs a boolean production")
+        elif geometry and production is not True:
+            problems.append("16-chunk/131,072-row plan must set production=true")
+        elif production is True and not geometry:
+            problems.append(
+                "production plan must have 16 chunks and cover 131,072 rows"
+            )
+        hard_gate_plan = plan.get("hard_gate_plan")
+        if not isinstance(hard_gate_plan, bool):
+            problems.append("aggregate plan needs a boolean hard_gate_plan")
+        work_model = record.get("work_model")
+        if not isinstance(work_model, dict):
+            problems.append("aggregate needs a work_model object")
+            work_model = {}
+        if geometry:
             eligible_chunks = plan.get("eligible_chunks")
             eligible_rows = plan.get("eligible_rows")
             if (
@@ -522,21 +612,21 @@ def _lint_aggregate(record: dict) -> list[str]:
                 or isinstance(eligible_chunks, bool)
                 or not 0 <= eligible_chunks <= chunk_count
             ):
-                problems.append("production plan needs integer eligible_chunks")
+                problems.append("plan needs integer eligible_chunks")
             if (
                 not isinstance(eligible_rows, int)
                 or isinstance(eligible_rows, bool)
                 or not 0 <= eligible_rows <= total_rows
             ):
-                problems.append("production plan needs integer eligible_rows")
+                problems.append("plan needs integer eligible_rows")
             for source, name in ((plan, "plan"), (work_model, "work_model")):
                 if source.get("eligible_chunks") != eligible_chunks:
                     problems.append(
-                        f"production {name}.eligible_chunks does not match plan"
+                        f"{name}.eligible_chunks does not match plan"
                     )
                 if source.get("eligible_rows") != eligible_rows:
                     problems.append(
-                        f"production {name}.eligible_rows does not match plan"
+                        f"{name}.eligible_rows does not match plan"
                     )
             chunk_eligible = sum(
                 1
@@ -545,8 +635,100 @@ def _lint_aggregate(record: dict) -> list[str]:
             )
             if chunk_eligible != eligible_chunks:
                 problems.append(
-                    "production plan.eligible_chunks does not match chunk flags"
+                    "plan.eligible_chunks does not match chunk flags"
                 )
+            if (
+                hard_gate_plan is True
+                and (eligible_chunks, eligible_rows) != (13, 105_968)
+            ):
+                problems.append(
+                    "hard_gate_plan requires 13 eligible chunks / 105,968 rows"
+                )
+            if (
+                hard_gate_plan is False
+                and (eligible_chunks, eligible_rows) == (13, 105_968)
+            ):
+                problems.append(
+                    "hard_gate_plan=false contradicts 13 eligible chunks / "
+                    "105,968 rows"
+                )
+        dispatch_min_lc = plan.get("dispatch_min_lc")
+        if (
+            not isinstance(dispatch_min_lc, int)
+            or isinstance(dispatch_min_lc, bool)
+            or dispatch_min_lc < 0
+        ):
+            problems.append("aggregate plan needs a non-negative dispatch_min_lc")
+        else:
+            for chunk in chunks:
+                if not isinstance(chunk, dict):
+                    continue
+                label = chunk.get("id", "?")
+                hard = chunk.get("candidate_hard_eligible")
+                eligible = chunk.get("eligible")
+                path = chunk.get("candidate_dispatch_path")
+                lc_max = chunk.get("lc_max", chunk.get("end"))
+                chunk_min_lc = chunk.get("candidate_dispatch_min_lc")
+                if not isinstance(hard, bool):
+                    problems.append(
+                        f"chunk {label}: candidate_hard_eligible is not bool"
+                    )
+                if not isinstance(eligible, bool):
+                    problems.append(f"chunk {label}: eligible is not bool")
+                if path not in VALID_DISPATCH_PATHS:
+                    problems.append(
+                        f"chunk {label}: invalid candidate_dispatch_path {path!r}"
+                    )
+                if (
+                    not isinstance(lc_max, int)
+                    or isinstance(lc_max, bool)
+                    or lc_max < 0
+                ):
+                    problems.append(f"chunk {label}: lc_max is not a non-negative int")
+                if chunk_min_lc != dispatch_min_lc:
+                    problems.append(
+                        f"chunk {label}: candidate_dispatch_min_lc "
+                        f"{chunk_min_lc!r} != plan {dispatch_min_lc!r}"
+                    )
+                if (
+                    eligible is True and path != "candidate"
+                ) or (
+                    path == "candidate" and eligible is not True
+                ):
+                    problems.append(
+                        f"chunk {label}: eligible and candidate path disagree"
+                    )
+                if path == "candidate" and hard is not True:
+                    problems.append(
+                        f"chunk {label}: candidate path requires hard_eligible"
+                    )
+                if path == "fallback_dispatch" and (
+                    hard is not True
+                    or eligible is not False
+                    or not isinstance(lc_max, int)
+                    or lc_max >= dispatch_min_lc
+                ):
+                    problems.append(
+                        f"chunk {label}: fallback_dispatch needs hard_eligible, "
+                        "eligible=false, and lc_max < dispatch_min_lc"
+                    )
+                if path == "fallback_ineligible" and (
+                    hard is not False or eligible is not False
+                ):
+                    problems.append(
+                        f"chunk {label}: fallback_ineligible needs "
+                        "hard_eligible=false and eligible=false"
+                    )
+                if path == "fallback_plan" and (
+                    hard is not True
+                    or eligible is not False
+                    or not isinstance(lc_max, int)
+                    or lc_max < dispatch_min_lc
+                ):
+                    problems.append(
+                        f"chunk {label}: fallback_plan needs hard_eligible, "
+                        "eligible=false, and lc_max >= dispatch_min_lc"
+                    )
         if (
             record.get("gate_status") == "PASS"
             and plan.get("production") is not True
@@ -636,6 +818,7 @@ def lint_record(record: dict) -> list[str]:
             problems.append("cpu_only record must carry workload or artifact hashes")
         for key in _timing_fields(record):
             problems.append(f"cpu_only record carries timing/speedup field {key!r}")
+        problems.extend(_lint_dispatch_table(record.get("dispatch_table")))
     elif status == "gpu_measured":
         problems.extend(_lint_measured_identity(record))
         if event in EVENT_LINTERS:
@@ -686,7 +869,19 @@ def _valid_dry_run() -> dict:
         "versions": {"python": "3.12.3", "torch": "not_imported_preflight"},
         "workloads_sha256": "a" * 64,
         "artifact_hashes": {"bench/correctness.py": "b" * 64},
-        "dispatch_table": [{"id": "row", "candidate": True}],
+        "dispatch_table": [
+            {
+                "id": "row",
+                "candidate": True,
+                "fallback": False,
+                "hard_eligible": True,
+                "path": "candidate",
+                "aggregate": False,
+                "lc_max": 131072,
+                "n_blocks": 16384,
+                "min_lc": 70000,
+            }
+        ],
     }
 
 
@@ -767,6 +962,12 @@ def _valid_aggregate() -> dict:
             "status": "PASSED",
             "speedup": 2.0,
             "eligible": index >= 3,
+            "candidate_hard_eligible": index >= 3,
+            "candidate_dispatch_path": (
+                "candidate" if index >= 3 else "fallback_ineligible"
+            ),
+            "candidate_dispatch_min_lc": 0,
+            "lc_max": (index + 1) * 8192,
             "rows": 5552 if index == 15 else 8368,
             "run_id": f"{index:02x}" * 16,
         }
@@ -791,6 +992,8 @@ def _valid_aggregate() -> dict:
             "eligible_chunks": 13,
             "eligible_rows": 105968,
             "production": True,
+            "hard_gate_plan": True,
+            "dispatch_min_lc": 0,
             "correctness_rows": 256,
             "path": "/tmp/plan.json",
             "sha256": "f" * 64,
@@ -859,8 +1062,17 @@ def self_test() -> int:
     check("window_traffic_needs_bucket_bytes", bool(lint_record(missing_bucket)))
 
     dispatch_aggregate = copy.deepcopy(aggregate)
-    for index in range(3, 8):
-        dispatch_aggregate["chunks"][index]["eligible"] = False
+    dispatch_aggregate["plan"]["hard_gate_plan"] = False
+    dispatch_aggregate["plan"]["dispatch_min_lc"] = 70_000
+    for index, chunk in enumerate(dispatch_aggregate["chunks"]):
+        chunk["candidate_dispatch_min_lc"] = 70_000
+        if 3 <= index < 8:
+            chunk["eligible"] = False
+            chunk["candidate_dispatch_path"] = "fallback_dispatch"
+        elif index >= 8:
+            chunk["candidate_dispatch_path"] = "candidate"
+        else:
+            chunk["candidate_dispatch_path"] = "fallback_ineligible"
     for source in (dispatch_aggregate["plan"], dispatch_aggregate["work_model"]):
         source["eligible_chunks"] = 8
         source["eligible_rows"] = 64_128
@@ -870,6 +1082,20 @@ def self_test() -> int:
     check(
         "dispatch_eligible_chunks_must_match",
         bool(lint_record(dispatch_mismatch)),
+    )
+    dispatch_plan_mismatch = copy.deepcopy(dispatch_aggregate)
+    dispatch_plan_mismatch["plan"]["eligible_chunks"] = 13
+    check(
+        "dispatch_plan_eligible_chunks_must_match",
+        bool(lint_record(dispatch_plan_mismatch)),
+    )
+    dispatch_path_mismatch = copy.deepcopy(dispatch_aggregate)
+    dispatch_path_mismatch["chunks"][8]["candidate_dispatch_path"] = (
+        "fallback_ineligible"
+    )
+    check(
+        "dispatch_chunk_path_must_match_hard_eligible",
+        bool(lint_record(dispatch_path_mismatch)),
     )
 
     non_deploy_miss = copy.deepcopy(aggregate)
@@ -887,7 +1113,21 @@ def self_test() -> int:
     check("valid_deploy_production_nogo", not lint_record(deploy_miss))
 
     non_production_miss = copy.deepcopy(aggregate)
-    non_production_miss["plan"]["production"] = False
+    non_production_miss["chunks"] = non_production_miss["chunks"][:2]
+    non_production_miss["plan"].update(
+        {
+            "chunk_count": 2,
+            "total_rows": 2 * 8368,
+            "eligible_chunks": 0,
+            "eligible_rows": 0,
+            "production": False,
+            "hard_gate_plan": False,
+            "dispatch_min_lc": 0,
+        }
+    )
+    non_production_miss["work_model"]["chunk_count"] = 2
+    non_production_miss["work_model"]["eligible_chunks"] = 0
+    non_production_miss["work_model"]["eligible_rows"] = 0
     non_production_miss["gate_status"] = "PARTIAL"
     non_production_miss["meets_target"] = False
     non_production_miss["aggregate_speedup_wall"] = 0.5
@@ -918,6 +1158,28 @@ def self_test() -> int:
     add("bad_gate", dry, lambda r: r.__setitem__("gate_status", "DONE"))
     add("bad_event", dry, lambda r: r.__setitem__("event", "measurement"))
     add("dry_run_wrong_status", dry, lambda r: r.__setitem__("measurement_status", "gpu_measured"))
+    add(
+        "dispatch_table_bad_path",
+        dry,
+        lambda r: r["dispatch_table"][0].__setitem__("path", "fast_path"),
+    )
+    add(
+        "dispatch_table_candidate_not_hard",
+        dry,
+        lambda r: r["dispatch_table"][0].__setitem__("hard_eligible", False),
+    )
+    add(
+        "dispatch_table_subthreshold_not_fallback",
+        dry,
+        lambda r: r["dispatch_table"][0].update(
+            {
+                "candidate": False,
+                "fallback": True,
+                "path": "fallback_dispatch",
+                "lc_max": 70_000,
+            }
+        ),
+    )
 
     add("provenance_with_speedup", provenance, lambda r: r.__setitem__("speedup", 2.0))
     add("provenance_missing_arch", provenance, lambda r: r.pop("gpu_arch"))

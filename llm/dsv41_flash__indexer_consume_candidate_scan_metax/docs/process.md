@@ -1723,12 +1723,21 @@ The first dispatch pass wrote `work_model.required_operator_speedup` as
 (`bench/test_aggregate_run.py` 22/22), and the aggregate was rerun from
 scratch (new run ids; 01:38–01:56). The run command, plan, log, 16 chunk
 records, and analysis are committed under
-`runs/c500_smoke/aggregate_r11_dispatch/` (JSONL sha256 `47964bc4…96a68`,
-plan `28f8b3ef…24a9`, `dispatch_analysis.json` sha256 `8585e9f4…5e2f1`,
-manifest `4ac0321e…d5cb1`). Post-hoc analysis: oracle min-dispatch wall
-1.346772; `lc>=50k/60k/70k` 1.346772, `80k` 1.309657, `90k` 1.307475,
-`100k` 1.245350, `110k` 1.150806; wall parity lc 75,312. The production
-dispatch is already at the oracle and no threshold reaches 1.5.
+`runs/c500_smoke/aggregate_r11_dispatch/`.
+
+The round-11 analysis initially used the plan's `eligible` flag (the 70k
+policy) instead of `candidate_hard_eligible`, so it masked the hard-eligible
+sub-threshold chunks. Corrected analysis: the record's candidate-side wall
+is **1.345747**, the production policy estimator at `dispatch_min_lc=70,000`
+is **1.346772**, and the hard-eligible oracle is **1.347103**. Hard-eligible
+`lc` thresholds: 50k 1.346808, 60k 1.346619, 70k 1.346772, 80k 1.309657,
+90k 1.307475, 100k 1.245350, 110k 1.150806. The first hard-eligible win is
+lc 50,208 (1.0034, single-sample noise); the first consistent win is lc
+75,312 (>1.01 suffix). No threshold reaches 1.5. In round 12 the record was
+rebuilt metadata-only from the same chunk JSONLs (`--reaggregate`;
+`production=true`, `hard_gate_plan=false`, `dispatch_min_lc=70000`, timings
+and run ids unchanged). Current hashes: JSONL `9061cdfd…6ca2f`, analysis
+`ea26eaf2…ac6a`, manifest `9b616eba…b991f`, plan `28f8b3ef…24a9`.
 
 ## Window aggregate
 
@@ -1753,10 +1762,13 @@ The 1,024-row tail's 1.19 does not extrapolate to production chunks: the
 per-row bucket sorts grow to ~10.3 ms per 8,368-row chunk, and the window
 kernel (23.2–28.6 ms) is already slower than most baselines before the
 schedule is added. This is the end-to-end rejection the round-10 tail
-needed. Evidence `runs/c500_smoke/aggregate_r10_window/` (JSONL sha256
-`475440b8…5c5bc`, log `bae527fc…13236d`, plan `e0c23a97…7788f`, manifest
-`b5b47e7b…d11dec`); the aggregate lints clean, 16 distinct chunk run ids,
-idle 0% after.
+needed. The modeled K HBM term is an optimistic lower bound (actual
+traffic is higher when bucket occupancy does not align). Evidence
+`runs/c500_smoke/aggregate_r10_window/` (JSONL sha256 `649098c2…479846`,
+log `bae527fc…13236d`, plan `e0c23a97…7788f`, manifest `6c63b5e2…7278f`);
+the aggregate was rebuilt metadata-only in round 12 (`production=true`,
+`hard_gate_plan=true`, `dispatch_min_lc=0`, timings/run ids unchanged), lints
+clean, 16 distinct chunk run ids, idle 0% after.
 
 ## Baseline chunk medians
 
@@ -1787,7 +1799,7 @@ window closure               2303.5 us
 Evidence `runs/c500_smoke/calibration_r11/` (JSON sha256
 `a8d5f784…f304bb`, log, manifest `b25080f7…5c90d`).
 
-## Round-11 final verification
+## Round-11 final verification (historical)
 
 Final code is task hash
 `9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7`
@@ -1809,3 +1821,143 @@ lints clean. Round-11 evidence manifests: dispatch
 `5e27e55d…d163e`, winner `b1de88b1…8106`, calibration
 `b25080f7…5c90d`, screens `21e03578…4cd15` (NOTE `5828e515…6544d`). Both GPU aggregates ended with
 idle 0%, no compute processes, and GPU 5 only; no service/container action.
+Round 12 later regenerated `bench/results.jsonl` (`b170975f…`) and rebuilt
+both aggregate records metadata-only with corrected plan/analysis metadata;
+the hashes above are the round-11 historical values.
+
+## Round 12 - dispatch evidence consistency
+
+Round-11 review (`CHANGES REQUIRED`) found four consistency gaps:
+the dry-run/adapter dispatch table ignored the 70k policy, the dispatch
+analysis used plan eligibility instead of the hard guard, the aggregate
+linter skipped the 8-eligible dispatch plan because `plan.production`
+required 13 eligible chunks, and two model strings were inverted. Round 12
+re-anchored on `refined-plan.md`, the v25 tracker, and the round-11 review,
+wrote `round-12-contract.md`, and selected BitLessons
+`BL-20261214-stdlib-bench-preflight`,
+`BL-20261215-dispatch-required-speedup-denominator`,
+`BL-20261214-aggregate-identity-coverage`, and
+`BL-20261214-block-major-q-traffic`.
+
+### Dispatch table and linter
+
+`dispatch_policy.min_lc_from_env()` is now the single env reader (unset or
+empty -> 70,000). `bench/benchmark.py::_pre_dispatch_table` loads the policy
+module in the stdlib preflight and emits `path`, `hard_eligible`, `lc_max`,
+`n_blocks`, `min_lc`, `candidate`, `fallback` from `dispatch_decision`;
+`bench/adapter.py::dispatch_table` is identical. `scripts/check_results.py`
+validates all four paths and their hard/threshold invariants for every
+`cpu_only` dispatch row.
+
+```text
+bench/test_dispatch_policy.py       -> 8/8
+  preflight dry-run: 33,472 and 32,768 -> fallback_dispatch
+                     131,072/131,069   -> candidate
+scripts/check_results.py --self-test -> 87/87
+python3 -I bench/benchmark.py --dry-run --out bench/results.jsonl -> exit 0
+  lint PASS; sha256 b170975feaa186b7c64363b7ddbd10b8dc6d6ef4f89bd4ebf11f06c2b4e0b4d2
+```
+
+The dry-run record now lists the two hard-eligible sub-70k workloads as
+`fallback_dispatch`; `docs/results.md` has the path/hard-eligible table and
+the hard-guard vs policy paragraph.
+
+### Dispatch analysis (hard eligibility, stated estimators)
+
+`scripts/dispatch_analysis.py` now uses `candidate_hard_eligible` for the
+oracle, threshold selection, and parity; keys on `lc_max`; and reports
+candidate-side, policy, and oracle estimators plus both parity definitions.
+Self-test 10/10 covers a hard-eligible/plan-fallback chunk whose candidate
+wins.
+
+```text
+python3 -I scripts/dispatch_analysis.py \
+  --aggregate runs/c500_smoke/aggregate_r11_dispatch/r11_aggregate_dispatch.jsonl \
+  --out runs/c500_smoke/aggregate_r11_dispatch/dispatch_analysis.json
+measured candidate-side wall 1.3457465
+policy wall at min_lc=70000 1.3467720
+hard-eligible oracle wall   1.3471028
+thresholds 50k 1.3468079, 60k 1.3466187, 70k 1.3467720,
+           80k 1.3096574, 90k 1.3074752, 100k 1.2453504, 110k 1.1508059
+first_hard_eligible_win_lc 50208 (1.0034, noise)
+first_consistent_win_lc    75312 (>1.01 suffix)
+```
+
+The earlier "50k/60k/70k identical" and oracle 1.346772 were plan-masked and
+are superseded; the NO-GO conclusion is unchanged.
+
+### Aggregate plan metadata and linter
+
+`run_plan` now records `plan.production` from geometry (16 chunks and
+131,072 rows), `plan.hard_gate_plan` from 13 eligible/105,968 rows, and
+`plan.dispatch_min_lc` from the per-chunk values (asserting one value), and
+adds `lc_max` to each chunk row. `check_results.py` runs the 16-chunk
+eligibility consistency checks and per-chunk path validation independently
+of `plan.production`; `bench/test_aggregate_run.py` drives a fake 16-chunk,
+8-eligible dispatch plan end to end and checks production/hard-gate/min_lc,
+all three paths, and a clean lint (25/25).
+
+Both committed GPU records were rebuilt **metadata-only** from their
+original chunk JSONLs with `--reaggregate` (no timing re-measurement; run ids
+preserved):
+
+```text
+python3 -I bench/aggregate_consume.py \
+  --plan runs/c500_smoke/aggregate_r11_dispatch/r11_plan.json \
+  --reaggregate runs/c500_smoke/aggregate_r11_dispatch/chunks \
+  --out runs/c500_smoke/aggregate_r11_dispatch/r11_aggregate_dispatch.jsonl \
+  --num-trials 7 --correctness-rows 256 --correctness-stratified
+  -> event 1.3465 / wall 1.3457 (exit 1, target not met)
+python3 -I bench/aggregate_consume.py \
+  --plan runs/c500_smoke/aggregate_r10_window/r11_plan.json \
+  --reaggregate runs/c500_smoke/aggregate_r10_window/chunks \
+  --out runs/c500_smoke/aggregate_r10_window/r11_aggregate_window.jsonl \
+  --num-trials 7 --correctness-rows 256 --correctness-stratified
+  -> event 0.6923 / wall 0.6931 (exit 1, target not met)
+```
+
+Both records now carry `production=true`; dispatch `hard_gate_plan=false`,
+`dispatch_min_lc=70000`; window `hard_gate_plan=true`,
+`dispatch_min_lc=0`. Chunk timings, speedups, `window_traffic`, and run ids
+are unchanged; both lint clean. New hashes: dispatch JSONL
+`9061cdfd…6ca2f`, analysis `ea26eaf2…ac6a`, manifest
+`9b616eba…b991f`; window JSONL `649098c2…479846`, manifest
+`6c63b5e2…7278f`.
+
+### Model wording
+
+`bench/aggregate_consume.py` now calls the one-sweep K HBM term an
+optimistic lower bound (actual traffic is higher when bucket occupancy does
+not align); `solution/candidate_scores.py` states Jaccard 0.5622 at 1,024
+rows / 0.5452 at 64 rows. `rg -n "upper bound|~0.60|0.60 mean Jaccard" bench
+solution docs` has no model-wording hits (the unrelated `docs/gap0.md`
+work-reduction sentence is not this model).
+
+### Task hash note
+
+The round-11 GPU records were measured on task hash
+`9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7`. The
+round-12 edits to hash-covered files are limited to the stdlib preflight
+table and policy import (`bench/benchmark.py`), the env helper/dispatch table
+(`bench/adapter.py`), and a docstring wording change
+(`solution/candidate_scores.py`); no timed-path arithmetic changed. The
+current task hash is
+`f115a37d2ca1365169fdcae517a2905d18d40c818f595a24cea95626b6be2238`. No
+GPU run was needed or performed in round 12; the records above remain the
+original measured artifacts.
+
+### Round-12 final verification
+
+```text
+correctness 22/22; contract 9/9; index 36/36; window 36/36;
+dispatch policy 8/8; block-major 70/70; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 38/38; result_schema 36/36; timed_path 41/41;
+epilogue 16/16; aggregate_run 25/25; kernel_fold 16/16;
+route audit 18/18; dispatch analysis 10/10; linter 87/87;
+dry-run exit 0 + lint PASS.
+```
+
+`bench/results.jsonl` sha256
+`b170975feaa186b7c64363b7ddbd10b8dc6d6ef4f89bd4ebf11f06c2b4e0b4d2`;
+dispatch and window records lint clean with the new checks. All C500
+records remain `non_deploy`; no C550 claim is made.

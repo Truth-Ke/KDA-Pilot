@@ -305,6 +305,7 @@ def _chunk_measurement(plan_row: dict, chunk_out: Path) -> dict:
         "id": plan_row["id"],
         "start": plan_row["start"],
         "end": plan_row["end"],
+        "lc_max": int(plan_row["shapes"].get("lc_max", plan_row["end"])),
         "rows": plan_row["shapes"]["rows"],
         "eligible": not plan_row["fallback"],
         "status": result["status"],
@@ -401,10 +402,11 @@ def _window_traffic(measurements: list[dict]) -> dict | None:
     order independently, so K reuse is exact only when every row's bucket
     occupancy aligns; for independent synthetic tables the overlap is partial
     (measured mean Jaccard 0.5622 at 1,024 rows, 0.5452 at 64 rows). The
-    modeled K HBM term is therefore an
-    upper bound that assumes the bucket region is swept once and shared by
-    every row. The permutation moves each block column's eight scores from the
-    sorted buffer to candidate order.
+    modeled K HBM term is therefore an optimistic lower bound: it assumes
+    the bucket region is swept once and shared by every row, while actual K
+    HBM traffic is higher when bucket occupancy does not align. The
+    permutation moves each block column's eight scores from the sorted buffer
+    to candidate order.
     """
     window_measurements = [
         m
@@ -531,7 +533,73 @@ def run_plan(
             )
         measurements.append(_chunk_measurement(plan_row, chunk_out))
 
+    return _aggregate_measurements(
+        rows,
+        measurements,
+        plan_path,
+        out_path,
+        correctness_rows=correctness_rows,
+        correctness_stratified=correctness_stratified,
+        num_trials=num_trials,
+    )
+
+
+def reaggregate_plan(
+    plan_path: Path,
+    chunks_dir: Path,
+    out_path: Path,
+    *,
+    correctness_rows: int = 256,
+    correctness_stratified: bool = False,
+    num_trials: int = 7,
+) -> dict:
+    """Rebuild the aggregate metadata from existing per-chunk records.
+
+    No timing is re-measured: every chunk JSONL is the original measured
+    record, and the run ids are preserved. This is used when only the
+    aggregate's derived metadata/linter contract changes.
+    """
+    rows = _read_plan(plan_path)
+    if not rows:
+        raise ValueError(f"{plan_path}: empty plan")
+    measurements = []
+    for plan_row in rows:
+        chunk_out = chunks_dir / f"chunk-{int(plan_row['chunk_index']):02d}.jsonl"
+        if not chunk_out.is_file():
+            raise ValueError(f"{chunk_out}: missing chunk record")
+        measurements.append(_chunk_measurement(plan_row, chunk_out))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    return _aggregate_measurements(
+        rows,
+        measurements,
+        plan_path,
+        out_path,
+        correctness_rows=correctness_rows,
+        correctness_stratified=correctness_stratified,
+        num_trials=num_trials,
+    )
+
+
+def _aggregate_measurements(
+    rows,
+    measurements,
+    plan_path: Path,
+    out_path: Path,
+    *,
+    correctness_rows: int,
+    correctness_stratified: bool,
+    num_trials: int,
+) -> dict:
+    """Assemble the aggregate record from already-measured chunk records."""
     _check_same_device(measurements)
+    plan_sha = hashlib.sha256(plan_path.read_bytes()).hexdigest()
+    for measurement in measurements:
+        chunk_sha = measurement["provenance"].get("workloads_sha256")
+        if chunk_sha and chunk_sha != plan_sha:
+            raise ValueError(
+                f"chunk {measurement['id']} was measured with plan {chunk_sha}, "
+                f"not {plan_sha}"
+            )
     total_baseline_us = sum(m["baseline_median_us"] for m in measurements)
     total_candidate_us = sum(
         m["candidate_effective_median_us"] for m in measurements
@@ -636,6 +704,16 @@ def run_plan(
         int(row["shapes"]["rows"]) for row in rows if not row["fallback"]
     )
     eligible_chunks = sum(1 for row in rows if not row["fallback"])
+    dispatch_min_lc_values = sorted(
+        {int(m["candidate_dispatch_min_lc"]) for m in measurements}
+    )
+    if len(dispatch_min_lc_values) > 1:
+        raise ValueError(
+            f"aggregate mixes dispatch min_lc values: {dispatch_min_lc_values}"
+        )
+    dispatch_min_lc = (
+        dispatch_min_lc_values[0] if dispatch_min_lc_values else 0
+    )
     plan_meta = {
         "path": str(plan_path),
         "sha256": hashlib.sha256(plan_path.read_bytes()).hexdigest(),
@@ -643,12 +721,11 @@ def run_plan(
         "total_rows": total_rows,
         "eligible_chunks": eligible_chunks,
         "eligible_rows": eligible_rows,
-        "production": (
-            len(rows) == 16
-            and total_rows == TOTAL_ROWS
-            and eligible_chunks == 13
-            and eligible_rows == 105_968
+        "production": len(rows) == 16 and total_rows == TOTAL_ROWS,
+        "hard_gate_plan": (
+            eligible_chunks == 13 and eligible_rows == 105_968
         ),
+        "dispatch_min_lc": dispatch_min_lc,
         "correctness_rows": correctness_rows,
         "correctness_policy": (
             "stratified_first_last" if correctness_stratified else "prefix"
@@ -678,6 +755,8 @@ def run_plan(
     record["chunk_run_ids"] = [measurement["run_id"] for measurement in measurements]
     out_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     return record
+
+
 
 
 def _require(condition: bool, message: str) -> None:
@@ -900,6 +979,16 @@ def main(argv=None) -> int:
         help="measure the plan with bench/benchmark.py and write the aggregate",
     )
     parser.add_argument(
+        "--reaggregate",
+        type=Path,
+        default=None,
+        metavar="CHUNKS_DIR",
+        help=(
+            "rebuild the aggregate metadata from existing per-chunk JSONLs "
+            "(no timing is re-measured; run ids are preserved)"
+        ),
+    )
+    parser.add_argument(
         "--out",
         type=Path,
         default=None,
@@ -942,6 +1031,28 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+
+    if args.reaggregate is not None:
+        if args.plan is None:
+            parser.error("--reaggregate requires --plan PATH")
+        out = args.out or args.plan.with_name("aggregate.jsonl")
+        record = reaggregate_plan(
+            args.plan,
+            args.reaggregate,
+            out,
+            correctness_rows=args.correctness_rows,
+            correctness_stratified=args.correctness_stratified,
+            num_trials=args.num_trials,
+        )
+        print(
+            f"AGGREGATE chunks={len(record['chunks'])} "
+            f"event_speedup={record['aggregate_speedup_event']:.4f} "
+            f"wall_speedup={record['aggregate_speedup_wall']:.4f} "
+            f"target={record['target']} meets={record['meets_target']} "
+            f"evidence={record.get('evidence_class')} "
+            f"gpu_arch={record.get('gpu_arch')} out={out}"
+        )
+        return 0 if record["meets_target"] else 1
 
     if args.plan is not None:
         info = write_plan(args.plan, min_lc=args.dispatch_min_lc)

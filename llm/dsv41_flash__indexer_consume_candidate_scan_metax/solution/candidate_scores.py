@@ -166,8 +166,9 @@ def build_window_schedule(
     row's candidates into the same bucket-rank order; cross-row K reuse is
     exact only when every row has the same bucket occupancy. Independent
     synthetic block tables align partially (measured mean row-to-row Jaccard
-    ~0.60 over 1,024 rows), so the measured gain is within-row bucket grouping
-    plus partial cross-row overlap, not exact sharing. ``bucket_shift=None``
+    0.5622 at 1,024 rows / 0.5452 at 64 rows), so the measured gain is
+    within-row bucket grouping plus partial cross-row overlap, not exact
+    sharing. ``bucket_shift=None``
     sorts by the raw block id instead (padding still last).
 
     Returns the kernel schedule ``(sorted_blocks, order)`` where ``order[j]``

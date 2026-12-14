@@ -189,7 +189,9 @@ The window model records `q_logical_bytes_total = rows*n_tiles*4096` (q once
 per row per window), `q_table_bytes = rows*4096`, `bn_k_bytes = bn*128` (the BN K
 tile), `bucket_k_bytes = bucket_blocks*8*128` (the bucket; 32 KiB vs
 256 KiB at BN=256/shift=8), `k_logical_bytes_total = entries*8*128`,
-`k_hbm_modeled_bytes` as one sweep of the bucket regions,
+`k_hbm_modeled_bytes` as an optimistic lower bound of one sweep of the
+bucket regions (actual traffic is higher when bucket occupancy does not
+align),
 `permute_bytes_total = 2*rows*width*4`, and the sorted-store bytes. The model
 makes the design tradeoff explicit: per-row order reuses q and streams the
 candidate K logical load volume once per row, block-major reuses K but issues
@@ -370,10 +372,16 @@ refuses to aggregate chunks whose `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`,
 `task_code_sha256`, `host`, or `hostname` differ (each chunk's own `run_id` is
 recorded, not compared — every subprocess mints a fresh one), then writes one
 `event="aggregate"` record with the summed-median event speedup and the
-summed-median wall speedup. A non-production plan (fewer than 16 chunks) is
-recorded with `plan.production=false`. Only deploy+production evidence can
-emit `PASS` (meets) or `NO-GO` (misses); a non-deploy or non-production
-aggregate is always `PARTIAL`, even when it misses the target. **Wall is the judging metric** (plan AC-9), so
+summed-median wall speedup. `plan.production` is geometry-derived: 16
+chunks and 131,072 rows. `plan.hard_gate_plan` records the 13-eligible /
+105,968-row hard-gate plan, and `plan.dispatch_min_lc` records the policy
+threshold shared by every chunk. A plan that is not the 16-chunk geometry is
+`production=false` and stays `PARTIAL`. `--reaggregate <chunks-dir>` rebuilds
+the aggregate metadata from existing per-chunk JSONLs without re-measuring
+timings or changing run ids, for linter/metadata-only changes. Only
+deploy+production evidence can emit `PASS` (meets) or `NO-GO` (misses); a
+non-deploy or non-production aggregate is always `PARTIAL`, even when it
+misses the target. **Wall is the judging metric** (plan AC-9), so
 `meets_target`/`gate_status` use wall; event is explanatory. A run whose chunks
 fail correctness exits nonzero and writes no aggregate timing row — no
 skipping and no synthetic fill.
@@ -536,8 +544,9 @@ non-deploy record with `gate_status = PASS`. No C500 row is Gate 1 evidence.
 
 The dry-run executes in a stdlib-only preflight **before** any torch import:
 it validates and hashes the workload file, builds the candidate/fallback
-dispatch table, and writes one JSONL record with
-`measurement_status = cpu_only`, `gate_status = BLOCKED`, the named missing
+dispatch table from the same `dispatch_decision` policy as the measured
+adapter (`KDA_CANDIDATE_MIN_LC`, default 70,000), and writes one JSONL
+record with `measurement_status = cpu_only`, `gate_status = BLOCKED`, the named missing
 item, versions (torch/triton marked not imported), and artifact hashes. It
 contains no timing or speedup field. A non-dry-run invocation without
 `KDA_GPU_SLOT_ASSIGNED=1` and `KDA_GPU_ID` writes a `blocked` record and exits

@@ -35,7 +35,7 @@ import candidate_index  # noqa: E402
 import compare_selected  # noqa: E402
 from candidate_launch import make_correctness_launch, make_timed_launch  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
-from dispatch_policy import DEFAULT_MIN_LC, dispatch_decision  # noqa: E402
+from dispatch_policy import dispatch_decision, min_lc_from_env  # noqa: E402
 from candidate_scores import (  # noqa: E402
     build_block_major_schedule_with_timing,
     build_schedule_with_timing,
@@ -179,7 +179,7 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     lens = lens.to(device)
 
     hard_eligible = candidate_eligible(lc_max, block_size, n_blocks, 1)
-    min_lc = int(os.environ.get("KDA_CANDIDATE_MIN_LC", str(DEFAULT_MIN_LC)))
+    min_lc = min_lc_from_env()
     decision = dispatch_decision(
         int(lc_max),
         min_lc=min_lc,
@@ -563,19 +563,33 @@ def compare_outputs(
 
 
 def dispatch_table(workload: dict) -> dict:
-    """Cheap dispatch description used by the CPU dry-run."""
+    """Cheap dispatch description used by the CPU dry-run.
+
+    Applies the same host-side performance policy as the measured path
+    (``KDA_CANDIDATE_MIN_LC`` over the scalar ``lc_max``), so the table
+    shows the chosen kernel, not just the hard legality gate.
+    """
     shapes = workload["shapes"]
-    eligible = candidate_eligible(
+    min_lc = min_lc_from_env()
+    hard_eligible = candidate_eligible(
         int(shapes["lc_max"]),
         int(shapes["block_size"]),
         int(shapes["n_blocks"]),
         1,
     )
+    decision = dispatch_decision(
+        int(shapes["lc_max"]),
+        min_lc=min_lc,
+        hard_eligible=bool(hard_eligible),
+    )
     return {
         "id": workload["id"],
-        "candidate": bool(eligible),
-        "fallback": not eligible,
+        "candidate": decision["candidate"],
+        "fallback": not decision["candidate"],
+        "hard_eligible": bool(hard_eligible),
+        "path": decision["path"],
         "aggregate": workload.get("function") == "consume_aggregate",
         "lc_max": int(shapes["lc_max"]),
         "n_blocks": int(shapes["n_blocks"]),
+        "min_lc": min_lc,
     }

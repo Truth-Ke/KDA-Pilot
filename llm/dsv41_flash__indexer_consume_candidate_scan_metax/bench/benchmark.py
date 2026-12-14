@@ -96,23 +96,35 @@ def _pre_dispatch_table(rows):
     contract = _pre_load_module(
         "bench_contract", _PRE_TASK_DIR / "solution" / "contract.py"
     )
+    policy = _pre_load_module(
+        "bench_dispatch_policy", _PRE_TASK_DIR / "bench" / "dispatch_policy.py"
+    )
+    min_lc = policy.min_lc_from_env()
     table = []
     for row in rows:
         shapes = row["shapes"]
-        eligible = contract.candidate_eligible(
+        hard_eligible = contract.candidate_eligible(
             int(shapes["lc_max"]),
             int(shapes["block_size"]),
             int(shapes["n_blocks"]),
             1,
         )
+        decision = policy.dispatch_decision(
+            int(shapes["lc_max"]),
+            min_lc=min_lc,
+            hard_eligible=bool(hard_eligible),
+        )
         table.append(
             {
                 "id": row["id"],
-                "candidate": bool(eligible),
-                "fallback": not eligible,
+                "candidate": decision["candidate"],
+                "fallback": not decision["candidate"],
+                "hard_eligible": bool(hard_eligible),
+                "path": decision["path"],
                 "aggregate": row.get("function") == "consume_aggregate",
                 "lc_max": int(shapes["lc_max"]),
                 "n_blocks": int(shapes["n_blocks"]),
+                "min_lc": min_lc,
             }
         )
     return table

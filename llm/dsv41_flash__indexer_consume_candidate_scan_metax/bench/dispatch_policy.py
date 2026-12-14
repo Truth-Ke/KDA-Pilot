@@ -11,6 +11,8 @@ Stdlib-only so the policy and its boundaries can be tested on a CPU host.
 """
 from __future__ import annotations
 
+import os
+
 DEFAULT_MIN_LC = 70_000
 
 PATHS = (
@@ -19,6 +21,15 @@ PATHS = (
     "fallback_ineligible",
     "fallback_plan",
 )
+
+
+def min_lc_from_env(environ=None) -> int:
+    """Read ``KDA_CANDIDATE_MIN_LC``; empty/unset means the default."""
+    source = os.environ if environ is None else environ
+    raw = source.get("KDA_CANDIDATE_MIN_LC")
+    if raw is None or raw == "":
+        return DEFAULT_MIN_LC
+    return int(raw)
 
 
 def dispatch_decision(

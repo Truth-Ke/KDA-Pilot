@@ -29,6 +29,20 @@ def _ratio(baseline: list[float], candidate: list[float]) -> float:
 
 
 def analyse(record: dict) -> dict:
+    """Report the measured policy, hard-eligible oracle, and lc thresholds.
+
+    Estimator convention:
+      * ``measured_*`` is the aggregate record's candidate-side estimator
+        (each chunk's candidate-arm sample, including the harness fallback
+        re-measurement on the candidate side).
+      * ``policy_*`` applies the record's actual dispatch paths: candidate
+        chunks use the candidate arm, every fallback chunk uses the deployed
+        baseline arm. This is the production estimator for the recorded
+        ``dispatch_min_lc``.
+      * The oracle is a counterfactual over hard-eligible chunks: each may
+        take the better of its baseline and candidate arms; hard-ineligible
+        chunks must keep the deployed baseline.
+    """
     chunks = record.get("chunks") or []
     if not chunks:
         raise ValueError("aggregate record has no chunks")
@@ -40,7 +54,7 @@ def analyse(record: dict) -> dict:
     for chunk, be, ce, bw, cw in zip(
         chunks, baseline_event, candidate_event, baseline_wall, candidate_wall
     ):
-        lc_max = int(chunk["end"])
+        lc_max = int(chunk.get("lc_max", chunk["end"]))
         rows.append(
             {
                 "id": chunk["id"],
@@ -54,6 +68,7 @@ def analyse(record: dict) -> dict:
                 ),
                 "schedule": chunk.get("candidate_schedule"),
                 "dispatch_path": chunk.get("candidate_dispatch_path", "unknown"),
+                "dispatch_min_lc": int(chunk.get("candidate_dispatch_min_lc", 0)),
                 "baseline_event_us": be,
                 "candidate_event_us": ce,
                 "event_speedup": be / ce if ce else 0.0,
@@ -62,13 +77,20 @@ def analyse(record: dict) -> dict:
                 "wall_speedup": bw / cw if cw else 0.0,
             }
         )
-    measured_event = _ratio(baseline_event, candidate_event)
-    measured_wall = _ratio(baseline_wall, candidate_wall)
+    measured_event = float(
+        record.get("aggregate_speedup_event", _ratio(baseline_event, candidate_event))
+    )
+    measured_wall = float(
+        record.get("aggregate_speedup_wall", _ratio(baseline_wall, candidate_wall))
+    )
 
     def oracle(chunk, baseline, candidate):
-        # Ineligible chunks must keep the deployed path; only hard-eligible
-        # chunks are part of the dispatch opportunity.
-        return min(baseline, candidate) if chunk.get("eligible") else baseline
+        # Only hard-eligible chunks are part of the dispatch opportunity;
+        # a hard-ineligible request must keep the deployed baseline.
+        hard = chunk.get(
+            "candidate_hard_eligible", chunk.get("eligible")
+        )
+        return min(baseline, candidate) if hard else baseline
 
     oracle_event = _ratio(
         baseline_event,
@@ -84,6 +106,20 @@ def analyse(record: dict) -> dict:
             for chunk, b, c in zip(chunks, baseline_wall, candidate_wall)
         ],
     )
+    policy_event = _ratio(
+        baseline_event,
+        [
+            ce if row["dispatch_path"] == "candidate" else be
+            for row, be, ce in zip(rows, baseline_event, candidate_event)
+        ],
+    )
+    policy_wall = _ratio(
+        baseline_wall,
+        [
+            cw if row["dispatch_path"] == "candidate" else bw
+            for row, bw, cw in zip(rows, baseline_wall, candidate_wall)
+        ],
+    )
     thresholds = []
     for threshold in THRESHOLDS:
         selected_event = []
@@ -91,8 +127,11 @@ def analyse(record: dict) -> dict:
         for chunk, be, ce, bw, cw in zip(
             chunks, baseline_event, candidate_event, baseline_wall, candidate_wall
         ):
-            lc_max = int(chunk["end"])
-            use_candidate = bool(chunk.get("eligible")) and lc_max >= threshold
+            lc_max = int(chunk.get("lc_max", chunk["end"]))
+            hard = bool(
+                chunk.get("candidate_hard_eligible", chunk.get("eligible"))
+            )
+            use_candidate = hard and lc_max >= threshold
             selected_event.append(ce if use_candidate else be)
             selected_wall.append(cw if use_candidate else bw)
         thresholds.append(
@@ -102,13 +141,18 @@ def analyse(record: dict) -> dict:
                 "wall_speedup": _ratio(baseline_wall, selected_wall),
             }
         )
-    parity = next(
-        (
-            row["lc_max"]
-            for row in rows
-            if row["eligible"] and row["wall_speedup"] >= 1.0
-        ),
+    hard_rows = [row for row in rows if row["hard_eligible"]]
+    first_win = next(
+        (row["lc_max"] for row in hard_rows if row["wall_speedup"] >= 1.0),
         None,
+    )
+    consistent = None
+    for row in reversed(hard_rows):
+        if row["wall_speedup"] <= 1.01:
+            break
+        consistent = row["lc_max"]
+    dispatch_min_lc_values = sorted(
+        {row["dispatch_min_lc"] for row in rows}
     )
     dispatch_mix: dict[str, int] = {}
     for row in rows:
@@ -118,12 +162,31 @@ def analyse(record: dict) -> dict:
     return {
         "event": "dispatch_analysis",
         "source": "measured aggregate chunks; analysis only, not a new run",
+        "estimator_note": (
+            "measured_* is the record's candidate-side aggregate; policy_* "
+            "uses the deployed baseline for fallback_* chunks and the "
+            "candidate arm for candidate chunks; oracle is the hard-eligible "
+            "per-chunk min over both arms with hard-ineligible chunks kept "
+            "on the baseline"
+        ),
         "dispatch_mix": dispatch_mix,
+        "plan_dispatch_min_lc": (
+            dispatch_min_lc_values[0] if len(dispatch_min_lc_values) == 1 else None
+        ),
         "measured_event_speedup": measured_event,
         "measured_wall_speedup": measured_wall,
+        "policy_event_speedup": policy_event,
+        "policy_wall_speedup": policy_wall,
         "oracle_min_dispatch_event_speedup": oracle_event,
         "oracle_min_dispatch_wall_speedup": oracle_wall,
-        "wall_parity_lc": parity,
+        "first_hard_eligible_win_lc": first_win,
+        "first_consistent_win_lc": consistent,
+        "wall_parity_lc": first_win,
+        "wall_parity_definition": (
+            "first hard-eligible chunk with wall speedup >= 1.0; "
+            "first_consistent_win_lc is the start of the winning suffix "
+            "with wall speedup > 1.01"
+        ),
         "thresholds": thresholds,
         "chunks": rows,
     }
@@ -142,14 +205,18 @@ def self_test() -> int:
             failures += 1
             print(f"FAIL {name}")
 
-    def chunk(index, end, eligible, baseline, candidate):
+    def chunk(index, end, lc_max, hard, eligible, path, baseline, candidate):
         return {
             "id": f"c{index}",
             "chunk_index": index,
-            "start": end - 1000,
+            "start": max(0, end - 1000),
             "end": end,
+            "lc_max": lc_max,
             "eligible": eligible,
-            "candidate_schedule": "per_row_identity" if eligible else "none",
+            "candidate_hard_eligible": hard,
+            "candidate_dispatch_path": path,
+            "candidate_dispatch_min_lc": 70_000,
+            "candidate_schedule": "per_row_identity" if hard else "none",
             "baseline_median_us": baseline,
             "candidate_effective_median_us": candidate,
             "baseline_wall_median_us": baseline,
@@ -158,30 +225,47 @@ def self_test() -> int:
 
     record = {
         "chunks": [
-            chunk(0, 50_000, False, 10.0, 10.0),
-            chunk(1, 70_000, True, 20.0, 25.0),
-            chunk(2, 80_000, True, 30.0, 15.0),
+            chunk(0, 50_000, 50_000, False, False, "fallback_ineligible", 10.0, 12.0),
+            # hard-eligible but plan fallback: the candidate wins here, so a
+            # plan-eligible mask would wrongly keep the baseline.
+            chunk(1, 55_000, 60_000, True, False, "fallback_dispatch", 10.05, 10.0),
+            chunk(2, 80_000, 80_000, True, True, "candidate", 30.0, 15.0),
         ]
     }
     report = analyse(record)
     check(
-        "measured_wall",
-        abs(report["measured_wall_speedup"] - 60.0 / 50.0) < 1e-12,
+        "measured_candidate_side",
+        abs(report["measured_wall_speedup"] - 50.05 / 37.0) < 1e-12,
     )
     check(
-        "oracle_excludes_ineligible",
-        abs(report["oracle_min_dispatch_wall_speedup"] - 60.0 / 45.0) < 1e-12,
+        "hard_eligible_oracle_includes_plan_fallback",
+        abs(report["oracle_min_dispatch_wall_speedup"] - 50.05 / 35.0) < 1e-12,
+    )
+    check(
+        "policy_estimator_uses_baseline_for_fallback",
+        abs(report["policy_wall_speedup"] - 50.05 / 35.05) < 1e-12,
     )
     thresholds = {row["min_lc"]: row for row in report["thresholds"]}
     check(
-        "threshold_70k",
-        abs(thresholds[70_000]["wall_speedup"] - 60.0 / 50.0) < 1e-12,
+        "threshold_50k_uses_lc_max",
+        abs(thresholds[50_000]["wall_speedup"] - 50.05 / 35.0) < 1e-12,
     )
     check(
-        "threshold_80k",
-        abs(thresholds[80_000]["wall_speedup"] - 60.0 / 45.0) < 1e-12,
+        "threshold_60k_keys_on_lc_max_not_end",
+        abs(thresholds[60_000]["wall_speedup"] - 50.05 / 35.0) < 1e-12,
     )
-    check("parity_lc", report["wall_parity_lc"] == 80_000)
+    check(
+        "threshold_70k",
+        abs(thresholds[70_000]["wall_speedup"] - 50.05 / 35.05) < 1e-12,
+    )
+    check("first_hard_eligible_win", report["first_hard_eligible_win_lc"] == 60_000)
+    check("first_consistent_win", report["first_consistent_win_lc"] == 80_000)
+    check("parity_alias", report["wall_parity_lc"] == 60_000)
+    check(
+        "dispatch_mix",
+        report["dispatch_mix"]
+        == {"candidate": 1, "fallback_dispatch": 1, "fallback_ineligible": 1},
+    )
     print(f"{checks - failures}/{checks} dispatch-analysis checks passed")
     return 0 if failures == 0 else 1
 

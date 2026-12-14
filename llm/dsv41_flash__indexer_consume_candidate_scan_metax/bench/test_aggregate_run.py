@@ -104,9 +104,18 @@ rows_out = [
             2 * int(row["shapes"]["rows"]) * 16_384 * 4 if window else 0
         ),
         "candidate_width": 16_384 if window else 0,
-        "candidate_dispatch_path": "candidate",
+        "lc_max": int(row["shapes"]["lc_max"]),
+        "candidate_dispatch_path": (
+            "candidate"
+            if not row.get("fallback")
+            else (
+                "fallback_dispatch"
+                if int(row["shapes"]["lc_max"]) >= 32_768
+                else "fallback_ineligible"
+            )
+        ),
         "candidate_dispatch_min_lc": 70_000,
-        "candidate_hard_eligible": True,
+        "candidate_hard_eligible": int(row["shapes"]["lc_max"]) >= 32_768,
     },
     {
         "event": "summary", **common, **identity,
@@ -241,6 +250,36 @@ def main() -> int:
                 - expected_required
             )
             < 1e-9,
+        )
+
+        dispatch_rows = aggregate_consume.chunk_workloads(min_lc=70_000)
+        dispatch_plan = root / "dispatch_plan.json"
+        dispatch_plan.write_text(json.dumps(dispatch_rows), encoding="utf-8")
+        dispatch_record = aggregate_consume.run_plan(
+            dispatch_plan,
+            root / "aggregate_dispatch.jsonl",
+            benchmark=fake,
+            correctness_rows=8,
+            timeout_seconds=120,
+        )
+        check(
+            "dispatch_plan_production_geometry",
+            dispatch_record.get("plan", {}).get("production") is True
+            and dispatch_record.get("plan", {}).get("hard_gate_plan") is False
+            and dispatch_record.get("plan", {}).get("dispatch_min_lc") == 70_000,
+        )
+        dispatch_paths = {
+            chunk["candidate_dispatch_path"]
+            for chunk in dispatch_record.get("chunks", [])
+        }
+        check(
+            "dispatch_plan_chunk_paths",
+            dispatch_paths
+            == {"candidate", "fallback_dispatch", "fallback_ineligible"},
+        )
+        check(
+            "dispatch_plan_lints_clean",
+            not check_results.lint_record(dispatch_record),
         )
 
         # Second chunk on a different device must be refused.
