@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "dc7c55b7ad3f4bef160c98f0abc72e20223e848173946abfa4c3884ed6bdadb9",
+  "content_sha256": "b71e6154fdcfa231ba9af3d2d3cec605a3e56e0d1b7f0a5fa1c23d22a8610479",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "bf690997d187d0fb2a63b90109fb78c33ee81c58",
+  "current_head": "8e3173f20320bc556a131380287242404402caff",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -54,8 +54,8 @@
     },
     {
       "path": "config.toml",
-      "sha256": "beb1f39fd62e52cc45b9b5d0e9878e1a822b0e2e9963bd1eaade25b6a5a2575d",
-      "size": 1239
+      "sha256": "63f51c5006c8783e9d45fad1ccd58ad65ff802e9cf06bff5e1085705788b4527",
+      "size": 1327
     },
     {
       "path": "docs/evidence/classifier_dispatch_audit.md",
@@ -69,18 +69,18 @@
     },
     {
       "path": "docs/evidence/final_blocked_vendor_audit.md",
-      "sha256": "74b2987e66029ab730a3094b24ed1efb399ed9825b89664a2c91af622e541f93",
-      "size": 6571
+      "sha256": "1c1e300e15a0f502d2a4a283d8f8e5e206861fd9dc435d592637d31fc858abff",
+      "size": 6566
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
-      "sha256": "f6a30687d8f8b4463224ae7bae51a09d88a2cb199e8f763cdaa42ced4b163b6a",
-      "size": 14785
+      "sha256": "e2743bb42de4a47ea13b75a800e7d5a4b6937b5571a26da9a66932cdb652c2e8",
+      "size": 18102
     },
     {
       "path": "docs/evidence/oracle_contract_audit.md",
-      "sha256": "696c1fd10de18eea5e754698e34c0225ff72da7db5caf8f381db2c377e52c963",
-      "size": 3931
+      "sha256": "35bc4a03b239180283587ccc607ac6300b624e4a737e48960e8fd4f32805ca36",
+      "size": 3953
     },
     {
       "path": "docs/evidence/probe_summary_20261213.md",
@@ -94,13 +94,13 @@
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "301e2f2db20c5a318c0c2443a0420710814a24889c6bc7a42e06657b0e5bbf7f",
-      "size": 47909
+      "sha256": "66da7b8e42ad4e2376fe3fd25957fcaf9c2a99ed0452611d24049a01a39c18d7",
+      "size": 48054
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "a3e0980b4ea5aeab7cdae53fc1b77fbc39393f950a92d6afff77363518e2e3c7",
-      "size": 21676
+      "sha256": "cff804ccc98efb5e4ea5a30ef97bb3ceb1715258a4731c7c4d697c1d2892699a",
+      "size": 21805
     },
     {
       "path": "docs/evidence/wiki_queries_20261214.md",
@@ -114,18 +114,18 @@
     },
     {
       "path": "docs/gap0.md",
-      "sha256": "18f9e292e73096fb818ec543bd8489d9bb0127deffff2e4478907fbed8365dbe",
-      "size": 33666
+      "sha256": "036cec36155ae7287dc1a6cb4230e1c7be085de3d417d9d63876990981cee393",
+      "size": 33799
     },
     {
       "path": "docs/gate2_harness_spec.md",
-      "sha256": "4c1f3cdf9951a4eb6b7cb89d231d1ba7cf010595684b666cb63603511a6bfd20",
-      "size": 12505
+      "sha256": "acd0894392758a952748743c21827e4bf506b86ededab178d0d798513223e97e",
+      "size": 12847
     },
     {
       "path": "docs/golden_oracle.md",
-      "sha256": "3853e1c7d0ef2f996ac68f244a35c500d96eec54cead6c75c44c0793da78b424",
-      "size": 8004
+      "sha256": "4e9ea65c255411c15c4d716defe138500d88402a3c6631bc1bc991b8619cb2e2",
+      "size": 8569
     },
     {
       "path": "docs/handoff.md",
@@ -134,13 +134,13 @@
     },
     {
       "path": "docs/plan_gate1_gate3.md",
-      "sha256": "9f6cf61f03794a3e0388dde89605ba50b1e015b25332c4397acf53cf4be2c74b",
-      "size": 9183
+      "sha256": "eac7ccf4c56c8bb6abc5379a0658199596b43ba16fb0144b8aab907155aba375",
+      "size": 9370
     },
     {
       "path": "docs/process.md",
-      "sha256": "dba17d65e90b5c3c228e68a30ba3ea4fd7ed0444da513b651fc835c2d92053af",
-      "size": 45029
+      "sha256": "b3104ff499dcf448aedeb44aad6d6dbbbd7f73c4d10bf307c0a3163e7b348fde",
+      "size": 48276
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -154,8 +154,8 @@
     },
     {
       "path": "docs/vendor_request_moe_down_gemm_epilogue.md",
-      "sha256": "557b79574c83cb96385bb1f70bcbff208abd57726d96284a5baa9282de29e806",
-      "size": 18367
+      "sha256": "4560ab2fd602d8c017aa1d60105a077b7fd5fe84464be4830578832a48b061c8",
+      "size": 19231
     },
     {
       "path": "docs/workloads.md",
@@ -174,8 +174,8 @@
     },
     {
       "path": "tools/audit_no_gpu.py",
-      "sha256": "ae2916236e658d194c7c2a708259e2c60e1c422a62d25d4c3ffcfb5a2c655a7a",
-      "size": 6871
+      "sha256": "82c5b81a63cabb37d28b2cf91c98875d9833187fb38d0b7dafa4d9db9f63d112",
+      "size": 6748
     },
     {
       "path": "tools/build_artifact_manifest.py",
@@ -184,8 +184,8 @@
     },
     {
       "path": "tools/check_consistency.py",
-      "sha256": "ed94eadb1d8bfdc1df00ad2ce38b19352ef61ad8e62bb5074a06b67c0217794a",
-      "size": 9680
+      "sha256": "12406b1bcc29cb05f5270bfea521ed909c173ec9e9e8fb0a8e434ad65724124e",
+      "size": 9691
     },
     {
       "path": "tools/classify_vendor_surface.py",
@@ -249,8 +249,8 @@
     },
     {
       "path": "tools/test_audit_no_gpu.py",
-      "sha256": "8ffeddb872c8f258cf9cd6aa94d64e5d0656b1801ea08da5d19777408a193cf5",
-      "size": 4599
+      "sha256": "fd303f3cea0c9a9f2cc14e566b411abb81a8755a462b740a54fa71ce98eafb92",
+      "size": 5669
     },
     {
       "path": "tools/test_build_artifact_manifest.py",
@@ -274,23 +274,23 @@
     },
     {
       "path": "tools/test_golden_oracle.py",
-      "sha256": "7603a2c8ca1d8908e7d89e46e192858bd813e4427428bf4295b0c846e66fd8b6",
-      "size": 22788
+      "sha256": "6b05e297378c06d837b07159881eb70c15151631eb21c90d21740c6388fc8a9e",
+      "size": 23231
     },
     {
       "path": "tools/test_validate_workloads.py",
-      "sha256": "8290c0e2781b8790bc2337697743ce3291132af1464db3f17ee3598457a6794e",
-      "size": 9086
+      "sha256": "2cace6f78387063e9989cb66b8b7cc7d16bb44b68dd98e59d7d45ea2da9a4ae8",
+      "size": 9663
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
-      "sha256": "54262d05f4ca61e264a7b6820bb9af82e9f5b1b03ba9fcf204c326109524978b",
-      "size": 17601
+      "sha256": "929739fb3a1c86506aa1a249e77aae7f7aeb5cc2ad7822c81affd81bc56f48f2",
+      "size": 19009
     },
     {
       "path": "tools/validate_workloads.py",
-      "sha256": "956f6b16c3047d35d42348840518b281ae22db938933a64c29519a715c3bd21b",
-      "size": 13044
+      "sha256": "1669a1942225c87ae3590282b0454075932c38acfdc6651fa2a4847c41556dc4",
+      "size": 13242
     },
     {
       "path": "tools/verify_gate0_evidence.py",
@@ -298,7 +298,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T12:27:39.926219+00:00",
+  "generated_at": "2026-12-14T12:42:54.049575+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
