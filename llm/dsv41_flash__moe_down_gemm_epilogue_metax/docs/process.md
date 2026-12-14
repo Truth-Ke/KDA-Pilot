@@ -695,11 +695,13 @@ manifest `70177b97...`, workload doc `da705a6c...`, validation JSON
 PASS with zero attempted actions; consistency PASS.
 
 The artifact bytes changed (vendored provenance, generator, validator, tests,
-workload doc, evidence, builder), so the stable manifest aggregate moves from
+workload doc, evidence, builder), so the stable manifest aggregate moved from
 `af53561b...` to
 `d6b9e511edbbdecfaa3af51df9fc8e9a92a3c34eb6ebc6e4f6278cb75176965b`
-(51 files because the two vendored provenance files are hashed); its
-generation HEAD and first manifest commit are recorded after that commit.
+(51 files because the two vendored provenance files are hashed). Its
+generation HEAD is `90712b4` and it is first committed in `e56f314`; a
+refreshed manifest after this entry keeps the same aggregate because the
+process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
