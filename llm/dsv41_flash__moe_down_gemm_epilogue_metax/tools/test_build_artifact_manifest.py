@@ -59,6 +59,16 @@ class AggregatePayloadTests(unittest.TestCase):
         self.assertNotIn("docs/process.md", [entry["path"] for entry in aggregate["files"]])
         self.assertIn("tools/example.py", [entry["path"] for entry in aggregate["files"]])
 
+    def test_volatile_generation_fields_do_not_move_the_aggregate(self) -> None:
+        payload = synthetic_payload()
+        payload["current_head"] = "a" * 40
+        payload["worktree_status"] = ["M docs/process.md"]
+        before = builder.aggregate_payload(payload)
+        changed = copy.deepcopy(payload)
+        changed["current_head"] = "b" * 40
+        changed["worktree_status"] = []
+        self.assertEqual(before, builder.aggregate_payload(changed))
+
 
 class BuilderIntegrationTests(unittest.TestCase):
     def test_rebuild_keeps_aggregate_when_process_log_changes(self) -> None:

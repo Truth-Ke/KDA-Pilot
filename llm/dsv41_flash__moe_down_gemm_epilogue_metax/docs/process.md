@@ -475,15 +475,28 @@ verification:
   worktree-missing exception list; recorded artifacts now show `path` and
   `reproduction_command`. `test_markdown_records_commands_paths_and_expected_hashes`
   asserts every row's command and expected hashes plus `Overall: **PASS**`.
-- BSI-3 (this entry): the R1 manifest at commit `2d613d7` recorded
-  `content_sha256` `afb352f1481c3f3402fc9b3757c7569d38760720442986ac3d1603bca589dad1`
-  and `current_head` `2113cf8`. After the Round 1 corrections, the manifest
-  built before this entry records `content_sha256`
-  `3ed7de2e8d186d4c0eeb3f0861d65b705932582cc249b954ec68167734efdddb`,
-  `current_head` `4dbb971`, 48 files, and the four raw Codex logs. The final
-  manifest is rebuilt after this entry and committed in the next commit
-  (`current_head_note` explains the one-commit self-reference: a manifest
-  cannot hash itself, and this file is itself hashed by the manifest).
+- BSI-3 (this entry): the manifest provenance chain is:
+  - R1 manifest `afb352f1481c3f3402fc9b3757c7569d38760720442986ac3d1603bca589dad1`
+    at `2d613d7` (generation HEAD `2113cf8`);
+  - committed R2 intermediate `f06420c7ba9005fd77ededfe4008efcd5d490115a0267c79924047aaa8313224`
+    at `d774cb4` (generation HEAD `ebf0cfa`);
+  - committed R2 final `742ccd1755b62bcf985862ee703d62c7f494c423cbf931a7d055cbc48dcfca9b`
+    at `4f5cd24` (generation HEAD `d774cb4`);
+  - committed pre-refresh intermediate
+    `ef12e3c50524e61cf8f87355534af44e5596f218d57b6dcc52d230a8c939158f`
+    at `031725d` (generation HEAD `d013840`);
+  - transients that are not package artifacts: `3ed7de2e8d186d4c0eeb3f0861d65b705932582cc249b954ec68167734efdddb`
+    (uncommitted, HEAD `4dbb971`) and `727a8f9ae0efb8bf3db771da5c1af5cbfe5aa1f68bbc5ff126e2986908a6f0ef`
+    (uncommitted, HEAD `0f7eb79`);
+  - final self-reference-safe aggregate
+    `48e161d2955d9cc9ef44840ef53069f8ddefaca62ae948466a99b700f40329ee`;
+    its generation HEAD and first manifest commit are recorded in the
+    refreshed entry after that commit.
+  The aggregate excludes `generated_at`, `content_sha256`, `current_head`,
+  `worktree_status`, and the `docs/process.md` entry in `files`
+  (`content_sha256_note`); every file, including `docs/process.md`, remains
+  individually hashed. This lets this entry record the final aggregate
+  without changing it. The one-commit lag is stated in `current_head_note`.
 - BSI-4: `docs/gate2_harness_spec.md` has the route-permutation correctness
   row; `test_route_row_permutation_is_invariant` uses a cancellation vector
   and a negative control; `docs/golden_oracle.md` states the coverage.
@@ -505,7 +518,7 @@ Commands and results:
 
 ```text
 python3 -m unittest discover -s tools -p 'test_*.py'
-  -> Ran 111 tests ... OK
+  -> Ran 117 tests ... OK
 python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
   --json-out docs/evidence/verify_gate0_local_20261214.json \
   --md-out docs/evidence/verify_gate0_local_20261214.md
@@ -520,13 +533,14 @@ python3 tools/build_artifact_manifest.py
   -> 48 files + 4 raw Codex logs
 ```
 
-Regenerated evidence hashes:
+Regenerated evidence hashes (Round 3 final; the workload and consistency
+values are unchanged from Round 2):
 
 ```text
-387d7707bcfc57cf71a9f4fa450057f072c41830fd6c1c6a577fabced03e86fe  docs/evidence/verify_gate0_local_20261214.json
-83e6708c57c14941fb46de5b6df0dadd3db645e83c99712773f579d07f6c161f  docs/evidence/verify_gate0_local_20261214.md
+7912d130ddae280b7128e0c6324978c13a77a088d43c07902109f63f6804c573  docs/evidence/verify_gate0_local_20261214.json
+ae6e02813ab7685e766d871a3e1e046e00fcd19d5c67d2a5eb298021314d222b  docs/evidence/verify_gate0_local_20261214.md
 103b1a1e4768d44a9a540d65c66fef0979bbd4e292911a4865818c1d06ce5453  docs/evidence/workloads_validation_20261214.json
-072e872547838b2046960cc6aa3f10327d21e7cf193f8d08030b37f2db78091a  docs/evidence/no_gpu_audit_20261214.json
+38c50d544d2e453953e50c6295828907934ad84a394ebbb498bf2eb16f3e66ab  docs/evidence/no_gpu_audit_20261214.json
 a01b04d6057e1f95943ee08e47de6bfdd65ed4583541d33b529cf5f5f1d5a7e1  docs/evidence/consistency_check_20261214.json
 ```
 

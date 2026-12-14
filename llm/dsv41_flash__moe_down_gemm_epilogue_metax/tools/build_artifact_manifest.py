@@ -38,11 +38,13 @@ PROCESS_LOG_PATH = "docs/process.md"
 def aggregate_payload(payload: dict) -> dict:
     """Return the payload the content hash covers.
 
-    The process log is excluded from the aggregate (but not from `files`) so it
-    can record the final aggregate without invalidating it. `generated_at` and
-    `content_sha256` are always excluded.
+    The process log and volatile generation fields are excluded from the
+    aggregate (but the process log stays in `files`) so the log can record the
+    final aggregate without invalidating it. Every artifact hash still
+    contributes to the aggregate.
     """
-    content = {key: value for key, value in payload.items() if key not in {"generated_at", "content_sha256"}}
+    excluded = {"generated_at", "content_sha256", "current_head", "worktree_status"}
+    content = {key: value for key, value in payload.items() if key not in excluded}
     files = payload.get("files")
     if isinstance(files, list):
         content["files"] = [entry for entry in files if entry.get("path") != PROCESS_LOG_PATH]
@@ -134,10 +136,10 @@ def main(argv: list[str] | None = None) -> int:
             "manifest hashes."
         ),
         "content_sha256_note": (
-            "content_sha256 covers this payload excluding generated_at, content_sha256, and the "
-            "docs/process.md entry in files. Every file, including docs/process.md, remains "
-            "individually hashed in files. The exclusion lets the process log record the final "
-            "aggregate without changing it."
+            "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, "
+            "worktree_status, and the docs/process.md entry in files. Every file, including "
+            "docs/process.md, remains individually hashed in files. The exclusions let the process "
+            "log record the final aggregate and the generation state without changing it."
         ),
         "initial_state": {
             "docs_tracked_at_base": bool(docs_at_base),
