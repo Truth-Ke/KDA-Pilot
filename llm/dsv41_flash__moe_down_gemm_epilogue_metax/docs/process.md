@@ -763,9 +763,11 @@ Checks: 125 tests OK; verifier PASS; workload validator PASS; no-GPU audit
 PASS with zero attempted actions; consistency PASS.
 
 The artifact bytes changed (classifier audit, validator, tests), so the stable
-manifest aggregate moves from `8fc1e3c6...` to
-`2fcd8e0e214f51dfa0238b215ba75c3baa5af83ad3e0d2ca101439c2dffaf0d1`; its
-generation HEAD and first manifest commit are recorded after that commit.
+manifest aggregate moved from `8fc1e3c6...` to
+`2fcd8e0e214f51dfa0238b215ba75c3baa5af83ad3e0d2ca101439c2dffaf0d1`. Its
+generation HEAD is `aac53fa` and it is first committed in `33039d0`; a
+refreshed manifest after this entry keeps the same aggregate because the
+process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
