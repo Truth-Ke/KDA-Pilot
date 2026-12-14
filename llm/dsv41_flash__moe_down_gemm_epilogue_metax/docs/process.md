@@ -490,8 +490,10 @@ verification:
     (uncommitted, HEAD `0f7eb79`);
   - final self-reference-safe aggregate
     `48e161d2955d9cc9ef44840ef53069f8ddefaca62ae948466a99b700f40329ee`;
-    its generation HEAD and first manifest commit are recorded in the
-    refreshed entry after that commit.
+    its generation HEAD is `9a0ec49` and it is first committed in
+    `6710f44`. This entry is hashed by the refreshed manifest committed after
+    this entry; that refresh keeps the same aggregate because the process log
+    is excluded.
   The aggregate excludes `generated_at`, `content_sha256`, `current_head`,
   `worktree_status`, and the `docs/process.md` entry in `files`
   (`content_sha256_note`); every file, including `docs/process.md`, remains
