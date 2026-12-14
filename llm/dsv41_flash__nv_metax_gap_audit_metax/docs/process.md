@@ -1,0 +1,148 @@
+# Process log — dsv41_flash__nv_metax_gap_audit_metax
+
+Append-only log: every command, output summary, and decision. CPU-only task:
+no GPU, no service start/stop/signal, no remote writes.
+
+## 2026-12-14 — resume session
+
+### Read order (as instructed)
+
+1. `prompt.md` — CPU-only nv_sglang→metax_sglang 0.5.22 gap audit, DSV4.1-Flash
+   W4A8, MetaX C550; deliverables `docs/gap_matrix.md`, 2 Gate 0 dossiers,
+   `docs/handoff.md`; hard rules: no fabricated evidence, no GPU/service, no
+   duplicate candidate, cite file:line.
+2. `docs/handover.md` — **does not exist**. The task's resume artifact is
+   `docs/handoff.md` (written by the prior session, updated 2026-12-14 00:07).
+   Noted; used `docs/handoff.md` instead.
+3. `docs/process.md` — **did not exist**; created by this session (this file).
+4. `task.yaml` — `mode: cpu_only_source_audit`, `policy.gpu: forbidden`,
+   `policy.service: forbidden`, deliverables as above.
+5. Dossier/gap material: `docs/gap_matrix.md` (22,087 B),
+   `docs/dossier_moe_down_gemm_sum_epilogue.md` (14,625 B),
+   `docs/dossier_prefill_consume_candidate_scan.md` (11,641 B),
+   `docs/handoff.md` (11,748 B), `.humanize/kernel-agent/draft.md` (19,230 B).
+6. `llm/docs/metax_kernel_optimization_rules.md` — MACA rules: mcTriton for
+   norm/RoPE/elementwise/reduction/layout; MCTlassEx→Base for GEMM; forbidden:
+   TileLang-MACA, hand-written CUDA-C++, CuTe-DSL, torch.compile.
+
+Additional coordinator material read (prompt.md §Read first):
+
+- `/home/tk/work_new/data/nv_to_metax_migration.md` (64 lines) — verified
+  migration matrix; its rows must not be repeated as new findings.
+- `/home/tk/work_new/data/mcoplib_deep_opt.md` (262 lines) — mcoplib 0.4.15
+  entry points; e2e protocol (≥0.5 % + A/A noise band).
+- `/home/tk/work_new/data/mcflashinfer_hw_brief.md` (93 lines) — MACA 128-bit
+  BSM/cp.async, xcore1004 has no LDS_TRANS, swizzle/mask semantics.
+- `/home/tk/work_new/data/special_patterns_brief.md` (168 lines) — swizzle
+  D.1–D.3 and mask fill semantics (kFillZero vs kNoFill).
+- `/home/tk/work_new/data/dsv41_flash_metax_v0522_report.md` §12.9 (line 1861),
+  §12.10 (1906), §12.26 (2926), §12.27 (3044) — measured shares: score GEMM
+  4.886 ms @2,539 tok; consume torch top-k 29.0 ms CPU + 13.6 ms GPU;
+  INT8 quant 0.98 ms/step = 4.24 % TPOT; P0c AOT publish +2.93 % long1 TTFT.
+- `/home/tk/work_new/data/AI-Infra-Auto-Driven-SKILLS/README.md` — evidence
+  schema: benchmark rows keep model/commit/GPUs/workload/SLA/commands/raw
+  artifacts; profiler reports separate prefill/decode.
+- `llm/docs/standalone_llm_benchmark.md`, `llm/docs/llm_correctness_contract.md`
+  — binding harness/correctness contracts (not exercised: this task has no
+  build/benchmark stage per `config.toml`).
+
+### Prior-session state (resume point)
+
+- Branch `kda/dsv41_flash__nv_metax_gap_audit_metax-20261213-232322-3082255`,
+  single commit `9fe831c` ("llm: add CPU-only nv->metax gap audit task").
+- `git status`: `docs/` untracked (gap_matrix, 2 dossiers, handoff);
+  `../docs/metax_dependencies.md`, `metax_env_snapshot.md`,
+  `metax_kernel_optimization_rules.md` untracked (outside this task dir,
+  created by the prior session; leave untouched).
+- `.humanize/kernel-agent/draft.md` exists; no `refined-plan.md` yet.
+
+### Decision
+
+- Treat the prior session's CPU-only conclusions as the Gate 0 baseline to be
+  re-verified and refined by this RLCR run, not re-derived from scratch.
+- `docs/process.md` and `docs/run_log.md`-style logging begins here.
+
+## 2026-12-14 — RLCR resume session
+
+### Gen-plan invocation (humanize:gen-plan)
+
+Command (Skill tool `humanize:gen-plan`):
+
+```text
+--input .humanize/kernel-agent/draft.md --output .humanize/kernel-agent/refined-plan.md --direct
+```
+
+- Merged config (`load_merged_config`, PROJECT_ROOT = worktree root):
+  `codex_model=deepseek-v41-flash-1017`, `codex_effort=max`,
+  `gen_plan_mode=discussion` (overridden by CLI `--direct`),
+  `alternative_plan_language=""` → no translated variant.
+- IO validation: exit 0, `VALIDATION_SUCCESS`, 269-line input,
+  template = `prompt-template/plan/gen-plan-template.md`.
+- Draft relevance check launched (haiku agent) before Phase 3.
+
+### Verification of prior state (fresh reads this session)
+
+- `git status --short`: `?? ../docs/metax_dependencies.md`,
+  `?? ../docs/metax_env_snapshot.md`,
+  `?? ../docs/metax_kernel_optimization_rules.md`, `?? docs/`;
+  HEAD `9fe831c` == review-base branch tip; task branch checked out.
+- `docs/handover.md` absent; `docs/handoff.md` is the resume artifact.
+- `docs/` (gap_matrix.md, 2 dossiers, handoff.md, process.md) untracked;
+  `.humanize/kernel-agent/refined-plan.md` not yet present.
+- Re-read the rules doc: candidate routes mcTriton (non-GEMM) /
+  MCTlassEx→MCTlass Base (GEMM); hand-written CUDA-C++ and TileLang forbidden;
+  baseline = deployed MetaX call chain; no fabricated evidence; wall/event
+  latency reported separately; no NCU on MACA.
+
+### Gen-plan execution log
+
+- Phase 2 relevance check: agent returned `RELEVANT: ...` — draft source
+  prompt is verbatim this task's prompt.md; deliverables match task.yaml.
+- Phase 2 file creation: copied `gen-plan-template.md` + appended the 269-line
+  draft → `.humanize/kernel-agent/refined-plan.md` (394 lines, template
+  placeholders pending).
+- Phase 3: `ask-codex.sh --codex-timeout 1500` launched with structured
+  prompt `.humanize/kernel-agent/codex-first-pass-prompt.txt`
+  (repo context + draft + required CORE_RISKS/MISSING_REQUIREMENTS/
+  TECHNICAL_GAPS/ALTERNATIVE_DIRECTIONS/QUESTIONS_FOR_USER/CANDIDATE_CRITERIA
+  format). Output → `codex-first-pass-output.md`, stderr →
+  `codex-first-pass-stderr.log` (background).
+- Fallback if the Codex endpoint rejects the structured call (HTTP 400):
+  record the restriction in the run notes and continue with plain-text/Claude
+  analysis (per coordinator instruction); no plan is blocked on Codex.
+- Phase 3 result: `ask-codex.sh` exited 1 after ~2 s. Endpoint error:
+  `{"error":{"message":"Custom tools with a grammar format are not supported;
+  only free-form text custom tools are accepted. (parameter=tools)",
+  "type":"BadRequestError","param":"tools","code":400}}`. The wrapper also
+  rejected `deepseek-v41-flash-1017` (not a gpt-/o model) and `max` effort,
+  falling back to `gpt-5.5:high` before the 400. Output is empty (0 B).
+  Recorded in `.humanize/kernel-agent/codex-unavailable-note.md`; planning
+  continued Claude-only (reduced cross-review confidence disclosed).
+- Phase 2–8 grounding (read-only checks in this session):
+  - NV HEAD `03f956ea` (2026-12-09); MX HEAD `a5817cbe` (2026-12-10) with
+    11 staged KDA files (`git diff --cached --stat`) and three `MM` files
+    (other sessions' in-flight edits: `candidate_blocks.py`, `environ.py`,
+    `dense_blocks.py`) — recorded, not touched.
+  - GAP-MOE-01 symbols verified: NV `FUSE_SUM_ALL_REDUCE` at
+    `fused_moe_triton_kernels.py:372`, epilogue `:715-721`, launcher `:1127`;
+    MX flag `fused_moe.py:698`, `moe_sum_reduce` `:1217/:1248`,
+    `mctlass_output_supported` `fused_moe_triton_kernels.py:857`,
+    `use_int4_w4a8` `:833/:921/:1022`.
+  - GAP-IDX-01 symbols verified: NV `candidate_scores.py:12/59/80/84/93`,
+    int8 consume `dense_blocks.py:493/520`; MX `dense_blocks.py:301/400/445/454/468`,
+    `scoring.py:301`, `index_logits.py:72/121`.
+  - Sibling owner folders exist for all eight tasks; follow-up worktree
+    `dsv41_flash__moe_down_gemm_epilogue_metax` has `gap0.md`,
+    `vendor_request_moe_down_gemm_epilogue.md`, `plan_gate1_gate3.md`,
+    `handoff.md`, `status_resume_20261214.md`.
+  - MetaX-KernelWiki present at `external/MetaX-KernelWiki`, commit `738a126`;
+    strict query smoke test (`rmsnorm`, c550, bf16) returned 1 page.
+- Gen-plan output: `.humanize/kernel-agent/refined-plan.md` written
+  (584 lines: structured plan + preserved 269-line draft). Self-check:
+  `grep` for template placeholders returns nothing; sections AC-1..AC-9,
+  Path Boundaries, Feasibility, Milestones M1–M5, Task Breakdown T1–T12,
+  Deliberation (`partially_converged`), Pending User Decisions (none blocking),
+  Implementation Notes. 12 tasks all tagged `coding` (Codex unavailable).
+- Language: structured plan and draft are English; no mixed-language
+  unification question needed. `alternative_plan_language=""` → no `_zh`
+  variant. `--direct` → no auto-start (RLCR started manually next).
