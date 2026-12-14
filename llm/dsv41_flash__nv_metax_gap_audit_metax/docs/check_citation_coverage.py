@@ -66,7 +66,7 @@ def load_known() -> dict[str, set[str]]:
 def load_audited() -> dict[str, set[str]]:
     """Parse the NV_FILES/MX_FILES arrays: the audited path universe."""
     text = PROVENANCE.read_text(encoding="utf-8")
-    audited: dict[str, set[str]] = {"NV": set(), "MX": set(), "MC": set()}
+    audited: dict[str, set[str]] = {"NV": set(), "MX": set()}
     for tree, var in (("NV", "NV_FILES"), ("MX", "MX_FILES")):
         m = re.search(rf"^{var}=\(\n(.*?)^\)", text, re.S | re.M)
         if not m:

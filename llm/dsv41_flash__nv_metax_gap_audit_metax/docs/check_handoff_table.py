@@ -35,7 +35,7 @@ def cells(line: str) -> list[str]:
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
-def parse_table(lines: list[str], heading: str, stop_at_heading: bool = True) -> list[tuple[int, list[str]]]:
+def parse_table(lines: list[str], heading: str) -> list[tuple[int, list[str]]]:
     try:
         start = next(i for i, l in enumerate(lines) if l.startswith(heading))
     except StopIteration:
@@ -43,7 +43,7 @@ def parse_table(lines: list[str], heading: str, stop_at_heading: bool = True) ->
     raw: list[tuple[int, str]] = []
     i = start + 1
     while i < len(lines) and not lines[i].startswith("|"):
-        if stop_at_heading and lines[i].startswith("## "):
+        if lines[i].startswith("## "):
             return []
         i += 1
     while i < len(lines) and lines[i].startswith("|"):

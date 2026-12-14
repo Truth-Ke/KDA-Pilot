@@ -43,18 +43,8 @@ guard_static || exit 1
 
 N=0
 FAIL=0
-MISS=0
 
 esc() { printf '%s' "$1" | sed 's/|/\\|/g'; }
-
-root_of() {
-  case "$1" in
-    NV) echo "$NV" ;;
-    MX) echo "$MX" ;;
-    MC) echo "$MC" ;;
-    *) echo "?" ;;
-  esac
-}
 
 content_of() { # tree rel -> stdout; nonzero if missing
   local tree="$1" rel="$2"
