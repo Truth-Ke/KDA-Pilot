@@ -24,9 +24,10 @@ synthetic schema fixtures and any GO produced under it is not evidence.
 
 Overall verdicts:
 - NO_GO: the recorded wheel hash does not match the independent pin;
-- INSUFFICIENT_EVIDENCE: a required value, required independent pin, or the
-  standalone repro path is missing; a value is null or wrong-typed; the record
-  is a synthetic fixture in normal mode; or a missing/ambiguous axis exists;
+- INSUFFICIENT_EVIDENCE: a required value or required independent pin is
+  missing; a value is null or wrong-typed; the standalone repro path is absent
+  or not a non-empty string; the record is a synthetic fixture in normal mode;
+  or a missing/ambiguous axis exists;
 - SURFACE_INCOMPLETE: every axis was evaluated and at least one failed;
 - GO_PENDING_REPRO: every axis passed, all independent pins are present, and a
   standalone repro path is recorded. The tool never auto-promotes: it does not
@@ -73,7 +74,11 @@ def is_combine_layout(layout: str, kind: str) -> bool:
     if any(token in NEGATORS for token in tokens):
         return False
     if kind == "per_token":
-        return has_token_sequence(tokens, ["per", "token"]) or "1d" in tokens
+        return (
+            has_token_sequence(tokens, ["per", "token"])
+            or "1d" in tokens
+            or has_token_sequence(tokens, ["1", "d"])
+        )
     return has_token_sequence(tokens, ["per", "channel"])
 
 
@@ -284,8 +289,6 @@ def axis_scale(record: dict, pins: dict) -> dict:
         row["reasons"].append(f"A dtype is {a_dtype}, not int8")
     if b_dtype != "int4":
         row["reasons"].append(f"B dtype is {b_dtype}, not int4")
-    if "per_token" not in a_layout.lower() and "1d" not in a_layout.lower():
-        row["reasons"].append("A scale is not per-token/1-D")
     if not is_combine_layout(a_layout, "per_token"):
         row["reasons"].append("A scale layout is not a positive per-token/1-D layout")
     if not is_combine_layout(b_layout, "per_channel"):
@@ -401,7 +404,7 @@ def classify(record: dict, pins: dict, allow_test_fixtures: bool = False) -> dic
         missing_evidence.extend(f"{name}: {item}" for item in axis["missing"])
 
     repro = record.get("repro") if isinstance(record.get("repro"), dict) else {}
-    repro_present = bool(repro.get("standalone_repro_path"))
+    repro_present = is_string(repro.get("standalone_repro_path"))
     required_pins = ("header_sha256", "wrapper_sha256", "fatbin_sha256")
     missing_hashes = [name for name in required_pins if not is_hex64(pins.get(name))]
     synthetic = has_suspicious_provenance(record)

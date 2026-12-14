@@ -126,7 +126,8 @@ The classifier returns `UNKNOWN` for missing, null, wrong-typed, or empty
 required values; `FAIL` for present-but-failing evidence; and `NO_GO` for a
 wheel-hash mismatch. The overall verdict is `NO_GO`,
 `INSUFFICIENT_EVIDENCE`, `SURFACE_INCOMPLETE`, or `GO_PENDING_REPRO`. A
-missing independent pin or a missing `repro.standalone_repro_path` is
+missing independent pin or a missing, null, or wrong-typed
+`repro.standalone_repro_path` is
 `INSUFFICIENT_EVIDENCE`; the tool never treats an incomplete record as
 success. The exit status is 0 only for `GO_PENDING_REPRO` and 2 for every
 other verdict; automation must parse `overall`, not just the exit status.

@@ -38,7 +38,8 @@ found fail-open paths and dispatch gaps, fixed below.
   `not_1d` fails), and pybind exports must be identifier-shaped combine entry
   points (`no_combine`/`not_combine` fails). Synthetic/placeholder provenance
   is rejected unless the explicit test-only `--allow-test-fixtures` flag is
-  passed; a missing `repro.standalone_repro_path` is `INSUFFICIENT_EVIDENCE`.
+  passed; a missing, null, or wrong-typed `repro.standalone_repro_path` is
+  `INSUFFICIENT_EVIDENCE` (only a non-empty string counts as present).
 - Arch: require a non-empty `instantiated_arches` list with
   `xcore1000`/`c550`; unknown arch tokens are `UNKNOWN`; kernels must match a
   strict `Mck_*combine*` pattern and must not be header symbols or

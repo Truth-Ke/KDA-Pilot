@@ -150,6 +150,17 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         self.assertFalse(result["repro_present"])
         self.assertIn("repro.standalone_repro_path", result["missing_evidence"])
 
+    def test_wrong_typed_repro_path_fails_closed(self) -> None:
+        for value in (True, 1, ["x"], {"path": "x"}, ""):
+            record = load("vendor_surface_synthetic_c550.json")
+            record["repro"]["standalone_repro_path"] = value
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
+            self.assertEqual(completed.returncode, 2, f"{value!r}: {completed.stdout}{completed.stderr}")
+            result = json.loads(completed.stdout)
+            self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE", repr(value))
+            self.assertFalse(result["repro_present"], repr(value))
+            self.assertIn("repro.standalone_repro_path", result["missing_evidence"], repr(value))
+
     def test_missing_independent_pins_is_insufficient(self) -> None:
         completed = run(
             FIXTURES / "vendor_surface_synthetic_c550.json",
@@ -265,13 +276,27 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         self.assertIn("wheel_pin", " ".join(result["missing_evidence"]))
 
     def test_negated_scale_layouts_fail(self) -> None:
-        for field, value in (("b_scale_layout", "not_per_channel"), ("a_scale_layout", "not_per_token_1d")):
+        for field, value in (
+            ("b_scale_layout", "not_per_channel"),
+            ("a_scale_layout", "not_per_token_1d"),
+            ("a_scale_layout", "not_1-D"),
+        ):
             record = load("vendor_surface_synthetic_c550.json")
             record["scale"][field] = value
             completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
             result = json.loads(completed.stdout)
             self.assertEqual(result["overall"], "SURFACE_INCOMPLETE", value)
             self.assertEqual(result["axes"]["per_channel_scale"], "FAIL", value)
+
+    def test_positive_1d_scale_layout_spellings_pass(self) -> None:
+        for layout in ("per-token", "per token", "1-D", "1d", "per_token_1d"):
+            record = load("vendor_surface_synthetic_c550.json")
+            record["scale"]["a_scale_layout"] = layout
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
+            self.assertEqual(completed.returncode, 0, f"{layout}: {completed.stdout}{completed.stderr}")
+            result = json.loads(completed.stdout)
+            self.assertEqual(result["axes"]["per_channel_scale"], "PASS", layout)
+            self.assertEqual(result["overall"], "GO_PENDING_REPRO", layout)
 
     def test_negated_combine_exports_fail(self) -> None:
         for export in ("no_combine", "not_combine"):
