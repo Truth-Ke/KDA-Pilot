@@ -657,9 +657,11 @@ Checks: 123 tests OK; verifier PASS; workload validator PASS; no-GPU audit
 PASS with zero attempted actions; consistency PASS.
 
 The artifact bytes changed (oracle, its tests, validator, its tests, workload
-evidence), so the stable manifest aggregate moves from `a03ecd62...` to
-`af53561b5648ef415d78ba2a2cbce6dec00f9f1b1910e6e9e4a641df552db1e5`;
-its generation HEAD and first manifest commit are recorded after that commit.
+evidence), so the stable manifest aggregate moved from `a03ecd62...` to
+`af53561b5648ef415d78ba2a2cbce6dec00f9f1b1910e6e9e4a641df552db1e5`. Its
+generation HEAD is `b466916` and it is first committed in `953cdb3`; a
+refreshed manifest after this entry keeps the same aggregate because the
+process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
