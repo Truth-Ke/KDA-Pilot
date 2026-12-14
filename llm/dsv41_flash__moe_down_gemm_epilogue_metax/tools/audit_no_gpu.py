@@ -41,9 +41,14 @@ DEFAULT_DOC_FILES = [
     "docs/workloads.md",
     "docs/reentry_checklist.md",
     "docs/vendor_request_moe_down_gemm_epilogue.md",
-    "docs/status_resume_20261214.md",
     "docs/evidence/wiki_queries_20261214.md",
     "docs/evidence/verify_gate0_local_20261214.md",
+]
+# Pre-Gate-1A work-item logs that record actions from earlier coordinator
+# windows. Their hits are historical context, not Gate 1A quotations and not
+# Gate 1A actions; each such document must say so in its header.
+DEFAULT_HISTORICAL_FILES = [
+    "docs/status_resume_20261214.md",
 ]
 
 
@@ -51,15 +56,22 @@ def scan_file(path: Path, classification: str) -> list[dict]:
     hits = []
     if not path.is_file():
         return hits
+    in_fence = False
     for line_number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
         for pattern, compiled in COMPILED:
             if compiled.search(line):
+                kind = classification
+                if classification == "quoted" and not (in_fence or "`" in line):
+                    kind = "statement"
                 hits.append(
                     {
                         "file": str(path),
                         "line": line_number,
                         "pattern": pattern,
-                        "classification": classification,
+                        "classification": kind,
                         "text": line.strip()[:240],
                     }
                 )
@@ -71,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--scan-file", action="append", default=[], type=Path)
     parser.add_argument("--quoted-file", action="append", default=[], type=Path)
+    parser.add_argument("--historical-file", action="append", default=[], type=Path)
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -83,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
                 exec_files.append(path)
     doc_files = [root / relative for relative in DEFAULT_DOC_FILES]
     doc_files.extend(args.quoted_file)
+    historical_files = [root / relative for relative in DEFAULT_HISTORICAL_FILES]
+    historical_files.extend(args.historical_file)
     exec_files.extend(args.scan_file)
 
     hits = []
@@ -90,20 +105,32 @@ def main(argv: list[str] | None = None) -> int:
         hits.extend(scan_file(path, "attempted"))
     for path in doc_files:
         hits.extend(scan_file(path, "quoted"))
+    for path in historical_files:
+        hits.extend(scan_file(path, "historical"))
 
     attempted = [hit for hit in hits if hit["classification"] == "attempted"]
     quoted = [hit for hit in hits if hit["classification"] == "quoted"]
+    statements = [hit for hit in hits if hit["classification"] == "statement"]
+    historical = [hit for hit in hits if hit["classification"] == "historical"]
     result = {
-        "schema": "kda-no-gpu-audit-v1",
+        "schema": "kda-no-gpu-audit-v2",
         "root": str(root),
         "scanned_executable_files": sorted({str(path) for path in exec_files}),
         "scanned_quoted_files": sorted({str(path) for path in doc_files}),
+        "scanned_historical_files": sorted({str(path) for path in historical_files}),
         "patterns": PATTERNS,
         "hits": hits,
         "attempted_count": len(attempted),
         "quoted_count": len(quoted),
+        "statement_count": len(statements),
+        "historical_count": len(historical),
         "overall": "PASS" if not attempted else "FAIL",
-        "statement": "No GPU command, service action, docker exec, or signal action was attempted in this run. No GPU slot was requested or used.",
+        "statement": (
+            "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). "
+            "No GPU slot was requested or used in Gate 1A. Prose mentions that are not quotations are counted as "
+            "statements; the pre-Gate-1A status log is counted as historical context. This is a scope check, not "
+            "a package-wide proof."
+        ),
     }
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)

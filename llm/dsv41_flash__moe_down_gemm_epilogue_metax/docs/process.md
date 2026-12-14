@@ -306,10 +306,10 @@ available" wording. `docs/gap0.md` also corrects the 35-shape citation.
 ```text
 task4 independent reducer/combine audit:
   ask-codex.sh --codex-model deepseek-v41-flash-1017:max --codex-timeout 3600
-  log .humanize/kernel-agent/codex_oracle_audit.log (pending)
+  log .humanize/kernel-agent/codex_oracle_audit.log (completed; see P-108)
 task7 adversarial classifier/dispatch audit:
   ask-codex.sh --codex-model deepseek-v41-flash-1017:max --codex-timeout 3600
-  log .humanize/kernel-agent/codex_classifier_audit.log (pending)
+  log .humanize/kernel-agent/codex_classifier_audit.log (completed; see P-108)
 ```
 
 No GPU, service, vendor contact, candidate, or benchmark action.
@@ -346,7 +346,7 @@ Verdict ISSUES. Integrations:
 - strict typed schema (JSON booleans, integer counts, 64-hex hashes,
   non-empty string lists); null/wrong-typed/empty required values -> UNKNOWN;
 - independent `--expected-wheel-sha256` pin (the record's own expected hash is
-  advisory); optional header/wrapper/fatbin pins;
+  advisory); header/wrapper/fatbin pins are required for a GO;
 - arch requires xcore1000/c550 and a strict `Mck_*combine*` kernel; header
   symbols and `no_combine` rejected; fatbin hash/source/evidence required;
 - routing contradiction -> UNKNOWN; topk=6 and the full standard routing
@@ -379,11 +379,80 @@ separately. The shared tree is not task-owned and was not modified.
 
 ```text
 python3 -m unittest discover -s tools -p 'test_*.py'
-  -> Ran 84 tests ... OK
+  -> Ran 100 tests ... OK
 python3 tools/verify_gate0_evidence.py ...  -> overall PASS, exit 0
-python3 tools/audit_no_gpu.py ...           -> PASS, attempted 0, quoted 16
-python3 tools/build_artifact_manifest.py    -> 46 files
+python3 tools/validate_workloads.py ...     -> PASS (document arithmetic checked)
+python3 tools/audit_no_gpu.py ...           -> PASS, attempted 0, quoted 5,
+                                               statement 7, historical 5
+python3 tools/build_artifact_manifest.py    -> 48 files + 3 cited audit logs
 python3 tools/check_consistency.py ...      -> PASS
 ```
 
 No GPU, service, vendor contact, candidate, or benchmark action.
+
+### P-111 — final adversarial audit integrated (task10)
+
+Codex final audit: exit 0, duration 1861 s, raw log
+`.humanize/kernel-agent/codex_final_audit.log`
+sha256 `891d1ed2dcb74286534fdf973379556fa81959f770d2fdb7eea43db40d36e04b`.
+Verdict ISSUES; every REQUIRED_FIXES item was integrated (details and the
+per-item resolution table are in
+`docs/evidence/final_blocked_vendor_audit.md`):
+
+- regenerated the artifact manifest after all edits; it now also hashes the
+  cited raw Codex audit logs in a separate `cited_audit_logs` section and
+  states its exact scope (tracked package files; excludes itself and
+  `.humanize/` round state);
+- qualified the `probe_summary_49477_20261214.md` SGLang identity with the
+  pinned `a5817cbe` snapshot, the `e10aa7a4...` blob plus recorded two-line
+  patch reconstructing `528dd238...`, and the `15ec9fce` shared-tree drift;
+  fixed the `gap0.md` comparison-table shorthand;
+- labeled `status_resume_20261214.md` historical W1/W2a context (reported, not
+  verified); `audit_no_gpu.py` schema v2 classifies document hits as
+  quotation, statement, or historical and fails only on attempted actions;
+- labeled the 432.1 ms / 5,042.9 us / 1.17 % / 132.7 us / 1,372 GB/s / 101 %
+  numbers reported external, unverified, with no raw trace packaged, across
+  gap0, handoff, vendor request, workloads, and the plan; the workload
+  manifest and validator enforce the wording;
+- corrected the M=8,368 doc traffic to 599,818,240 B / 599.818 MB and made the
+  validator recompute the document table from `M*7*5120*2`;
+- classifier: missing repro -> INSUFFICIENT_EVIDENCE; required independent
+  header/wrapper/fatbin pins; whole-token layout matching; identifier-shaped
+  combine exports; synthetic provenance rejected except under the explicit
+  test-only `--allow-test-fixtures` flag;
+- graph capture split into exact/fast-staged bitwise and fast-atomic measured
+  at-most-one-ULP rules across gate2 spec, plan, gap0, and dispatch matrix;
+- oracle rejects unknown contracts, requires `out` for `accumulate=True`,
+  requires exact flattened `topk_weights` length, and rejects non-unit
+  contract-A weights at the wrappers (6 new tests);
+- removed the stale plan §11.4 serving-shape citation, labeled the vendor
+  contract A equation and added contract B, normalized fast-staged/fast-atomic
+  terminology, and scoped "combine API exists" to C600U/blockwise;
+- resolved the stale pending markers in the audit-launch log entries and added
+  `docs/process.md` to
+  the consistency checker (with a documented placeholder-quoting exemption).
+
+Final checks after integration: 100 tests OK; verifier PASS; workload
+validator PASS; no-GPU audit PASS (attempted 0); consistency PASS.
+
+### P-112 — coordinator opened C500 10.201.6.8; CPU lane continued
+
+At 2026-12-14 17:30 the coordinator opened the shared C500 host `10.201.6.8`
+/ container `kezengxiang_sglang` (8×C500, MACA 3.10.1.11, sglang 0.5.19) and
+pointed this task at `/home/tk/work_new/data/kda-pilot-launch/gpu_access_10.201.6.8.md`
+(read read-only). That document's §5 states for this task: Gate 1A remains
+BLOCKED-VENDOR; the 0.5.19/MACA 3.10.1.11 evidence is NON-DEPLOY contrast
+only, not usable for go/no-go, and the host does not change the verdict
+unless the vendor supplies a C500/C550 per-channel combine.
+
+Decision: no GPU action was taken and none is runnable for this task. Gate 0
+already recorded that the 10.201.6.8 surface (MACA 3.10.1.11) has **no**
+`MaskedGroupedGEMMCombine` / combine API at all, so there is no candidate to
+smoke-test, and any benchmark there would be C500/NON-DEPLOY evidence that
+cannot support the C550 deployment verdict. Staging a task copy or occupying
+a C500 would add scope and risk without advancing Gate 1A or Gate 2. The CPU
+lane was continued: the final adversarial audit was integrated and the
+CPU-only checks were rerun. Gate 2 still requires a vendor wheel with a
+C550/xcore1000 per-channel combine and a coordinator-assigned slot on the
+deployment-class hardware. No GPU command, service action, staging, or vendor
+contact was performed.

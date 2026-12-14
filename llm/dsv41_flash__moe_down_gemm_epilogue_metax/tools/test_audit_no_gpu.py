@@ -31,6 +31,8 @@ class NoGpuAuditTests(unittest.TestCase):
         self.assertEqual(result["overall"], "PASS")
         self.assertEqual(result["attempted_count"], 0)
         self.assertIn("No GPU command", result["statement"])
+        self.assertIn("docs/status_resume_20261214.md", " ".join(result["scanned_historical_files"]))
+        self.assertGreaterEqual(result["historical_count"], 1)
 
     def test_attempted_command_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,6 +52,28 @@ class NoGpuAuditTests(unittest.TestCase):
             result = json.loads(completed.stdout)
             self.assertEqual(result["attempted_count"], 0)
             self.assertGreaterEqual(result["quoted_count"], 1)
+
+    def test_unbackticked_prose_is_a_statement_not_a_quotation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Path(tmp) / "claim.md"
+            doc.write_text("An mx-smi pre-check found no process.\n", encoding="utf-8")
+            completed = run(["--quoted-file", str(doc)])
+            self.assertEqual(completed.returncode, 0)
+            result = json.loads(completed.stdout)
+            hits = [hit for hit in result["hits"] if hit["file"].endswith("claim.md")]
+            self.assertTrue(hits)
+            self.assertTrue(all(hit["classification"] == "statement" for hit in hits), hits)
+
+    def test_historical_file_is_counted_separately(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Path(tmp) / "old_status.md"
+            doc.write_text("An mx-smi pre-check found no process.\n", encoding="utf-8")
+            completed = run(["--historical-file", str(doc)])
+            self.assertEqual(completed.returncode, 0)
+            result = json.loads(completed.stdout)
+            hits = [hit for hit in result["hits"] if hit["file"].endswith("old_status.md")]
+            self.assertTrue(hits)
+            self.assertTrue(all(hit["classification"] == "historical" for hit in hits), hits)
 
     def test_audit_does_not_import_gpu_modules(self) -> None:
         tree = ast.parse(AUDIT.read_text(encoding="utf-8"))

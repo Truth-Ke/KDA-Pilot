@@ -1,10 +1,10 @@
 # Gate 0 local evidence verification
 
-- Generated: 2026-12-14T08:46:40.271515+00:00
-- Run command: `tools/verify_gate0_evidence.py --spec tools/gate0_citations.json --json-out docs/evidence/verify_gate0_local_20261214.json --md-out docs/evidence/verify_gate0_local_20261214.md`
+- Generated: 2026-12-14T09:32:39.755139+00:00
+- Run command: `tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json --json-out docs/evidence/verify_gate0_local_20261214.json --md-out docs/evidence/verify_gate0_local_20261214.md`
 - Spec: `tools/gate0_citations.json`
 - Overall: **PASS** (exit 0)
-- Content SHA-256 (excluding `generated_at`): `6da6773e2723c33592ff82cd3fc095c72813f8906272d965d35f7b84e7eb0e35`
+- Content SHA-256 (excluding `generated_at`): `3e41ff1ec76f0f4a38efc4c15f7d5bb3635c054e40e73d3f0e4446b89c6c5987`
 
 This check is CPU-only. It reproduces the Gate 0 hashes and citations from
 the local source trees and the recorded deployment evidence. It does not
@@ -85,9 +85,9 @@ The deployment source is reproduced from the pinned commit plus the recorded sta
 
 | id | status | sha256 | missing items |
 |---|---|---|---|
-| deploy_probe_49477 | match | `8c4c3e67429912efdc1e4ad3c8da9831163176ad246f1bcc0c1210817ea6945e` | [] |
-| gap0_deployment_claims | match | `93fb288d8d254e9de00fe99ad49dd4d2839f8da6f932dcfb1ecb0294c905f1f6` | [] |
-| handoff_status | match | `dafc9e247bdd97b62fa42efe29da855c07f91e8b6a3ee60f74d7086b45190300` | [] |
+| deploy_probe_49477 | match | `1ed0b98e007eaf79db6a2ea27d5fe474769126e7615491b36f98abeaf5f3956e` | [] |
+| gap0_deployment_claims | match | `18f9e292e73096fb818ec543bd8489d9bb0127deffff2e4478907fbed8365dbe` | [] |
+| handoff_status | match | `e3321e1da29afe0881353ab603c2129bf780b586af910b42f35802be8955fcdb` | [] |
 
 ## Provenance facts
 
@@ -99,7 +99,7 @@ The deployment source is reproduced from the pinned commit plus the recorded sta
 | deployment_dist_info | match | `{"classification": "source-consistent-binary-unverified", "evidence_path": "docs/evidence/probe_summary_49477_20261214.md", "expect_text": "mcoplib: 0.4.15+g28d5782", "found_line": 24, "snippet": "mcoplib: 0.4.15+g28d5782.maca3.9.0.31.torch2.10", "snippet_sha256": "eadbbd22081835f21f6bddf34a0dfc5b04a51b788ef4b51e1465663824834083"}` |
 | task_branch | match | `{"actual_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "actual_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "expected_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff", "expected_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677"}` |
 | staged_diff_kernel_key | match | `{"actual_head": "15ec9fce0b85d212032e3f543e00a51efec835c7", "drift_observed": true, "expected_head": null, "pinned_commit": "a5817cbea75f11e59446c912f2d70145ad81a9af", "reconstructed_ok": true, "reconstructed_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf", "recorded_staged_diff_path": "tools/fixtures/recorded_staged_diff_kernel_key.patch", "staged_diff_added_lines": ["    kernel_key: str = \"\",", "                kernel_key=kernel_key,"], "staged_diff_numstat": [2, 0], "staged_diff_sha256": "83fd710c458ccfc86b25e1cf9b7f2fad636a415562390d1f5c37901208754ab2"}` |
-| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "5b452efe10b0ebc6a1c5be5506d6dc82338947da", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M docs/evidence/artifact_manifest_20261214.json", " M docs/evidence/no_gpu_audit_20261214.json", " M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md", " M docs/gap0.md", " M docs/gate2_harness_spec.md", " M docs/golden_oracle.md", " M docs/handoff.md", " M docs/process.md", " M docs/reentry_checklist.md", " M docs/vendor_request_moe_down_gemm_epilogue.md", " M tools/classify_vendor_surface.py", " M tools/fixtures/vendor_surface_current.json", " M tools/fixtures/vendor_surface_incomplete.json", " M tools/fixtures/vendor_surface_stale_wheel.json", " M tools/fixtures/vendor_surface_strings_only.json", " M tools/fixtures/vendor_surface_synthetic_c550.json", " M tools/gate0_citations.json", " M tools/generate_golden_vectors.py", " M tools/golden_oracle.py", " M tools/test_classify_vendor_surface.py", " M tools/test_golden_oracle.py", " M tools/test_verify_gate0_evidence.py", " M tools/verify_gate0_evidence.py", "?? docs/evidence/classifier_dispatch_audit.md", "?? docs/evidence/oracle_contract_audit.md", "?? tools/fixtures/recorded_staged_diff_kernel_key.patch"]}` |
+| initial_tree | match | `{"absent_dirs": {"baseline": {"entries": [], "present": false}, "bench": {"entries": [], "present": false}, "solution": {"entries": [], "present": false}, "tools": {"entries": [], "present": false}}, "docs_present_at_base": false, "docs_present_at_docs_commit": true, "repo_root": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677", "task_head_commit": "2e58546e514a50c4b3ff31f797c80db6437c706f", "task_prefix": "llm/dsv41_flash__moe_down_gemm_epilogue_metax/", "task_worktree_status": ["M bench/workloads.json", " M docs/evidence/artifact_manifest_20261214.json", " M docs/evidence/consistency_check_20261214.json", " M docs/evidence/no_gpu_audit_20261214.json", " M docs/evidence/probe_summary_49477_20261214.md", " M docs/evidence/verify_gate0_local_20261214.json", " M docs/evidence/verify_gate0_local_20261214.md", " M docs/evidence/workloads_validation_20261214.json", " M docs/gap0.md", " M docs/gate2_harness_spec.md", " M docs/golden_oracle.md", " M docs/handoff.md", " M docs/plan_gate1_gate3.md", " M docs/process.md", " M docs/reentry_checklist.md", " M docs/status_resume_20261214.md", " M docs/vendor_request_moe_down_gemm_epilogue.md", " M docs/workloads.md", " M tools/audit_no_gpu.py", " M tools/build_artifact_manifest.py", " M tools/check_consistency.py", " M tools/classify_vendor_surface.py", " M tools/fixtures/vendor_surface_synthetic_c550.json", " M tools/generate_workloads.py", " M tools/golden_oracle.py", " M tools/test_audit_no_gpu.py", " M tools/test_classify_vendor_surface.py", " M tools/test_golden_oracle.py", " M tools/test_validate_workloads.py", " M tools/validate_workloads.py", "?? docs/evidence/final_blocked_vendor_audit.md"]}` |
 
 ## Staged diff (fused_moe_triton_kernels.py)
 

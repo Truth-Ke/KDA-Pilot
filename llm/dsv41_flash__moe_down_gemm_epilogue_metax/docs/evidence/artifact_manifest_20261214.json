@@ -2,8 +2,8 @@
   "base_branch": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
   "base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
   "branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
-  "content_sha256": "077715c64bfbeea7c094bacc0e0f50a420ae8a5cecd0ad2be2df4c44430e77ed",
-  "current_head": "5b452efe10b0ebc6a1c5be5506d6dc82338947da",
+  "content_sha256": "84430e4be6c48cc4c86b0d3f4f38bad006a0f1cbf9bbcda2805f0cfb6dd06ddb",
+  "current_head": "2e58546e514a50c4b3ff31f797c80db6437c706f",
   "files": [
     {
       "path": "bench/workloads.json",
@@ -67,13 +67,13 @@
     },
     {
       "path": "docs/gap0.md",
-      "sha256": "93fb288d8d254e9de00fe99ad49dd4d2839f8da6f932dcfb1ecb0294c905f1f6",
-      "size": 32729
+      "sha256": "12ba7752a605af13b1adc6c613bc8cba7d64cd7eb494a335de3bd067cd40727f",
+      "size": 33146
     },
     {
       "path": "docs/gate2_harness_spec.md",
-      "sha256": "c9c1492ce2f45f6d692468d56aebeccff981b42f82d212be64d8a1c9ecc9e956",
-      "size": 11659
+      "sha256": "847dfcc2abc204ec81ea58cc1a1d8b32351bac333b4cf2c6aefe40166f843056",
+      "size": 11729
     },
     {
       "path": "docs/golden_oracle.md",
@@ -82,8 +82,8 @@
     },
     {
       "path": "docs/handoff.md",
-      "sha256": "dafc9e247bdd97b62fa42efe29da855c07f91e8b6a3ee60f74d7086b45190300",
-      "size": 11325
+      "sha256": "c8cbaf7dd0ade86e22ba1f7bfda53595ba12970ac06459af35622dccbc46c5a6",
+      "size": 11368
     },
     {
       "path": "docs/plan_gate1_gate3.md",
@@ -132,8 +132,8 @@
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "e5f727a4eb4d698a77c5775552fba99e48e6e760dcaa2b531176d8ec28fcbe1b",
-      "size": 4729
+      "sha256": "3fd1bed520d32ef8e89d1e85afe1cf227ec1c3b996fc103f7cfe467340e9a04d",
+      "size": 4753
     },
     {
       "path": "tools/check_consistency.py",
@@ -144,6 +144,11 @@
       "path": "tools/classify_vendor_surface.py",
       "sha256": "c6bd229a558ae76afdb758e77433d7c14c25661c7286734e21fbac93403942fc",
       "size": 16955
+    },
+    {
+      "path": "tools/fixtures/recorded_staged_diff_kernel_key.patch",
+      "sha256": "83fd710c458ccfc86b25e1cf9b7f2fad636a415562390d1f5c37901208754ab2",
+      "size": 933
     },
     {
       "path": "tools/fixtures/vendor_surface_current.json",
@@ -236,7 +241,7 @@
       "size": 35623
     }
   ],
-  "generated_at": "2026-12-14T08:46:40.549687+00:00",
+  "generated_at": "2026-12-14T08:50:28.083659+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -266,31 +271,9 @@
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
   "worktree_status": [
     "M docs/evidence/artifact_manifest_20261214.json",
-    " M docs/evidence/no_gpu_audit_20261214.json",
-    " M docs/evidence/verify_gate0_local_20261214.json",
-    " M docs/evidence/verify_gate0_local_20261214.md",
     " M docs/gap0.md",
     " M docs/gate2_harness_spec.md",
-    " M docs/golden_oracle.md",
     " M docs/handoff.md",
-    " M docs/process.md",
-    " M docs/reentry_checklist.md",
-    " M docs/vendor_request_moe_down_gemm_epilogue.md",
-    " M tools/classify_vendor_surface.py",
-    " M tools/fixtures/vendor_surface_current.json",
-    " M tools/fixtures/vendor_surface_incomplete.json",
-    " M tools/fixtures/vendor_surface_stale_wheel.json",
-    " M tools/fixtures/vendor_surface_strings_only.json",
-    " M tools/fixtures/vendor_surface_synthetic_c550.json",
-    " M tools/gate0_citations.json",
-    " M tools/generate_golden_vectors.py",
-    " M tools/golden_oracle.py",
-    " M tools/test_classify_vendor_surface.py",
-    " M tools/test_golden_oracle.py",
-    " M tools/test_verify_gate0_evidence.py",
-    " M tools/verify_gate0_evidence.py",
-    "?? docs/evidence/classifier_dispatch_audit.md",
-    "?? docs/evidence/oracle_contract_audit.md",
-    "?? tools/fixtures/recorded_staged_diff_kernel_key.patch"
+    " M tools/build_artifact_manifest.py"
   ]
 }

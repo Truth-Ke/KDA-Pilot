@@ -1,6 +1,8 @@
 {
   "errors": [],
   "overall": "PASS",
+  "workload_doc": "docs/workloads.md",
+  "workload_doc_sha256": "d9aaf635ef3489946d6d0cf83aed630f86194d85279bff967b06661e4301d4e5",
   "workloads": "bench/workloads.json",
-  "workloads_sha256": "83a1100a2ee5c3513fa6e492fea82d6caffe67cf6fcba54ebbf3267a85c15d94"
+  "workloads_sha256": "51ddb90f13478c457d58b7c40099ac52877a35ac2cafccd84207ed56384b1a31"
 }

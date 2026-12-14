@@ -1,11 +1,14 @@
 {
   "documents_checked": [
+    "docs/evidence/probe_summary_49477_20261214.md",
     "docs/gap0.md",
     "docs/gate2_harness_spec.md",
     "docs/golden_oracle.md",
     "docs/handoff.md",
     "docs/plan_gate1_gate3.md",
+    "docs/process.md",
     "docs/reentry_checklist.md",
+    "docs/status_resume_20261214.md",
     "docs/vendor_request_moe_down_gemm_epilogue.md",
     "docs/workloads.md"
   ],

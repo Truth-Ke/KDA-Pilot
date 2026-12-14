@@ -17,7 +17,9 @@ MACA 3.10.1.11) probe is **non-deployment** and is used only as a contrast.
 
 The deployed C550 W4A8 MoE writes every expert's down-GEMM output to
 `intermediate_cache3` and then launches a separate AOT `moe_sum_reduce` to
-form `out[t] = scale * sum_k w[t,k] * down_out[t,k]`. The reduce runs at
+form `out[t] = scale * sum_k w[t,k] * down_out[t,k]`. In reported external
+provenance (kda-router2 Gate 0; not re-measured or re-verified in Gate 1A,
+and no raw trace is packaged here), the reduce runs at
 101 % of the copy roofline (1,372 GB/s) and costs **5,042.9 µs/step =
 1.17 %** of the 432.1 ms production EXTEND step at M = 2,539 (38 calls ×
 132.7 µs). The only way to remove it is to stop materializing the per-expert
@@ -73,7 +75,9 @@ The down GEMM is called with `mul_routed_weight=True`, so `C` already contains
 
 ### 3.1 Exists
 
-- `FusedMoeGEMM` W4A8 per-channel GEMM: C `(batch_size*topk, N)` bf16,
+- `FusedMoeGEMM` W4A8 per-channel GEMM: C `(batch_size*topk, N)` bf16 (the
+  deployed W4A8 branch passes a 3-D `(M, topk, N)` view; the wrapper's
+  accepted rank is unverified and must be declared), and
   `mul_routed_weight` scales the per-expert store.
 - `MaskedGroupedGEMMCombine` (3.10.0.10 only): masked grouped GEMM + top-k
   combine, EP symmetric-buffer layout, `topk_weights`, `mask`,
@@ -118,8 +122,11 @@ MaskedGroupedGEMMCombine(...).__call__(
 Required semantics:
 
 - per-channel int8 A × int4 B (deployed W4A8), C bf16;
-- output token-major `(M, N)` bf16; `out[t,n]` accumulates the top-k
-  contributions; `t = token_ids[i] // topk`, `w = topk_weights[token_ids[i]]`;
+- output token-major `(M, N)` bf16; `t = token_ids[i] // topk`. For contract
+  A, `out[t,n]` sums the contributions and the routed weight is already inside
+  `C`; for contract B, the combine applies `w =
+  topk_weights.view(-1)[token_ids[i]]` exactly once (flattened `(M*topk,)`
+  layout, fast mode only);
 - `combine_scale` applied after the k-sum, before the single bf16 cast;
 - `-1`/filtered experts contribute nothing; `out` zero-init contract stated;
 - default off / current `C` behavior unchanged.
@@ -143,15 +150,16 @@ out[t,n]       = bf16_rn( ( sum_{k=0}^{5} float(C[t*topk+k, n]) ) * 1.5 )
 ```
 
 `moe_sum_reduce.cu` confirms: fp32 accumulators, k ascending 0..5, scale after
-the sum, one RNE cast (`:99-129`). Measured symbol
-`moe_sum_reduce_kernel<1,6>`.
+the sum, one RNE cast per output element (`:117-118` scale, `:123-130` cast).
+Measured symbol `moe_sum_reduce_kernel<1,6>`.
 
 ### 5.2 Modes
 
 | mode | requirement | expected parity |
 |---|---|---|
 | `exact` | keep the per-expert arithmetic, round each contribution to bf16 RNE, accumulate in fp32 in k order, apply 1.5, cast once | `max_abs_diff == 0` target |
-| `fast` | fp32 atomic/staging, order not fixed, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability |
+| `fast-staged` | deterministic fp32 k-ascending staged accumulation, scale at the final cast | ≤1 bf16 ULP + model QA; graph-replay stability |
+| `fast-atomic` | fp32 atomic accumulation, order not fixed, scale at the final cast | ≤1 bf16 ULP + model QA; a measured replay bound; never bitwise |
 
 bf16 atomics are not acceptable as the default (rounding at every add).
 Prefer a per-token serialized fp32 accumulator or a deterministic
@@ -160,11 +168,12 @@ cost is `M*topk*N*4` bytes (312.0 MB at M = 2,539), not `M*N*4`; that is
 unlikely to win and must be accounted for in the vendor's repro.
 
 **Deterministic fast-staged versus order-nondeterministic atomic.** The
-`fast` row above covers a deterministic fp32 k-ascending staged combine. An
-atomic combine whose order varies between runs is a separate `fast-atomic`
-design: it can only be accepted under a declared at-most-one-ULP bound and the
-model-QA gate, never under a bitwise-exact claim or a graph-replay bitwise
-claim. The vendor must say which design the API implements.
+`fast-staged` row above covers a deterministic fp32 k-ascending staged
+combine. An atomic combine whose order varies between runs is a separate
+`fast-atomic` design: it can only be accepted under a declared at-most-one-ULP
+bound and the model-QA gate, never under a bitwise-exact claim or a
+graph-replay bitwise claim. The vendor must say which design the API
+implements.
 
 **Deployed reducer versus candidate combine.** The deployed
 `moe_sum_reduce` reads a contiguous `(M, topk, N)` buffer, sums all `topk`
@@ -195,7 +204,8 @@ flattened `(M*topk,)` tensor used by the Triton kernel
 | 8,368 | 50,208 | 599.8 MB |
 | 16,384 | 98,304 | 1,174.4 MB |
 
-Plus the 35-shape mHC/MoE grid and report §11.4 serving shapes. Fixed:
+Plus the 35-shape mHC/MoE grid frozen in `bench/workloads.json` (the report
+§11.4 policy is not a serving-shape list). Fixed:
 `N=5120`, `K=288` (TP8), `topk=6`, `E=384` local, bf16 C, int8 A per-token,
 int4 B per-channel.
 
@@ -207,8 +217,8 @@ over a full top-k staging buffer.
 
 ## 7. Performance target
 
-- `moe_sum_reduce_kernel<1,6>` 38 calls/step / 5,042.9 µs at M=2,539 → 0 in
-  the candidate arm.
+- `moe_sum_reduce_kernel<1,6>` 38 calls/step / 5,042.9 µs at M=2,539 (reported
+  external) → 0 in the candidate arm.
 - Net prefill improvement ≥0.9 % at M=2,539; no grid shape regresses >1 %.
 - Report kernel and full-path times, per shape, same stream/allocation policy.
 
@@ -267,19 +277,28 @@ does not assert that a vendor implementation exists.
 
 ### 12.1 Numerical oracle
 
-The reference contract is:
+The reference contract, stated per weight contract:
 
 ```text
-C[t*topk + k, n] = bf16_rne( acc_fp32(t,k,n) * a_scale[t] * b_scale[e,n] * w[t,k] )
-out[t, n]        = bf16_rne( ( sum_{k=0..5} float(C[t*topk + k, n]) ) * 1.5 )
+Contract A (deployed form; the routed weight is inside C):
+C_A[t*topk + k, n] = bf16_rne( acc_fp32(t,k,n) * a_scale[t] * b_scale[e,n] * w[t,k] )
+out[t, n]          = bf16_rne( ( sum_{k=0..5} float(C_A[t*topk + k, n]) ) * 1.5 )
+
+Contract B (candidate GEMM with mul_routed_weight=False; fast mode only):
+C_B[t*topk + k, n] = bf16_rne( acc_fp32(t,k,n) * a_scale[t] * b_scale[e,n] )   # no w
+out[t, n]          = bf16_rne( ( sum_{k=0..5} float(C_B[t*topk + k, n]) * w[t,k] ) * 1.5 )
 ```
 
 - `exact` mode: each per-expert contribution is rounded to bf16 RNE before the
   fp32 k-ascending accumulation; the scale is applied after the sum; one final
   bf16 RNE cast. This is the only mode that can be bitwise identical to the
-  deployed reducer.
-- `fast` mode: fp32 accumulation without the per-contribution bf16 rounding,
-  scale after the sum, one cast; at most one bf16 ULP, plus the model-QA gate.
+  deployed reducer, and it applies to contract A only.
+- `fast-staged` mode: fp32 staged accumulation without the
+  per-contribution bf16 rounding, scale after the sum, one cast; at most one
+  bf16 ULP, plus the model-QA gate.
+- `fast-atomic` mode: fp32 atomic accumulation, order not fixed; accepted only
+  under a measured at-most-one-ULP replay bound and model QA, never a bitwise
+  claim.
 - Contract A (preferred for exactness): the deployed GEMM keeps
   `mul_routed_weight=True`, so the weight is already inside `C`; the combine
   must not multiply by `topk_weights` again.

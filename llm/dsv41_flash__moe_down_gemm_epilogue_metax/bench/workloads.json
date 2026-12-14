@@ -9,7 +9,7 @@
     "measured_production_step_us": 432100.0,
     "measured_reduce_share_pct": 1.17,
     "measured_reduce_us_per_step": 5042.9,
-    "measurement_provenance": "kda-router2/docs/gate0.md, M=2539 production EXTEND window, 38 calls/step, 132.7 us/call, 1372 GB/s",
+    "measurement_provenance": "reported external (kda-router2/docs/gate0.md), unverified in Gate 1A; no raw trace packaged: M=2539 production EXTEND window, 38 calls/step, 132.7 us/call, 1372 GB/s",
     "n": 5120,
     "output_dtype": "bf16",
     "reduce_traffic_formula": "M*(topk+1)*N*2 bytes",
@@ -22,7 +22,7 @@
   "missing_from_grid": [
     8368
   ],
-  "note": "Frozen shape/traffic specification for Gate 2. No latency was measured or claimed in Gate 1A.",
+  "note": "Frozen shape/traffic specification for Gate 2. No latency was measured or claimed in Gate 1A; the fixed.measured_* values are reported external provenance (kda-router2), not re-verified here, and no raw trace is packaged.",
   "overlaps": [
     {
       "grid_row": "grid_m_176",

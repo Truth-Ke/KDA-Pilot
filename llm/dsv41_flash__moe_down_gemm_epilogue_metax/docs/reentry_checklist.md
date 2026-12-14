@@ -92,35 +92,47 @@ sha256sum /opt/maca-3.10.0/include/mctlassEx/mctlassEx.h \
 
 Record the dist-info, the header line count, the pybind exports, and the
 header/wrapper SHA-256 values. A header or wrapper from a different wheel
-than the `.so` is a version-skew fail; the classifier checks them against the
-optional `--expected-header-sha256`/`--expected-wrapper-sha256` pins. Do not
-import `mctlassEx` in this CPU-only procedure; use metadata and `nm`.
+than the `.so` is a version-skew fail; the classifier requires the
+`--expected-header-sha256`, `--expected-wrapper-sha256`, and
+`--expected-fatbin-sha256` pins (in addition to the wheel pin) before it can
+return GO. Do not import `mctlassEx` in this CPU-only procedure; use metadata
+and `nm`.
 
 ## 7. Classify the recorded fixture
 
-Write the six sections into a JSON record using the strict types: booleans
-are JSON booleans, counts are integers (not booleans), hashes are 64-hex
-strings, and kernel/export collections are non-empty string lists. The
-synthetic fixture `tools/fixtures/vendor_surface_synthetic_c550.json` is a
-schema example only; do not copy its values. Run:
+Write the six sections into a JSON record. The classifier enforces JSON types
+(booleans are JSON booleans, counts are integers and not booleans, hashes are
+64-hex strings, kernel/export collections are non-empty string lists), matches
+per-token/per-channel layouts on whole tokens (a negated `not_per_channel` or
+`not_1d` fails), requires identifier-shaped combine pybind exports (a
+`no_combine` name is rejected), and rejects records whose provenance still
+contains synthetic/placeholder markers. This is JSON-type and layout/pin
+validation, not binary or callable validation: the tool does not import or
+execute the wheel. The synthetic fixture
+`tools/fixtures/vendor_surface_synthetic_c550.json` is a schema example only;
+it is reachable as GO only under the test-only `--allow-test-fixtures` flag,
+and a GO under that flag is not evidence. Do not copy its values. Run:
 
 ```bash
 python3 tools/classify_vendor_surface.py --fixture <record.json> \
-  --expected-wheel-sha256 <64-hex independent pin> \
-  --expected-header-sha256 <optional 64-hex pin> \
-  --expected-wrapper-sha256 <optional 64-hex pin> \
-  --expected-fatbin-sha256 <optional 64-hex pin> \
+  --expected-wheel-sha256 <required 64-hex independent pin> \
+  --expected-header-sha256 <required 64-hex pin> \
+  --expected-wrapper-sha256 <required 64-hex pin> \
+  --expected-fatbin-sha256 <required 64-hex pin> \
   --json-out <result.json>
 ```
 
 The classifier returns `UNKNOWN` for missing, null, wrong-typed, or empty
 required values; `FAIL` for present-but-failing evidence; and `NO_GO` for a
 wheel-hash mismatch. The overall verdict is `NO_GO`,
-`INSUFFICIENT_EVIDENCE`, `SURFACE_INCOMPLETE`, or `GO_PENDING_REPRO`. The
-exit status is 0 only for `GO_PENDING_REPRO` and 2 for every other verdict;
-automation must parse `overall`, not just the exit status. `GO_PENDING_REPRO`
-still requires the vendor's standalone repro and Gate 2 on a
-coordinator-assigned single GPU; the tool never auto-promotes.
+`INSUFFICIENT_EVIDENCE`, `SURFACE_INCOMPLETE`, or `GO_PENDING_REPRO`. A
+missing independent pin or a missing `repro.standalone_repro_path` is
+`INSUFFICIENT_EVIDENCE`; the tool never treats an incomplete record as
+success. The exit status is 0 only for `GO_PENDING_REPRO` and 2 for every
+other verdict; automation must parse `overall`, not just the exit status.
+`GO_PENDING_REPRO` still requires the vendor's standalone repro (the path is
+recorded, not verified by this tool) and Gate 2 on a coordinator-assigned
+single GPU; the tool never auto-promotes.
 
 ## 8. Re-run the Gate 0 hook check on the new wheel
 

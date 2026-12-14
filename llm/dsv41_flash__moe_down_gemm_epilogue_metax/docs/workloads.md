@@ -23,8 +23,10 @@ benchmark or GPU command was run in Gate 1A.
 | reduce traffic formula | `M*(topk+1)*N*2` bytes |
 
 The production provenance numbers (432.1 ms step, 5,042.9 us reduce, 1.17 %)
-are recorded under `fixed.measured_*` with their kda-router2 source; they are
-context, not a Gate 1A measurement.
+are recorded under `fixed.measured_*` with their kda-router2 source. They are
+**reported external context, unverified in Gate 1A**: no raw trace, NCU
+result, or hashed artifact for them is packaged here, so they are not a Gate
+1A measurement or a re-validated number.
 
 ## 2. Row arithmetic
 
@@ -58,12 +60,13 @@ The 35 grid values are:
 |---:|---:|---:|---:|
 | 176 | 1,056 | 12,615,680 B | 12.616 |
 | 2,539 | 15,234 | 181,995,520 B | 181.996 |
-| 8,368 | 50,208 | 599,858,944 B | 599.859 |
+| 8,368 | 50,208 | 599,818,240 B | 599.818 |
 | 16,384 | 98,304 | 1,174,405,120 B | 1,174.405 |
 
-These values are roofline inputs, not measured times. The measured 132.7 us
-per call at M = 2,539 is recorded in the provenance and is not attached to a
-row as a latency claim.
+These values are roofline inputs computed by the validator from
+`M*7*5120*2`, not measured times. The reported external 132.7 us per call at
+M = 2,539 is recorded as provenance and is not attached to a row as a latency
+claim.
 
 ## 4. What the manifest does not claim
 
@@ -71,9 +74,11 @@ row as a latency claim.
   production. The 35-row grid is a regression set inherited from the mHC/MoE
   work; Gate 2 must capture the actual serving rows before any activation
   claim.
-- It does not contain a measured latency, speedup, or utilization number. The
-  validator rejects a row-level `latency_us`/`measured_latency_us` without a
-  provenance field, and rejects top-level latency fields.
+- It does not contain a row-level measured latency, speedup, or utilization
+  number. The only measured fields are the four external scalar
+  `fixed.measured_*` provenance values, which are reported, not re-verified;
+  the validator rejects a row-level `latency_us`/`measured_latency_us` without
+  a provenance field, and rejects top-level latency fields.
 - It does not assert that a C550/per-channel combine exists. See
   `docs/handoff.md`.
 

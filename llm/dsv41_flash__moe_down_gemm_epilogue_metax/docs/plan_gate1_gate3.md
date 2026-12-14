@@ -97,16 +97,19 @@ Two arms, same process/stream/allocation policy:
 - **Arm B (candidate):** the vendor combine surface; no `moe_sum_reduce`.
 
 Shapes: M = 176 / 2,539 / 8,368 / 16,384, `topk=6`, `N=5120`, `K=288` (TP8),
-`E=384` local, plus the 35-shape mHC/MoE grid and report §11.4 serving
-shapes. Report kernel and full-path wall/event times; poison outputs before
-correctness; same inputs both arms.
+`E=384` local, plus the 35-shape mHC/MoE grid frozen in
+`bench/workloads.json` (the report §11.4 text is a policy, not a
+serving-shape list). Report kernel and full-path wall/event times; poison
+outputs before correctness; same inputs both arms.
 
 ### 3.3 Correctness gates
 
 1. `max_abs_diff`, ULP histogram, mismatch count vs Arm A. Prefer 0; if not
    bitwise, ≤1 ULP of the bf16 output and the model QA gate.
-2. Graph capture + 10 replays: bitwise identical across replays (or reject
-   for graph capture).
+2. Graph capture + 10 replays: for a deterministic fast-staged or exact
+   combine, bitwise identical across replays; for fast-atomic, a measured
+   at-most-one-ULP replay distribution and no drift beyond it. A mode that
+   misses its rule falls back to Arm A for graph capture.
 3. `-1`/filtered experts no-op; per-channel scales; `combine_scale` exactly
    once; shared add, `no_combine`, LoRA hooks unchanged.
 4. Output aliasing: `out` may alias `hidden_states` under `inplace=True`; test
@@ -138,12 +141,12 @@ Only after Gate 2 PASS and a coordinator-owned service window.
    environment (model, TP8/EP1, attention backend, graph settings) is the
    production environment.
 2. Prefill trace marker: `moe_sum_reduce_kernel<1,6>` count/µs per step must
-   go from **38 / 5,042.9 µs** to **0** in the candidate arm; the down GEMM
-   may rise by the combine cost. No `moe_sum_reduce` calls in the prefill
-   window.
+   go from the reported external reference **38 / 5,042.9 µs** to **0** in the
+   candidate arm; the down GEMM may rise by the combine cost. No
+   `moe_sum_reduce` calls in the prefill window.
 3. End-to-end: prefill latency/throughput at the production M grid; decode
-   control (the reduce is only 0.84 % of overlapped VERIFY busy; do not claim
-   a decode gain without a step-segmented trace).
+   control (reported external at 0.84 % of overlapped VERIFY busy; do not
+   claim a decode gain without a step-segmented trace).
 4. Model QA if not bitwise: ≥100 prompts byte compare, GSM8K noise band,
    logprob drift (report §11.4).
 5. Rollback: one env/flag; verify the deployed path is byte-identical when

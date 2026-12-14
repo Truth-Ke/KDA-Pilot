@@ -38,7 +38,7 @@
     "sglang_tree_commit": "a5817cbe"
   },
   "repro": {
-    "standalone_repro_path": null
+    "standalone_repro_path": "synthetic://c550_combine_test_only"
   },
   "routing": {
     "ep_packed_recv": false,

@@ -111,7 +111,7 @@ def main() -> int:
         "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
         "frozen": True,
         "specification_not_measurement": True,
-        "note": "Frozen shape/traffic specification for Gate 2. No latency was measured or claimed in Gate 1A.",
+        "note": "Frozen shape/traffic specification for Gate 2. No latency was measured or claimed in Gate 1A; the fixed.measured_* values are reported external provenance (kda-router2), not re-verified here, and no raw trace is packaged.",
         "fixed": {
             "topk": TOPK,
             "n": N,
@@ -128,7 +128,7 @@ def main() -> int:
             "measured_production_step_us": 432100.0,
             "measured_reduce_us_per_step": 5042.9,
             "measured_reduce_share_pct": 1.17,
-            "measurement_provenance": "kda-router2/docs/gate0.md, M=2539 production EXTEND window, 38 calls/step, 132.7 us/call, 1372 GB/s",
+            "measurement_provenance": "reported external (kda-router2/docs/gate0.md), unverified in Gate 1A; no raw trace packaged: M=2539 production EXTEND window, 38 calls/step, 132.7 us/call, 1372 GB/s",
         },
         "routing": {
             "layout": "standard_moe_align_block_size",

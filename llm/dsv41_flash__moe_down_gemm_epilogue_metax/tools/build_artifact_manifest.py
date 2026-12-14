@@ -20,6 +20,7 @@ from pathlib import Path
 DEFAULT_PATTERNS = [
     "tools/**/*.py",
     "tools/**/*.json",
+    "tools/**/*.patch",
     "bench/**/*.json",
     "docs/**/*.md",
     "docs/evidence/*.json",
@@ -30,6 +31,7 @@ DEFAULT_PATTERNS = [
 EXCLUDE_SUFFIXES = {".pyc"}
 EXCLUDE_PARTS = {"__pycache__", ".humanize"}
 EXCLUDE_NAMES = {"artifact_manifest_20261214.json"}
+CITED_LOG_GLOB = ".humanize/kernel-agent/codex_*.log"
 
 
 def sha256_file(path: Path) -> str:
@@ -73,6 +75,18 @@ def main(argv: list[str] | None = None) -> int:
             )
     files.sort(key=lambda item: item["path"])
 
+    cited_logs = [
+        {
+            "path": path.relative_to(root).as_posix(),
+            "sha256": sha256_file(path),
+            "size": path.stat().st_size,
+            "tracked": False,
+            "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+        }
+        for path in sorted(root.glob(CITED_LOG_GLOB))
+        if path.is_file()
+    ]
+
     base_commit = "57cf4dfd5294401ac8207bf5c86e857f031a24ff"
     repo_root = Path(git_text(root, ["rev-parse", "--show-toplevel"]))
     prefix = git_text(root, ["rev-parse", "--show-prefix"])
@@ -100,7 +114,18 @@ def main(argv: list[str] | None = None) -> int:
             "note": "docs/ was untracked at Gate 1A start; bench/, baseline/, solution/, and tools/ were absent from the base tree.",
         },
         "files": files,
-        "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used. No GPU slot was requested.",
+        "cited_audit_logs": cited_logs,
+        "scope": (
+            "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus "
+            "prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash "
+            "its own bytes). cited_audit_logs hashes the untracked raw Codex audit logs cited by the "
+            "evidence docs. .humanize/ round state and ephemeral caches are excluded."
+        ),
+        "statement": (
+            "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel "
+            "candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* "
+            "values are reported external provenance, not Gate 1A measurements."
+        ),
     }
     content = {key: value for key, value in payload.items() if key != "generated_at"}
     payload["content_sha256"] = hashlib.sha256(json.dumps(content, sort_keys=True).encode("utf-8")).hexdigest()

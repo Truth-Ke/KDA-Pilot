@@ -2,9 +2,11 @@
 
 Date: 2026-12-14
 Task: `dsv41_flash__moe_down_gemm_epilogue_metax`
-Mode: `cpu_only_gate0_first`; **no GPU command, no service start/stop/signal,
-no docker exec into other containers, no code integration, no vendor-binary
-modification.**
+Mode: `cpu_only_gate0_first`. **Gate 1A issued no GPU command, no service
+start/stop/signal, no docker exec into other containers, no code integration,
+and no vendor-binary modification.** (The earlier W1 `mx-smi` pre-check in
+`docs/status_resume_20261214.md` is prior historical context, not a Gate 1A
+action.)
 
 **Provenance correction.** The deployment is `ssh -p 49477
 root@10.140.158.130` (host `kezengxiang-muxi-dsv41-flash-w4a8-8card6-worker-0`,
@@ -26,8 +28,8 @@ source. The machine-checkable record is
 
 Gate 1A is complete as a CPU-only package. The task is **BLOCKED-VENDOR**:
 **no usable C500/C550 (`xcore1000`) per-channel int8xint4 combine surface is
-currently available.** A combine API exists, but the deployable surface for
-this target does not.
+currently available.** A C600U/blockwise combine API exists, but the
+deployable per-channel surface for this target does not.
 
 | axis | result | evidence |
 |---|---|---|
@@ -41,8 +43,9 @@ this target does not.
 Completed artifacts:
 
 - `tools/verify_gate0_evidence.py` + `tools/gate0_citations.json` + tests:
-  the citation-recheck manifest (9 source rows, 12 recorded artifacts, 6
-  provenance facts), including the dirty-worktree and mcoplib skew exceptions.
+  the citation-recheck manifest (9 source rows, 12 recorded artifacts, 7
+  provenance facts), including the pinned-commit reconstruction, the shared
+  tree drift, and the mcoplib skew exception.
 - `tools/golden_oracle.py` + `tools/golden_vectors.json` + tests:
   stdlib-only bf16 RNE, exact/fast combine modes, contract A/B, sentinel,
   zero-init, strided buffers.
@@ -53,15 +56,19 @@ Completed artifacts:
 - `docs/gate2_harness_spec.md`: Arm A/B, correctness, dispatch/fallback,
   performance model (corrected `M*topk*N*4` staging), operator-chain and e2e
   gates.
-- `docs/evidence/artifact_manifest_20261214.json`: SHA-256 of every
-  deliverable.
+- `docs/evidence/artifact_manifest_20261214.json`: SHA-256 of every tracked
+  Gate 1A deliverable under `tools/`, `bench/`, and `docs/`, plus
+  `prompt.md`, `task.yaml`, and `config.toml`, plus the cited raw
+  `.humanize/kernel-agent/codex_*_audit.log` files. It excludes itself (it
+  cannot hash its own bytes), the `.humanize/` round state, and ephemeral
+  caches.
 - `docs/evidence/verify_gate0_local_20261214.json`,
   `docs/evidence/wiki_queries_20261214.md`,
   `docs/evidence/workloads_validation_20261214.json`.
 
 No GPU command, service action, vendor contact, kernel candidate, benchmark,
-or fabricated evidence was used. No GPU slot is requested. The coordinator
-action is unchanged: forward
+or fabricated evidence was used in Gate 1A. No GPU slot is requested. The
+coordinator action is unchanged: forward
 `docs/vendor_request_moe_down_gemm_epilogue.md` to the mctlassEx owner and copy
 the `moe-gemm-c550` escalation owner. Gate 2 starts only after a C550/per-channel
 combine with a standalone repro lands.
@@ -73,13 +80,15 @@ combine with a standalone repro lands.
 | Gate 0 (re-run on 49477) | **complete** — `docs/gap0.md` |
 | Hook verdict | **RE-OPENED.** The deployment's MACA 3.10.0.10 adds `MaskedGroupedGEMMCombine` / `mctlassExMaskedGroupGemmCombine`, a masked-GEMM+top-k-combine API absent from 3.10.1.11. |
 | Deployable today? | **NO — conditional NO-GO.** Only `GemmMaskedGroupedCombine<mctlassExArch3>` (C600U) FP4/FP8-blockwise kernels are instantiated; no xcore1000/C550 combine kernel, no per-channel int8×int4 combine, and the deployed SGLang 0.5.22 does not import the module. |
-| Task verdict | **RE-OPENED as a vendor-extension feasibility**; the request is narrowed to extending the existing combine to C500/C550 + per-channel (or a `FusedMoeGEMM` combine output mode). |
+| Task verdict | **BLOCKED-VENDOR** (Gate 1A); the Gate 0 route is re-opened as a vendor-extension feasibility, and the request is narrowed to extending the existing combine to C500/C550 + per-channel (or a `FusedMoeGEMM` combine output mode). |
 | Deliverable | `docs/vendor_request_moe_down_gemm_epilogue.md` |
 | Next gate | Gate 1A vendor feasibility (CPU only) — `docs/plan_gate1_gate3.md` |
-| Gate 1A (2026-12-14) | **complete — BLOCKED-VENDOR**; the CPU-only package is verified; no usable C550/xcore1000 per-channel int8xint4 combine surface is currently available; no GPU slot requested |
+| Gate 1A (2026-12-14) | **complete — BLOCKED-VENDOR**; the CPU-only package checks pass (unit tests, citation verifier, workload validator, no-GPU scope audit, consistency checker); GPU benchmark, NCU, and model QA are not run or verified; no usable C550/xcore1000 per-channel int8xint4 combine surface is currently available; no GPU slot requested |
 | Deployed path | unchanged; fusion flag OFF; `--enable-fused-moe-sum-all-reduce` must stay OFF on C550 |
 
-The measured prize is unchanged: `moe_sum_reduce_kernel<1,6>` is
+The measured prize is unchanged and is **reported external provenance
+(kda-router2 Gate 0), not re-measured or re-verified in Gate 1A**; no raw
+trace is packaged here: `moe_sum_reduce_kernel<1,6>` is
 **5,042.9 µs/step = 1.17 %** of the 432.1 ms production EXTEND step at
 M=2,539 (38 calls × 132.7 µs, 1,372 GB/s = 101 % of the copy roofline). The
 deployed model is the per-channel W4A8 checkpoint
@@ -96,9 +105,9 @@ GEMM.
 - **Not** `comm_overlap` C7. NV's `FUSE_SUM_ALL_REDUCE` also fuses the TP
   all-reduce; that part is **comm C7, separate**. Do not bundle it into the
   vendor request or the candidate.
-- **Not** a standalone `moe_sum_reduce` rewrite: the AOT reduce is already at
-  101 % of the copy roofline; a faster reduce that still materializes `C`
-  cannot close the gap.
+- **Not** a standalone `moe_sum_reduce` rewrite: the AOT reduce is reported
+  external at 101 % of the copy roofline (not re-verified in Gate 1A); a
+  faster reduce that still materializes `C` cannot close the gap.
 
 ## 3. Coordination
 
@@ -136,6 +145,19 @@ GAP-MOE-01 row in `docs/gap_matrix.md`, and the dossier header now carry the
 corrected provenance, the 49477 hashes, the four conditional-NO-GO reasons,
 the narrowed C500/C550 per-channel ask, and the C7 boundary. No further
 coordination action is needed on this point.
+
+### 3.4 Non-deployment C500 host (10.201.6.8)
+
+The coordinator opened the shared C500 host `10.201.6.8` /
+`kezengxiang_sglang` on 2026-12-14 17:30 (8×C500, MACA 3.10.1.11, SGLang
+0.5.19; see `/home/tk/work_new/data/kda-pilot-launch/gpu_access_10.201.6.8.md`
+§5, read read-only). This host does **not** change the verdict: Gate 0
+recorded that MACA 3.10.1.11 has no `MaskedGroupedGEMMCombine` surface at all,
+so there is no candidate to smoke-test, and any measurement there is
+C500/NON-DEPLOY contrast that cannot support the C550 deployment go/no-go.
+Gate 1A took no GPU action and staged no task copy. Gate 2 still requires the
+vendor C550/xcore1000 per-channel combine wheel and a coordinator-assigned
+slot on deployment-class hardware.
 
 ## 4. Coordinator actions requested
 

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import ast
-import copy
 import json
 import subprocess
 import sys
@@ -18,37 +17,89 @@ CLASSIFIER = TOOLS_DIR / "classify_vendor_surface.py"
 FIXTURES = TOOLS_DIR / "fixtures"
 
 PINS = {
-    "vendor_surface_current.json": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
-    "vendor_surface_synthetic_c550.json": "a" * 64,
-    "vendor_surface_incomplete.json": "c" * 64,
-    "vendor_surface_strings_only.json": "d" * 64,
-    "vendor_surface_stale_wheel.json": "a" * 64,
+    "vendor_surface_current.json": {
+        "wheel_sha256": "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+        "header_sha256": "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+        "wrapper_sha256": "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
+        "fatbin_sha256": "1" * 64,
+    },
+    "vendor_surface_synthetic_c550.json": {
+        "wheel_sha256": "a" * 64,
+        "header_sha256": "2" * 64,
+        "wrapper_sha256": "3" * 64,
+        "fatbin_sha256": "4" * 64,
+    },
+    "vendor_surface_incomplete.json": {
+        "wheel_sha256": "c" * 64,
+        "header_sha256": "2" * 64,
+        "wrapper_sha256": "3" * 64,
+        "fatbin_sha256": "9" * 64,
+    },
+    "vendor_surface_strings_only.json": {
+        "wheel_sha256": "d" * 64,
+        "header_sha256": "2" * 64,
+        "wrapper_sha256": "3" * 64,
+        "fatbin_sha256": "9" * 64,
+    },
+    "vendor_surface_stale_wheel.json": {
+        "wheel_sha256": "a" * 64,
+        "header_sha256": "2" * 64,
+        "wrapper_sha256": "3" * 64,
+        "fatbin_sha256": "4" * 64,
+    },
 }
 
 
-def run(fixture: Path, pin: str | None = None, extra: list[str] | None = None) -> subprocess.CompletedProcess:
+def pin_args(pins: dict | None) -> list[str]:
+    if not pins:
+        return []
+    mapping = {
+        "wheel_sha256": "--expected-wheel-sha256",
+        "header_sha256": "--expected-header-sha256",
+        "wrapper_sha256": "--expected-wrapper-sha256",
+        "fatbin_sha256": "--expected-fatbin-sha256",
+    }
+    args: list[str] = []
+    for key, flag in mapping.items():
+        value = pins.get(key)
+        if value is not None:
+            args.extend([flag, value])
+    return args
+
+
+def run(
+    fixture: Path,
+    pins: dict | None = None,
+    extra: list[str] | None = None,
+    fixture_mode: bool = True,
+) -> subprocess.CompletedProcess:
     command = [sys.executable, str(CLASSIFIER), "--fixture", str(fixture)]
-    if pin is not None:
-        command.extend(["--expected-wheel-sha256", pin])
+    command.extend(pin_args(pins))
+    if fixture_mode:
+        command.append("--allow-test-fixtures")
     if extra:
         command.extend(extra)
     return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
-def run_record(record: dict, pin: str) -> subprocess.CompletedProcess:
+def run_record(record: dict, pins: dict | None, fixture_mode: bool = True) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "record.json"
         path.write_text(json.dumps(record), encoding="utf-8")
-        return run(path, pin)
+        return run(path, pins, fixture_mode=fixture_mode)
 
 
 def load(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
+def fixture_pins(name: str) -> dict:
+    return PINS[name]
+
+
 class VendorSurfaceClassifierTests(unittest.TestCase):
     def test_current_deployment_is_surface_incomplete(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_current.json", PINS["vendor_surface_current.json"])
+        completed = run(FIXTURES / "vendor_surface_current.json", fixture_pins("vendor_surface_current.json"))
         self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "SURFACE_INCOMPLETE")
@@ -66,23 +117,60 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         self.assertIn("zero references", joined)
         self.assertFalse(result["vendor_imported"])
 
-    def test_synthetic_c550_is_go_pending_repro(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_synthetic_c550.json", PINS["vendor_surface_synthetic_c550.json"])
+    def test_synthetic_c550_is_go_only_in_explicit_fixture_mode(self) -> None:
+        completed = run(FIXTURES / "vendor_surface_synthetic_c550.json", fixture_pins("vendor_surface_synthetic_c550.json"))
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "GO_PENDING_REPRO")
         self.assertTrue(all(status == "PASS" for status in result["axes"].values()))
+        self.assertTrue(result["repro_present"])
+        self.assertTrue(result["test_fixture_mode"])
+        self.assertEqual(result["missing_evidence"], [])
+
+    def test_synthetic_fixture_is_not_go_in_normal_mode(self) -> None:
+        completed = run(
+            FIXTURES / "vendor_surface_synthetic_c550.json",
+            fixture_pins("vendor_surface_synthetic_c550.json"),
+            fixture_mode=False,
+        )
+        self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
+        self.assertFalse(result["test_fixture_mode"])
+        self.assertIn("synthetic", " ".join(result["missing_evidence"]))
+
+    def test_missing_repro_fails_closed(self) -> None:
+        record = load("vendor_surface_synthetic_c550.json")
+        record["repro"]["standalone_repro_path"] = None
+        completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
+        self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
+        self.assertFalse(result["repro_present"])
         self.assertIn("repro.standalone_repro_path", result["missing_evidence"])
 
+    def test_missing_independent_pins_is_insufficient(self) -> None:
+        completed = run(
+            FIXTURES / "vendor_surface_synthetic_c550.json",
+            {"wheel_sha256": "a" * 64},
+        )
+        self.assertEqual(completed.returncode, 2)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
+        joined = " ".join(result["missing_evidence"])
+        self.assertIn("expected-header", joined)
+        self.assertIn("expected-wrapper", joined)
+        self.assertIn("expected-fatbin", joined)
+
     def test_incomplete_record_is_insufficient_evidence(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_incomplete.json", PINS["vendor_surface_incomplete.json"])
+        completed = run(FIXTURES / "vendor_surface_incomplete.json", fixture_pins("vendor_surface_incomplete.json"))
         self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
         self.assertEqual(result["axes"]["arch_instantiation"], "UNKNOWN")
 
     def test_strings_only_is_never_go(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_strings_only.json", PINS["vendor_surface_strings_only.json"])
+        completed = run(FIXTURES / "vendor_surface_strings_only.json", fixture_pins("vendor_surface_strings_only.json"))
         self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
@@ -92,7 +180,7 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         self.assertNotEqual(result["overall"], "GO_PENDING_REPRO")
 
     def test_stale_wheel_is_no_go(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_stale_wheel.json", PINS["vendor_surface_stale_wheel.json"])
+        completed = run(FIXTURES / "vendor_surface_stale_wheel.json", fixture_pins("vendor_surface_stale_wheel.json"))
         self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "NO_GO")
@@ -101,7 +189,7 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
     def test_self_attested_stale_wheel_is_no_go(self) -> None:
         record = load("vendor_surface_stale_wheel.json")
         record["wheel"]["expected_wheel_sha256"] = record["wheel"]["libmctlassEx_sha256"]
-        completed = run_record(record, "a" * 64)
+        completed = run_record(record, {"wheel_sha256": "a" * 64})
         self.assertEqual(completed.returncode, 2)
         self.assertEqual(json.loads(completed.stdout)["overall"], "NO_GO")
 
@@ -115,14 +203,16 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         record["scale"]["per_channel_supported"] = "false"
         record["routing"]["standard_token_ids"] = "false"
         record["reachability"]["sglang_references"] = True
-        completed = run_record(record, "e" * 64)
+        pins = dict(fixture_pins("vendor_surface_synthetic_c550.json"))
+        pins["wheel_sha256"] = "e" * 64
+        completed = run_record(record, pins)
         self.assertEqual(completed.returncode, 2)
         self.assertEqual(json.loads(completed.stdout)["overall"], "INSUFFICIENT_EVIDENCE")
 
     def test_scalar_arch_is_insufficient(self) -> None:
         record = load("vendor_surface_synthetic_c550.json")
         record["arch"]["instantiated_arches"] = "xcore1000"
-        completed = run_record(record, "a" * 64)
+        completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
         self.assertEqual(completed.returncode, 2)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
@@ -132,7 +222,7 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         for arches in ([], ["mystery"]):
             record = load("vendor_surface_synthetic_c550.json")
             record["arch"]["instantiated_arches"] = arches
-            completed = run_record(record, "a" * 64)
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
             result = json.loads(completed.stdout)
             self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE", arches)
             self.assertEqual(result["axes"]["arch_instantiation"], "UNKNOWN", arches)
@@ -140,45 +230,72 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
     def test_contradictory_routing_is_insufficient(self) -> None:
         record = load("vendor_surface_synthetic_c550.json")
         record["routing"]["ep_packed_recv"] = True
-        completed = run_record(record, "a" * 64)
+        completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
         self.assertEqual(completed.returncode, 2)
         self.assertEqual(json.loads(completed.stdout)["overall"], "INSUFFICIENT_EVIDENCE")
 
     def test_boolean_reachability_is_insufficient(self) -> None:
         record = load("vendor_surface_synthetic_c550.json")
         record["reachability"]["sglang_references"] = True
-        completed = run_record(record, "a" * 64)
+        completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
         self.assertEqual(json.loads(completed.stdout)["axes"]["python_reachability"], "UNKNOWN")
 
     def test_negative_or_string_header_count_is_insufficient(self) -> None:
         for value in (-1, "473"):
             record = load("vendor_surface_synthetic_c550.json")
             record["abi"]["header_line_count"] = value
-            completed = run_record(record, "a" * 64)
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
             self.assertEqual(json.loads(completed.stdout)["overall"], "INSUFFICIENT_EVIDENCE", value)
 
     def test_null_fields_are_insufficient(self) -> None:
         record = load("vendor_surface_synthetic_c550.json")
         record["arch"] = {"instantiated_arches": None, "xcore1000_combine_kernel": None, "xcore1000_kernels": None,
                           "fatbin_sha256": None, "fatbin_source": None, "evidence_source": None}
-        completed = run_record(record, "a" * 64)
+        completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
         self.assertEqual(result["axes"]["arch_instantiation"], "UNKNOWN")
 
     def test_missing_wheel_pin_is_insufficient(self) -> None:
-        completed = run(FIXTURES / "vendor_surface_synthetic_c550.json")
+        completed = run(FIXTURES / "vendor_surface_synthetic_c550.json", None)
         self.assertEqual(completed.returncode, 2)
         result = json.loads(completed.stdout)
         self.assertEqual(result["overall"], "INSUFFICIENT_EVIDENCE")
         self.assertIn("wheel_pin", " ".join(result["missing_evidence"]))
+
+    def test_negated_scale_layouts_fail(self) -> None:
+        for field, value in (("b_scale_layout", "not_per_channel"), ("a_scale_layout", "not_per_token_1d")):
+            record = load("vendor_surface_synthetic_c550.json")
+            record["scale"][field] = value
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
+            result = json.loads(completed.stdout)
+            self.assertEqual(result["overall"], "SURFACE_INCOMPLETE", value)
+            self.assertEqual(result["axes"]["per_channel_scale"], "FAIL", value)
+
+    def test_negated_combine_exports_fail(self) -> None:
+        for export in ("no_combine", "not_combine"):
+            record = load("vendor_surface_synthetic_c550.json")
+            record["api"]["pybind_exports"] = [export]
+            record["abi"]["pybind_exports"] = [export]
+            completed = run_record(record, fixture_pins("vendor_surface_synthetic_c550.json"))
+            result = json.loads(completed.stdout)
+            self.assertEqual(result["axes"]["api_header"], "FAIL", export)
+            self.assertEqual(result["axes"]["abi_version"], "FAIL", export)
+
+    def test_independent_pin_mismatch_fails(self) -> None:
+        pins = dict(fixture_pins("vendor_surface_synthetic_c550.json"))
+        pins["header_sha256"] = "7" * 64
+        completed = run(FIXTURES / "vendor_surface_synthetic_c550.json", pins)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["overall"], "SURFACE_INCOMPLETE")
+        self.assertIn("header SHA-256 does not match the independent pin", " ".join(result["reasons"]))
 
     def test_json_out(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "result.json"
             completed = run(
                 FIXTURES / "vendor_surface_current.json",
-                PINS["vendor_surface_current.json"],
+                fixture_pins("vendor_surface_current.json"),
                 ["--json-out", str(out)],
             )
             self.assertEqual(completed.returncode, 2)

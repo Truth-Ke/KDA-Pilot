@@ -25,6 +25,9 @@ DOC_FILES = [
     "docs/reentry_checklist.md",
     "docs/vendor_request_moe_down_gemm_epilogue.md",
     "docs/plan_gate1_gate3.md",
+    "docs/process.md",
+    "docs/status_resume_20261214.md",
+    "docs/evidence/probe_summary_49477_20261214.md",
 ]
 
 REQUIRED_ARTIFACTS = [
@@ -62,6 +65,9 @@ FALSE_CLAIM_PATTERNS = [
     r"(?i)write\s+a\s+hand-written\s+cuda",
 ]
 NEGATION = re.compile(r"(?i)\b(no|not|never|absent|blocked|reject|forbidden|cannot|does not|isn't|without|stop)\b")
+# The process log quotes the placeholder and false-claim patterns it checks, so
+# its own occurrence of a pattern is a record, not an unfilled placeholder.
+PLACEHOLDER_QUOTING_DOCS = {"docs/process.md"}
 
 
 def load_docs(root: Path) -> dict[str, str]:
@@ -75,6 +81,8 @@ def check_docs(docs: dict[str, str], root: Path) -> list[str]:
             errors.append(f"missing document: {relative}")
 
     for relative, text in docs.items():
+        if relative in PLACEHOLDER_QUOTING_DOCS:
+            continue
         for pattern in PLACEHOLDER_PATTERNS:
             if re.search(pattern, text):
                 errors.append(f"{relative}: placeholder pattern {pattern!r} found")
@@ -117,6 +125,41 @@ def check_docs(docs: dict[str, str], root: Path) -> list[str]:
         errors.append("workloads doc: the 35-shape source is missing")
     if "specification, not measurements" not in workloads.lower() and "not measurements" not in workloads.lower():
         errors.append("workloads doc: the specification-not-measurement statement is missing")
+    if "599,818,240" not in workloads:
+        errors.append("workloads doc: the corrected M=8368 traffic (599,818,240 B) is missing")
+    if "599,858,944" in workloads:
+        errors.append("workloads doc: the wrong M=8368 traffic (599,858,944 B) is still present")
+    if "reported external" not in workloads.lower():
+        errors.append("workloads doc: the measured provenance must be labeled reported external")
+
+    plan = docs.get("docs/plan_gate1_gate3.md", "")
+    if "report §11.4 serving shapes" in plan:
+        errors.append("plan: the report §11.4 serving-shape citation is still present")
+    if "fast-atomic" not in plan:
+        errors.append("plan: the fast-atomic graph-capture rule is missing")
+
+    probe = docs.get("docs/evidence/probe_summary_49477_20261214.md", "")
+    if "pinned `a5817cbe` snapshot" not in probe:
+        errors.append("probe summary: the pinned a5817cbe qualification is missing")
+    if "15ec9fce" not in probe:
+        errors.append("probe summary: the shared-checkout drift is missing")
+
+    status = docs.get("docs/status_resume_20261214.md", "")
+    if "Historical context, not Gate 1A evidence" not in status:
+        errors.append("status resume: the historical-context label is missing")
+
+    handoff = docs.get("docs/handoff.md", "")
+    if "SHA-256 of every deliverable." in handoff:
+        errors.append("handoff: the unqualified 'SHA-256 of every deliverable' claim is still present")
+    if "reported external" not in handoff.lower():
+        errors.append("handoff: the measured prize must be labeled reported external")
+
+    process = docs.get("docs/process.md", "")
+    if "(pending)" in process:
+        errors.append("process log: a stale '(pending)' marker is present")
+
+    if "fast-atomic" not in docs.get("docs/gap0.md", ""):
+        errors.append("gap0: the fast-atomic graph-capture rule is missing")
 
     for relative, text in docs.items():
         for line in text.splitlines():

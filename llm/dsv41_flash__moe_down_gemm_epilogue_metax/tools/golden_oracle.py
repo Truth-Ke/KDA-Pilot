@@ -318,8 +318,18 @@ def combine_token_major(
     """
     token_stride = topk * width if token_stride is None else token_stride
     topk_stride = width if topk_stride is None else topk_stride
-    if contract == "B" and (topk_weights is None or len(topk_weights) != num_tokens * topk):
-        raise ContractError("contract B requires flattened topk_weights of length num_tokens*topk")
+    if contract not in ("A", "B"):
+        raise ContractError(f"unknown contract: {contract!r}; only 'A' and 'B' are defined")
+    if accumulate and out is None:
+        raise ContractError("accumulate=True requires the zero-initialized out buffer")
+    if contract == "B":
+        if topk_weights is None or len(topk_weights) != num_tokens * topk:
+            raise ContractError("contract B requires flattened topk_weights of length num_tokens*topk")
+    elif topk_weights is not None:
+        if len(topk_weights) != num_tokens * topk:
+            raise ContractError("contract A weights must be flattened with length num_tokens*topk")
+        if any(f32(weight) != 1.0 for weight in topk_weights):
+            raise ContractError("contract A rejects non-unit topk_weights; the deployed C already contains the routed weight")
     result: List[int] = []
     for token in range(num_tokens):
         for column in range(width):
@@ -393,9 +403,19 @@ def combine_sorted_rows(
         elif len(values) != width:
             raise ContractError("all rows must have the same width")
         grouped.setdefault(token, []).append((int(row["k"]), values))
+    if contract not in ("A", "B"):
+        raise ContractError(f"unknown contract: {contract!r}; only 'A' and 'B' are defined")
     if width is None:
         return []
+    if contract == "B" and topk is None:
+        raise ContractError("contract B requires an explicit topk for the flattened weights")
     num_tokens = max(grouped) + 1 if grouped else 0
+    if contract == "B":
+        if topk_weights is None or len(topk_weights) != num_tokens * topk:
+            raise ContractError("contract B requires flattened topk_weights of length num_tokens*topk")
+    elif topk_weights is not None:
+        if len(topk_weights) != num_tokens * topk or any(f32(weight) != 1.0 for weight in topk_weights):
+            raise ContractError("contract A rejects non-unit or mis-sized topk_weights; the deployed C already contains the routed weight")
     output = [0] * (num_tokens * width)
     for token, contributions in grouped.items():
         k_values = sorted(k for k, _ in contributions)
@@ -408,8 +428,6 @@ def combine_sorted_rows(
         for column in range(width):
             values = [values[column] for _, values in contributions]
             if contract == "B":
-                if topk_weights is None or len(topk_weights) < num_tokens * expected_topk:
-                    raise ContractError("contract B requires flattened topk_weights")
                 weights = [topk_weights[token * expected_topk + k] for k in range(expected_topk)]
                 output[token * width + column] = combine_contract_b(values, scale, weights, "fast")
             else:

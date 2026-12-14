@@ -12,13 +12,25 @@ is UNKNOWN, never PASS. The wheel hash is pinned independently with
 `--expected-wheel-sha256`; the record's own `expected_wheel_sha256` is
 advisory and is not used as a pin.
 
+The `--expected-header-sha256`, `--expected-wrapper-sha256`, and
+`--expected-fatbin-sha256` pins are required for a GO: a record whose hashes
+are only self-attested is INSUFFICIENT_EVIDENCE. Scale layouts are matched on
+whole tokens (a negated `not_per_channel` or `not_1d` fails), and pybind
+exports must be identifier-shaped combine entry points (a `no_combine` or
+`not_combine` name is not an entry point). Provenance strings that still
+contain synthetic/placeholder markers are rejected unless
+`--allow-test-fixtures` is passed; that flag exists only for this repository's
+synthetic schema fixtures and any GO produced under it is not evidence.
+
 Overall verdicts:
 - NO_GO: the recorded wheel hash does not match the independent pin;
-- INSUFFICIENT_EVIDENCE: a required value is missing, null, wrong-typed, or a
-  missing/ambiguous axis exists, or the wheel pin is absent;
+- INSUFFICIENT_EVIDENCE: a required value, required independent pin, or the
+  standalone repro path is missing; a value is null or wrong-typed; the record
+  is a synthetic fixture in normal mode; or a missing/ambiguous axis exists;
 - SURFACE_INCOMPLETE: every axis was evaluated and at least one failed;
-- GO_PENDING_REPRO: every axis passed, but the tool never auto-promotes; a
-  standalone repro and human review are still required.
+- GO_PENDING_REPRO: every axis passed, all independent pins are present, and a
+  standalone repro path is recorded. The tool never auto-promotes: it does not
+  verify that the repro path exists, and human review is still required.
 
 Exit status is 0 only for GO_PENDING_REPRO and 2 for every other verdict.
 Automation should parse `overall`, not just the exit status.
@@ -39,6 +51,62 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 KERNEL_NAME = re.compile(r"^Mck_.*combine.*$", re.IGNORECASE)
 FORBIDDEN_KERNEL_FRAGMENTS = ("mctlassex", "gemmmaskedgroupedcombine", "no_combine")
+IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+NEGATORS = {"no", "not", "non", "without", "false", "absent", "missing"}
+SUSPICIOUS_PROVENANCE = re.compile(
+    r"(?i)(synthetic|placeholder|example|fixture|replace[-_ ]?me|\btbd\b|\btodo\b)"
+)
+
+
+def layout_tokens(value: str) -> list[str]:
+    return [token for token in re.split(r"[^a-z0-9]+", value.lower()) if token]
+
+
+def has_token_sequence(tokens: list[str], sequence: list[str]) -> bool:
+    size = len(sequence)
+    return any(tokens[index : index + size] == sequence for index in range(len(tokens) - size + 1))
+
+
+def is_combine_layout(layout: str, kind: str) -> bool:
+    """Match a per-token/per-channel layout on whole tokens, rejecting negations."""
+    tokens = layout_tokens(layout)
+    if any(token in NEGATORS for token in tokens):
+        return False
+    if kind == "per_token":
+        return has_token_sequence(tokens, ["per", "token"]) or "1d" in tokens
+    return has_token_sequence(tokens, ["per", "channel"])
+
+
+def is_combine_export(name: str) -> bool:
+    """True only for an identifier-shaped export that names a combine entry point."""
+    if not isinstance(name, str) or not IDENTIFIER.match(name):
+        return False
+    lowered = name.lower()
+    if "combine" not in lowered:
+        return False
+    if re.search(r"(^|[^a-z])(no|not|non)([^a-z]|$)", lowered):
+        return False
+    tokens = [token for token in re.split(r"[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])", name) if token]
+    lowered_tokens = [token.lower() for token in tokens]
+    if any(token in NEGATORS for token in lowered_tokens):
+        return False
+    return (
+        "combine" in lowered_tokens
+        or any(token.endswith("combine") for token in lowered_tokens)
+        or "combine" in lowered.replace("_", "")
+    )
+
+
+def has_suspicious_provenance(record: dict) -> bool:
+    sections = [record.get("arch"), record.get("repro"), record.get("reachability")]
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        for key in ("fatbin_source", "evidence_source", "standalone_repro_path", "call_path"):
+            value = section.get(key)
+            if isinstance(value, str) and SUSPICIOUS_PROVENANCE.search(value):
+                return True
+    return False
 
 
 def is_bool(value) -> bool:
@@ -130,7 +198,7 @@ def axis_api(record: dict, pins: dict) -> dict:
     if source not in {"nm", "pybind"}:
         missing(row, "api.combine_symbol_source must be nm or pybind")
         return row
-    if not any("combine" in export.lower() and "no_combine" not in export.lower() for export in exports):
+    if not any(is_combine_export(export) for export in exports):
         row["reasons"].append("no pybind export exposes a combine entry point")
     if pins.get("header_sha256") and header_hash != pins["header_sha256"]:
         row["reasons"].append("the header SHA-256 does not match the independent pin")
@@ -199,14 +267,18 @@ def axis_scale(record: dict, pins: dict) -> dict:
     blockwise = require_bool(row, section, "is_blockwise", "scale.is_blockwise")
     a_dtype = require_string(row, section, "a_dtype", "scale.a_dtype")
     b_dtype = require_string(row, section, "b_dtype", "scale.b_dtype")
-    group_size = section.get("group_size", "MISSING")
-    if group_size != "MISSING" and group_size is not None and not is_count(group_size):
-        missing(row, "scale.group_size must be null (per-channel) or an integer")
+    if "group_size" not in section:
+        missing(row, "scale.group_size")
+        group_size = None
+    else:
+        group_size = section["group_size"]
+        if group_size is not None and not is_count(group_size):
+            missing(row, "scale.group_size must be null (per-channel) or an integer")
     a_layout = require_string(row, section, "a_scale_layout", "scale.a_scale_layout")
     b_layout = require_string(row, section, "b_scale_layout", "scale.b_scale_layout")
     if row["missing"]:
         return row
-    if group_size != "MISSING" and group_size is not None:
+    if group_size is not None:
         row["reasons"].append("group_size is not null; the deployed model is per-channel")
     if a_dtype != "int8":
         row["reasons"].append(f"A dtype is {a_dtype}, not int8")
@@ -214,8 +286,10 @@ def axis_scale(record: dict, pins: dict) -> dict:
         row["reasons"].append(f"B dtype is {b_dtype}, not int4")
     if "per_token" not in a_layout.lower() and "1d" not in a_layout.lower():
         row["reasons"].append("A scale is not per-token/1-D")
-    if "per_channel" not in b_layout.lower():
-        row["reasons"].append("B scale is not per-channel")
+    if not is_combine_layout(a_layout, "per_token"):
+        row["reasons"].append("A scale layout is not a positive per-token/1-D layout")
+    if not is_combine_layout(b_layout, "per_channel"):
+        row["reasons"].append("B scale is not a positive per-channel layout")
     if not per_channel:
         row["reasons"].append("per-channel int8xint4 is not supported")
     if blockwise:
@@ -294,7 +368,7 @@ def axis_abi(record: dict, pins: dict) -> dict:
         row["reasons"].append("the ABI header SHA-256 does not match the independent pin")
     if pins.get("wrapper_sha256") and wrapper_hash != pins["wrapper_sha256"]:
         row["reasons"].append("the ABI wrapper SHA-256 does not match the independent pin")
-    if not any("combine" in export.lower() for export in exports):
+    if not any(is_combine_export(export) for export in exports):
         row["reasons"].append("the pybind export list has no combine entry point")
     row["status"] = FAIL if row["reasons"] else PASS
     return row
@@ -310,7 +384,7 @@ AXES = {
 }
 
 
-def classify(record: dict, pins: dict) -> dict:
+def classify(record: dict, pins: dict, allow_test_fixtures: bool = False) -> dict:
     wheels = get_section(record, "wheel") or {}
     actual_wheel = wheels.get("libmctlassEx_sha256")
     wheel_version = wheels.get("version")
@@ -328,6 +402,9 @@ def classify(record: dict, pins: dict) -> dict:
 
     repro = record.get("repro") if isinstance(record.get("repro"), dict) else {}
     repro_present = bool(repro.get("standalone_repro_path"))
+    required_pins = ("header_sha256", "wrapper_sha256", "fatbin_sha256")
+    missing_hashes = [name for name in required_pins if not is_hex64(pins.get(name))]
+    synthetic = has_suspicious_provenance(record)
 
     if missing_pin:
         overall = "INSUFFICIENT_EVIDENCE"
@@ -341,14 +418,21 @@ def classify(record: dict, pins: dict) -> dict:
     elif not is_string(wheel_version):
         overall = "INSUFFICIENT_EVIDENCE"
         missing_evidence.append("wheel.version")
+    elif missing_hashes:
+        overall = "INSUFFICIENT_EVIDENCE"
+        missing_evidence.extend(f"independent_pin: --expected-{name.replace('_sha256', '').replace('_', '-')}-sha256 is required" for name in missing_hashes)
+    elif synthetic and not allow_test_fixtures:
+        overall = "INSUFFICIENT_EVIDENCE"
+        missing_evidence.append("record provenance contains synthetic/placeholder markers; a real record is required (--allow-test-fixtures is test-only and is not evidence)")
     elif any(status == UNKNOWN for status in axes.values()):
         overall = "INSUFFICIENT_EVIDENCE"
     elif any(status == FAIL for status in axes.values()):
         overall = "SURFACE_INCOMPLETE"
+    elif not repro_present:
+        overall = "INSUFFICIENT_EVIDENCE"
+        missing_evidence.append("repro.standalone_repro_path")
     else:
         overall = "GO_PENDING_REPRO"
-        if not repro_present:
-            missing_evidence.append("repro.standalone_repro_path")
 
     return {
         "fixture_id": record.get("id", "unnamed"),
@@ -357,6 +441,7 @@ def classify(record: dict, pins: dict) -> dict:
         "reasons": reasons,
         "missing_evidence": missing_evidence,
         "repro_present": repro_present,
+        "test_fixture_mode": bool(allow_test_fixtures),
         "wheel_pin": expected if is_hex64(expected) else None,
         "human_review_required": True,
         "vendor_imported": False,
@@ -370,6 +455,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expected-header-sha256", default=None)
     parser.add_argument("--expected-wrapper-sha256", default=None)
     parser.add_argument("--expected-fatbin-sha256", default=None)
+    parser.add_argument(
+        "--allow-test-fixtures",
+        action="store_true",
+        help="test-only: permit the repository's synthetic schema fixtures; a GO under this flag is not evidence",
+    )
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -380,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
         "wrapper_sha256": args.expected_wrapper_sha256,
         "fatbin_sha256": args.expected_fatbin_sha256,
     }
-    result = classify(record, pins)
+    result = classify(record, pins, allow_test_fixtures=args.allow_test_fixtures)
     text = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)

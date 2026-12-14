@@ -292,6 +292,58 @@ class ReducerTests(unittest.TestCase):
         with self.assertRaises(oracle.ContractError):
             oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", out=[1], accumulate=True)
 
+    def test_accumulate_requires_out(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", accumulate=True)
+
+    def test_unknown_contract_rejected(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", contract="C")
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(
+                [{"token": 0, "k": 0, "values": [1.0]}], 1.5, "exact", topk=1, contract="C"
+            )
+
+    def test_token_major_contract_a_rejects_nonunit_weights(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_token_major(
+                [1.0] * 6, 1, 6, 1, 1.5, "exact", topk_weights=[0.5, 1.0, 1.0, 1.0, 1.0, 1.0]
+            )
+        expected = oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact")
+        self.assertEqual(
+            expected,
+            oracle.combine_token_major([1.0] * 6, 1, 6, 1, 1.5, "exact", topk_weights=[1.0] * 6),
+        )
+
+    def test_sorted_rows_contract_a_rejects_nonunit_weights(self) -> None:
+        rows = [{"token": 0, "k": k, "values": [1.0]} for k in range(2)]
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(rows, 1.5, "exact", topk=2, topk_weights=[1.0, 0.5])
+
+    def test_sorted_rows_contract_b_requires_exact_flattened_length(self) -> None:
+        rows = [{"token": 0, "k": k, "values": [1.0]} for k in range(2)]
+        expected = oracle.combine_sorted_rows(rows, 1.5, "fast", topk=2, contract="B", topk_weights=[0.5, 0.25])
+        self.assertEqual(
+            expected,
+            oracle.combine_sorted_rows(rows, 1.5, "fast", topk=2, contract="B", topk_weights=[0.5, 0.25]),
+        )
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(rows, 1.5, "fast", topk=2, contract="B", topk_weights=[0.5, 0.25, 0.1])
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(rows, 1.5, "fast", topk=2, contract="B", topk_weights=[0.5])
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(rows, 1.5, "fast", contract="B", topk_weights=[0.5, 0.25])
+
+    def test_token_major_contract_b_requires_exact_flattened_length(self) -> None:
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_token_major(
+                [1.0] * 6, 1, 6, 1, 1.5, "fast", contract="B", topk_weights=[0.5] * 7
+            )
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_token_major(
+                [1.0] * 6, 1, 6, 1, 1.5, "fast", contract="B", topk_weights=[0.5] * 5
+            )
+
 
 class GoldenVectorTests(unittest.TestCase):
     def test_vector_file_hashes_and_recomputation(self) -> None:

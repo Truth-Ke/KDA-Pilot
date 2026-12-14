@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -34,13 +35,20 @@ DEFAULT_GRID_SOURCE = Path(
 )
 DEFAULT_VALIDATION_JSON = DEFAULT_GRID_SOURCE.parent.parent / "runs" / "run_f02" / "validate_full.json"
 DEFAULT_CONFIG = Path("config.toml")
+DEFAULT_DOC = Path("docs/workloads.md")
+DOC_TABLE_ROW = re.compile(r"^\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+) B\s*\|\s*([\d,.]+)\s*\|\s*$")
 
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def validate(payload: dict, config_path: Path = DEFAULT_CONFIG, grid_source: Path = DEFAULT_GRID_SOURCE) -> list[str]:
+def validate(
+    payload: dict,
+    config_path: Path = DEFAULT_CONFIG,
+    grid_source: Path = DEFAULT_GRID_SOURCE,
+    doc_path: Path = DEFAULT_DOC,
+) -> list[str]:
     errors: list[str] = []
 
     if payload.get("schema") != "kda-workloads-v1":
@@ -70,6 +78,12 @@ def validate(payload: dict, config_path: Path = DEFAULT_CONFIG, grid_source: Pat
             errors.append(f"fixed.{key} must be {value!r}, got {fixed.get(key)!r}")
     if "measured_production_step_us" not in fixed or "measured_reduce_us_per_step" not in fixed:
         errors.append("fixed must record the measured provenance numbers")
+    note = str(payload.get("note", "")).lower()
+    if "reported external" not in note or "no raw trace is packaged" not in note:
+        errors.append("note must state that the measured fields are reported external and that no raw trace is packaged")
+    measurement_provenance = str(fixed.get("measurement_provenance", "")).lower()
+    if not measurement_provenance.startswith("reported external") or "unverified" not in measurement_provenance:
+        errors.append("fixed.measurement_provenance must start with 'reported external' and say 'unverified'")
 
     rows = payload.get("rows", [])
     if not isinstance(rows, list):
@@ -160,6 +174,36 @@ def validate(payload: dict, config_path: Path = DEFAULT_CONFIG, grid_source: Pat
     else:
         errors.append(f"config file not found: {config_path}")
 
+    if not doc_path.is_file():
+        errors.append(f"workload doc missing: {doc_path}")
+    else:
+        rows_by_m = {row.get("m"): row for row in rows if isinstance(row, dict)}
+        doc_rows = set()
+        for line in doc_path.read_text(encoding="utf-8").splitlines():
+            match = DOC_TABLE_ROW.match(line)
+            if not match:
+                continue
+            m = int(match.group(1).replace(",", ""))
+            c_rows = int(match.group(2).replace(",", ""))
+            bytes_value = int(match.group(3).replace(",", ""))
+            mb_value = float(match.group(4).replace(",", ""))
+            row = rows_by_m.get(m)
+            if row is None:
+                errors.append(f"workload doc has a traffic row for undeclared M={m}")
+                continue
+            if c_rows != m * TOP_K:
+                errors.append(f"workload doc M={m}: C rows must be {m * TOP_K}, got {c_rows}")
+            expected_bytes = m * (TOP_K + 1) * N * 2
+            if bytes_value != expected_bytes:
+                errors.append(f"workload doc M={m}: traffic must be {expected_bytes}, got {bytes_value}")
+            expected_mb = round(expected_bytes / 1_000_000.0, 3)
+            if round(mb_value, 3) != expected_mb:
+                errors.append(f"workload doc M={m}: MB must be {expected_mb}, got {mb_value}")
+            doc_rows.add(m)
+        for m in PRIMARY_M:
+            if m not in doc_rows:
+                errors.append(f"workload doc table is missing production row M={m}")
+
     return errors
 
 
@@ -168,14 +212,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workloads", type=Path, default=Path("bench/workloads.json"))
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--grid-source", type=Path, default=DEFAULT_GRID_SOURCE)
+    parser.add_argument("--doc", type=Path, default=DEFAULT_DOC)
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
 
     payload = json.loads(args.workloads.read_text(encoding="utf-8"))
-    errors = validate(payload, args.config, args.grid_source)
+    errors = validate(payload, args.config, args.grid_source, args.doc)
     result = {
         "workloads": str(args.workloads),
         "workloads_sha256": sha256_file(args.workloads),
+        "workload_doc": str(args.doc),
+        "workload_doc_sha256": sha256_file(args.doc) if args.doc.is_file() else None,
         "overall": "PASS" if not errors else "FAIL",
         "errors": errors,
     }

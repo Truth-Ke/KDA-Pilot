@@ -18,15 +18,16 @@ from 49477 paths and hashes.
 |---|---|
 | Is there a hook on the deployment? | **Yes — the in-tree route is RE-OPENED.** The deployment's MACA 3.10.0.10 adds `MaskedGroupedGEMMCombine` / `mctlassExMaskedGroupGemmCombine`, a masked-grouped-GEMM plus top-k combine API that does not exist in the 3.10.1.11 surface. |
 | Can it be deployed for GAP-MOE-01 today? | **No — conditional NO-GO for immediate deployment.** The only instantiated combine template is `GemmMaskedGroupedCombine<mctlassExArch3>` with `c600u` FP4/FP8-blockwise kernels; there is no xcore1000/C550 combine kernel and no per-channel int8×int4 combine path. The Python wrapper is gated on `is_blockwise=True`, while the deployed model is per-channel. The deployed SGLang 0.5.22 does not import or call the module. |
-| Task verdict | **RE-OPENED as a vendor-extension feasibility**, with a narrowed request: extend the existing combine kernel family to C500/C550 + per-channel int8×int4 (or add a per-channel combine output mode to `FusedMoeGEMM`). No in-tree candidate is deployable until that lands. |
+| Task verdict | **BLOCKED-VENDOR** (Gate 1A); the Gate 0 route is re-opened as a vendor-extension feasibility, with a narrowed request: extend the existing combine kernel family to C500/C550 + per-channel int8×int4 (or add a per-channel combine output mode to `FusedMoeGEMM`). No in-tree candidate is deployable until that lands. |
 | GPU slot needed now? | **No.** Gate 1A is a CPU/API confirmation with the vendor. No representative Triton W4A8 upper bound exists (the Triton kernel has no int8×int4-W4A8 B path; the W4A8 branch is mctlassEx-only). |
 | Boundary | Not mhc_pre F, not rmsnorm_quant/MoE quant, not comm C7. The fused TP all-reduce part of NV's `FUSE_SUM_ALL_REDUCE` stays **comm C7, separate**. |
 
 ### 0.1 Gate 1A status (2026-12-14): BLOCKED-VENDOR
 
 No usable C500/C550 (`xcore1000`) per-channel int8xint4 combine surface is
-currently available. The narrow statement is deliberate: a combine **API**
-exists, but the deployable **surface** for this target does not.
+currently available. The narrow statement is deliberate: a **C600U/blockwise**
+combine **API** exists, but the deployable per-channel surface for this target
+does not.
 
 | axis | result | evidence |
 |---|---|---|
@@ -45,7 +46,9 @@ procedure is `docs/reentry_checklist.md`; the Gate 2 protocol is
 `docs/gate2_harness_spec.md`. The measured prize below is unchanged and is
 provenance, not a Gate 1A measurement.
 
-The measured prize is unchanged: `moe_sum_reduce_kernel<1,6>` consumes
+The measured prize is unchanged and is **reported external provenance
+(kda-router2 Gate 0), not re-measured or re-verified in Gate 1A**; no raw
+trace or NCU artifact is packaged here: `moe_sum_reduce_kernel<1,6>` consumes
 **5,042.9 µs/step = 1.17 %** of the 432.1 ms production EXTEND step at
 M = 2,539 (38 calls × 132.7 µs), and the kernel runs at **1,372 GB/s = 101 %**
 of the conservative copy roofline. Only removing the materialization — a
@@ -64,7 +67,7 @@ GEMM-epilogue/combine change — can remove that cost
 | Host / container | `10.140.158.130:49477`, hostname `kezengxiang-muxi-dsv41-flash-w4a8-8card6-worker-0` |
 | MACA SDK | `3.10.0.10.dsv41` (`/opt/maca` → `/opt/maca-3.10.0`; `/opt/maca/Version.txt`) |
 | SGLang source | `/root/metax_sglang/python`, `BASE_VERSION = "0.5.22"` (`sglang/_build_version.py:7`); installed dist-info is stale `0.5.21+detached...` |
-| Deployed MoE files | byte-identical to the local `MX` 0.5.22 checkout @`a5817cbe` (hashes in §1.3) |
+| Deployed MoE files | hash-identical to the pinned `a5817cbe` snapshot (the kernel file is the pinned blob plus the recorded two-line patch); the current shared checkout has moved — see §1.3's provenance correction |
 | sgl_kernel | `0.4.9+maca0.0.0.0.torch2.10.0` |
 | mcoplib | `0.4.15+g28d5782.maca3.9.0.31.torch2.10` |
 | torch / triton | `2.10.0+metax3.10.0.4.dsv41` / `3.6.0+metax3.10.0.4.dsv41torch2.10`; `torch/version.py:6` reports `cuda = '11.6'` |
@@ -90,13 +93,15 @@ kept **only as contrast**. `DEPLOY` = 49477.
 | `mctlassExIn.cpython-*.so` | not compared | `4bf1f302...` · 777,400 B | deployment pybind |
 | `__mctlassExIn__.cpython-*.so` | not compared | `1f945755...` · 577,536 B | deployment pybind |
 | `MegaMaskedGroupedGEMM.py` | 8,166 B | `6e80809d...` · 8,166 B | same size; not a combine hook |
-| `sglang` source | 0.5.19 wheel (non-deployment) | 0.5.22 tree; hashes = local MX | deployment source |
+| `sglang` source | 0.5.19 wheel (non-deployment) | 0.5.22 tree; hashes = pinned `a5817cbe` snapshot (kernel file = pinned blob + recorded patch) | deployment source |
 
 ### 1.3 Deployed SGLang source identity
 
-The following 49477 files hash-identically to the local
-`MX = /home/tk/work_new/metax_sglang` 0.5.22 checkout @`a5817cbe`, so the
-`MX:` line numbers below **are** the deployment line numbers:
+The following 49477 files hash-identically to the pinned `a5817cbe` snapshot
+(and, for `fused_moe_triton_kernels.py`, to the pinned blob plus the recorded
+two-line patch), so the `MX:` line numbers below **are** the deployment line
+numbers. The current shared checkout has moved; see the provenance correction
+below.
 
 | file | sha256 (both trees) |
 |---|---|
@@ -125,8 +130,10 @@ hash, current-worktree drift).
 **Citation macros.**
 
 - `DEPLOY` = 49477, `/root/metax_sglang/python` and `/opt/maca-3.10.0`.
-- `MX` = local `/home/tk/work_new/metax_sglang` @`a5817cbe`; byte-identical to
-  `DEPLOY` for the files in §1.3.
+- `MX` = local `/home/tk/work_new/metax_sglang` at the pinned `a5817cbe`
+  snapshot; hash-identical to `DEPLOY` for the files in §1.3 (the kernel file
+  is the pinned blob plus the recorded two-line patch). The current shared
+  checkout has moved; see the provenance correction in §1.3.
 - `SDK` = `/opt/maca-3.10.0` on 49477.
 - `WHEEL` = `/opt/conda/lib/python3.10/site-packages/mctlassEx` on 49477.
 - `MCOPLIB` = `/home/tk/work_new/mcoplib-0.4.15` @`e83f730`; deployment
@@ -403,9 +410,10 @@ that writes the full top-k fp32 buffer is unlikely to win; a per-token
 serialized accumulator or a deterministic finalize that avoids this buffer is
 preferred (`docs/gate2_harness_spec.md` §5).
 
-Measured production evidence (audit T4, `bs=14 toks=2539`, 432.1 ms
-GPU-busy/step): `moe_sum_reduce_kernel<1,6>` 5,042.9 µs/step, **1.17 %**,
-38 calls/step, 132.7 µs/call, 1,372 GB/s
+Reported external production evidence (kda-router2 audit T4, `bs=14
+toks=2539`, 432.1 ms GPU-busy/step; **not re-measured in Gate 1A, no raw
+trace packaged here**): `moe_sum_reduce_kernel<1,6>` 5,042.9 µs/step,
+**1.17 %**, 38 calls/step, 132.7 µs/call, 1,372 GB/s
 (`kda-router2/docs/gate0.md:42`). Decode control: 0.84 % of overlapped VERIFY
 busy at bs=15; not claimable without a step-segmented trace.
 
@@ -495,7 +503,9 @@ M values. Then Gate 2 runs the A/B against the deployed
    produce them. A `FusedMoeGEMM`-style `token_ids`/`expert_ids` variant
    avoids a dispatcher rewrite and is preferred.
 4. **Numerics/determinism.** Atomic order is not guaranteed; the EXACT mode
-   must preserve k order, the FAST mode must pass graph replay and model QA.
+   must preserve k order; a deterministic fast-staged mode must pass graph
+   replay bitwise, while a fast-atomic mode can only be accepted under a
+   measured at-most-one-ULP replay bound (never a bitwise claim) plus model QA.
 5. **Contention.** topk=6 into a 5,120-wide output; benchmark, do not assume.
 6. **Output aliasing / inplace.** `out` may alias `hidden_states`; state the
    zero-init contract.

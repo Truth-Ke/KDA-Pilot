@@ -17,10 +17,12 @@ VALIDATOR = TOOLS_DIR / "validate_workloads.py"
 WORKLOADS = TASK_ROOT / "bench" / "workloads.json"
 
 
-def run_validator(workloads: Path, config: Path | None = None) -> subprocess.CompletedProcess:
+def run_validator(workloads: Path, config: Path | None = None, doc: Path | None = None) -> subprocess.CompletedProcess:
     command = [sys.executable, str(VALIDATOR), "--workloads", str(workloads)]
     if config is not None:
         command.extend(["--config", str(config)])
+    if doc is not None:
+        command.extend(["--doc", str(doc)])
     return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
@@ -111,6 +113,23 @@ class WorkloadValidatorTests(unittest.TestCase):
             completed = run_validator(WORKLOADS, config)
             self.assertEqual(completed.returncode, 2)
             self.assertIn("shape_source_json", completed.stdout)
+
+    def test_doc_table_arithmetic_is_checked(self) -> None:
+        doc = (TASK_ROOT / "docs" / "workloads.md").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_doc = Path(tmp) / "workloads.md"
+            bad_doc.write_text(doc.replace("599,818,240 B", "599,858,944 B"), encoding="utf-8")
+            completed = run_validator(WORKLOADS, doc=bad_doc)
+            self.assertEqual(completed.returncode, 2, completed.stdout)
+            self.assertIn("workload doc M=8368", completed.stdout)
+
+    def test_reported_external_wording_is_required(self) -> None:
+        payload = load()
+        payload["note"] = "Frozen shape/traffic specification for Gate 2."
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(write(payload, Path(tmp), "bad_note.json"))
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("no raw trace is packaged", completed.stdout)
 
 
 if __name__ == "__main__":
