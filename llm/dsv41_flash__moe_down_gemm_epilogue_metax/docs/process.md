@@ -981,5 +981,15 @@ python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency
   -> PASS
 ```
 
+The artifact bytes changed (aggregate builder, validator/tests, Gate 2 and
+plan docs, refreshed evidence) and the aggregate scheme now excludes the
+untracked cited logs, so the stable aggregate moved from `b71e6154...` under
+the old scheme to
+`601dcb7d43257fb276e9056bc144634ec7742c1666cb5ccbf71d26a41a58fae2`
+(52 files). Its generation HEAD is `6cd5657` and it is first committed in
+`afb5440`; a refreshed manifest after this entry keeps the same aggregate
+because the process log, the cited logs, and volatile generation fields are
+excluded.
+
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
