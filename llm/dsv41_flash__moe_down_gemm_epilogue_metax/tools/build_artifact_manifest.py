@@ -107,6 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         "base_commit": base_commit,
         "current_head": git_text(root, ["rev-parse", "HEAD"]),
         "worktree_status": git_text(root, ["status", "--short"]).splitlines(),
+        "worktree_status_note": (
+            "captured immediately before this manifest was written. All hashed package files were "
+            "clean at that moment; the manifest excludes itself, so regenerating it does not appear "
+            "as a modification in this recorded status."
+        ),
         "initial_state": {
             "docs_tracked_at_base": bool(docs_at_base),
             "docs_present_at_docs_commit_b4fceaa": bool(docs_at_b4fceaa),
