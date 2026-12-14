@@ -6,11 +6,11 @@
 #                                            # recorded manifest; nonzero on drift
 set -euo pipefail
 
-NV_ROOT=/home/tk/work_new/data/nv_sglang
-MX_ROOT=/home/tk/work_new/metax_sglang
-MCOPLIB_ROOT=/home/tk/work_new/mcoplib-0.4.15
-WIKI=/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__nv_metax_gap_audit_metax-20261213-232322-3082255/external/MetaX-KernelWiki
-TASK_DIR=/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__nv_metax_gap_audit_metax-20261213-232322-3082255/llm/dsv41_flash__nv_metax_gap_audit_metax
+NV_ROOT=${NV_ROOT:-/home/tk/work_new/data/nv_sglang}
+MX_ROOT=${MX_ROOT:-/home/tk/work_new/metax_sglang}
+MCOPLIB_ROOT=${MCOPLIB_ROOT:-/home/tk/work_new/mcoplib-0.4.15}
+TASK_DIR=${TASK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)}
+WIKI=${WIKI:-$(git -C "$TASK_DIR" rev-parse --show-toplevel 2>/dev/null || true)/external/MetaX-KernelWiki}
 EVIDENCE_INDEX="$TASK_DIR/docs/evidence_index.md"
 NV_PIN=03f956eadd1956662cf85080dd2d64cd6a078ad2
 NV_PIN_SHORT=03f956ea
@@ -352,14 +352,14 @@ echo
 echo "## 6. Reproducibility commands"
 echo
 echo '```bash'
-echo 'git -C /home/tk/work_new/data/nv_sglang rev-parse 03f956eadd1956662cf85080dd2d64cd6a078ad2'
-echo 'git -C /home/tk/work_new/metax_sglang rev-parse c6d3d9efa888f358f3c19e9bfd57dfdf04b556da'
-echo 'git -C /home/tk/work_new/data/nv_sglang show 03f956eadd1956662cf85080dd2d64cd6a078ad2:<path> | sha256sum  # NV rows'
-echo 'git -C /home/tk/work_new/metax_sglang show c6d3d9efa888f358f3c19e9bfd57dfdf04b556da:<path> | sha256sum        # MX rows'
+echo "git -C $NV_ROOT rev-parse 03f956eadd1956662cf85080dd2d64cd6a078ad2"
+echo "git -C $MX_ROOT rev-parse c6d3d9efa888f358f3c19e9bfd57dfdf04b556da"
+echo "git -C $NV_ROOT show 03f956eadd1956662cf85080dd2d64cd6a078ad2:<path> | sha256sum  # NV rows"
+echo "git -C $MX_ROOT show c6d3d9efa888f358f3c19e9bfd57dfdf04b556da:<path> | sha256sum        # MX rows"
 echo 'bash docs/collect_provenance.sh --check   # must print PROVENANCE_CHECK_OK'
 echo '# external observations, not hash inputs:'
-echo 'git -C /home/tk/work_new/data/nv_sglang rev-parse --short HEAD'
-echo 'git -C /home/tk/work_new/metax_sglang rev-parse --short HEAD'
-echo 'git -C /home/tk/work_new/metax_sglang status --short'
-echo 'git -C /home/tk/work_new/metax_sglang diff --cached --stat'
+echo "git -C $NV_ROOT rev-parse --short HEAD"
+echo "git -C $MX_ROOT rev-parse --short HEAD"
+echo "git -C $MX_ROOT status --short"
+echo "git -C $MX_ROOT diff --cached --stat"
 echo '```'

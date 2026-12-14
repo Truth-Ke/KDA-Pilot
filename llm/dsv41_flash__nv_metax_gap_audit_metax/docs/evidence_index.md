@@ -10,7 +10,7 @@ recorded observations (the live tree has moved, so they are not
 re-observable); the live/snapshot delta blocks are external observations and
 are never gated.
 
-Recorded at (UTC): 2026-12-14T09:20:54Z
+Recorded at (UTC): 2026-12-14T10:17:42Z
 
 ## 1. Tree revisions (pinned)
 

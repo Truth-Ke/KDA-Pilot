@@ -433,3 +433,55 @@ Positive gates rerun in this finalization:
   `/root/metax_sglang` absent. Labeled **C500 / NON-DEPLOY**; no GPU, no
   staging, no remote write, and no audit verdict was changed by this probe.
 - No service action, benchmark, or GPU execution.
+
+### C500 probe environment reconciliation (2026-12-14, append-only)
+
+The 10.201.6.8 probe records identifiers from two different layers; they are
+not conflicting environment claims:
+
+- SGLang wheel build tag: `0.5.19+512ddff883.maca3.10.1.13` (the `maca3.10.1.13`
+  suffix is the wheel's build tag).
+- Host MACA SDK: `3.10.1.11` (per the coordinator access note and the earlier
+  non-deployment probe recorded in `docs/gap_matrix.md:97` and
+  `docs/dossier_moe_down_gemm_sum_epilogue.md:11`).
+- `mcoplib 0.4.13` reports its own `Build_Maca_Version = 3.9.0.31`.
+
+The host remains **C500 / NON-DEPLOY**; no audit verdict uses it.
+
+### Round 6 review fixes (2026-12-14, append-only)
+
+- **P2 no-op attestation:** `docs/noop_integrity.md` §3 now records the actual
+  scan output (two prose hits) and discloses the single coordinator-approved
+  read-only SSH identity probe of 10.201.6.8; no GPU/service/write/rsync
+  command was executed.
+- **P2 full-path coverage:** `docs/check_citation_coverage.py` now resolves
+  every citation to an exact tree-relative path (full path or unique
+  `.../` suffix) and keys coverage/hashes by `(tree, full_path)`. Result:
+  70 exact paths, 70 covered, 70 hashed, `CITATION_COVERAGE_OK`, exit 0.
+  `docs/gap_matrix.md` §0 now states 70/70 exact paths.
+- **P3 environment wording:** appended the C500 probe reconciliation
+  (SGLang wheel build tag `maca3.10.1.13`; host MACA SDK `3.10.1.11`;
+  mcoplib `0.4.13` `Build_Maca_Version 3.9.0.31`).
+- **P3 metadata citation:** matrix §4 now cites the three exact entry lines
+  (`NV: ...:29,299,534`; `MX: ...:27,289,469`), and the verification checks
+  use `^class ExpandPrefillCausally:` (observed at 29 and 27; no
+  `...Result` prefix match).
+- **P3 int8 range:** matrix §2/§4 now cite
+  `int8_kernel.py:64-106` (the `per_token_quant_int8` body; no leak into
+  `_per_token_group_int8` at 112).
+- **P3 handoff checker:** `docs/check_handoff_table.py` now splits cells
+  escape-aware, checks the exact five header names, requires non-empty
+  column 5, and cross-references every `gap_matrix.md` §1 gap ID. Result:
+  `HANDOFF_TABLE_OK (14 rows, 5 columns)`, exit 0.
+- **P3 script portability:** `collect_provenance.sh` and
+  `verify_claims.sh` take `NV_ROOT`/`MX_ROOT`/`MCOPLIB_ROOT`/`TASK_DIR`/
+  `WIKI` from the environment with defaults; `TASK_DIR` defaults to the
+  script's parent; scratch uses `mktemp` (no `/tmp/ck_content.$$`).
+  `--check` remains `PROVENANCE_CHECK_OK`.
+- **Gates after the fixes:** `--check` exit 0; `verify_claims.sh` exit 0
+  (166 checks, 0 failures); coverage 70/70 + 70/70; handoff 14x5; matrix
+  8x5. Negative tests: MISSING exit 1 with
+  `PROVENANCE_CHECK_FAILED: manifest contains MISSING rows`; mutated hash
+  exit 1 with `PROVENANCE_CHECK_FAILED: recorded manifest differs from
+  current content`; mutated pattern exit 1 with `Failures: 1`.
+- No GPU, service action, remote write, or benchmark.

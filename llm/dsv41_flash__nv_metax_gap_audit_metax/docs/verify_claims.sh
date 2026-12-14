@@ -8,9 +8,11 @@
 #       a5817cbea); the live working tree is an external observation only.
 set -euo pipefail
 
-NV=/home/tk/work_new/data/nv_sglang
-MX=/home/tk/work_new/metax_sglang
-MC=/home/tk/work_new/mcoplib-0.4.15
+NV=${NV_ROOT:-/home/tk/work_new/data/nv_sglang}
+MX=${MX_ROOT:-/home/tk/work_new/metax_sglang}
+MC=${MCOPLIB_ROOT:-/home/tk/work_new/mcoplib-0.4.15}
+WORK_TMP=$(mktemp)
+trap 'rm -f "$WORK_TMP"' EXIT
 NV_PIN=03f956eadd1956662cf85080dd2d64cd6a078ad2
 NV_PIN_SHORT=03f956ea
 MX_BASE=a5817cbea75f11e59446c912f2d70145ad81a9af
@@ -88,14 +90,12 @@ ck() {
   local label="$1" tree="$2" rel="$3" pat="$4" expect="$5" note="${6:-}"
   local observed verdict cmd
   cmd=$(cmd_of "$tree" "$rel" "grep -n -m1 -E '$pat'")
-  if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
+  if ! content_of "$tree" "$rel" >"$WORK_TMP" 2>/dev/null; then
     if [[ "$expect" == "absent" ]]; then verdict="PASS: file absent"
     else verdict="FAIL: file missing"; FAIL=$((FAIL + 1)); fi
     observed="(file absent)"
-    rm -f /tmp/ck_content.$$
   else
-    observed=$(grep -n -m1 -E -- "$pat" /tmp/ck_content.$$ 2>/dev/null || true)
-    rm -f /tmp/ck_content.$$
+    observed=$(grep -n -m1 -E -- "$pat" "$WORK_TMP" 2>/dev/null || true)
     if [[ -n "$observed" ]]; then
       observed=$(printf '%s' "$observed" | cut -c1-140 | sed 's/|/\\|/g')
       if [[ "$expect" == "present" ]]; then verdict="PASS: found"
@@ -117,14 +117,13 @@ ckrange() {
   local label="$1" tree="$2" rel="$3" start="$4" end="$5" pat="$6" expect="$7" note="${8:-}"
   local observed verdict cmd
   cmd="$(source_cmd "$tree" "$rel") | sed -n '${start},${end}p' | grep -n -m1 -E '$pat'"
-  if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
+  if ! content_of "$tree" "$rel" >"$WORK_TMP" 2>/dev/null; then
     if [[ "$expect" == "absent" ]]; then verdict="PASS: file absent"
     else verdict="FAIL: file missing"; FAIL=$((FAIL + 1)); fi
-    observed="(file absent)"; rm -f /tmp/ck_content.$$
+    observed="(file absent)"
   else
-    observed=$(sed -n "${start},${end}p" /tmp/ck_content.$$ 2>/dev/null \
+    observed=$(sed -n "${start},${end}p" "$WORK_TMP" 2>/dev/null \
       | grep -n -m1 -E -- "$pat" 2>/dev/null || true)
-    rm -f /tmp/ck_content.$$
     if [[ -n "$observed" ]]; then
       local rel_line="${observed%%:*}"
       observed="$((rel_line + start - 1)):${observed#*:}"
@@ -148,12 +147,10 @@ ckcount() {
   local label="$1" tree="$2" rel="$3" pat="$4" want="$5" note="${6:-}"
   local got verdict cmd
   cmd="$(source_cmd "$tree" "$rel") | grep -c -E '$pat'"
-  if ! content_of "$tree" "$rel" >/tmp/ck_content.$$ 2>/dev/null; then
+  if ! content_of "$tree" "$rel" >"$WORK_TMP" 2>/dev/null; then
     got="(file absent)"; verdict="FAIL: file missing"; FAIL=$((FAIL + 1))
-    rm -f /tmp/ck_content.$$
   else
-    got=$(grep -c -E -- "$pat" /tmp/ck_content.$$ 2>/dev/null || true)
-    rm -f /tmp/ck_content.$$
+    got=$(grep -c -E -- "$pat" "$WORK_TMP" 2>/dev/null || true)
     if [[ "$got" == "$want" ]]; then verdict="PASS: count=$got"
     else verdict="FAIL: count=$got expected $want"; FAIL=$((FAIL + 1)); fi
   fi
@@ -388,8 +385,8 @@ ckdiff "§4 identical" "python/sglang/kernels/ops/attention/dsv4/low_ratio_compr
 ckdiff "§4 identical" "python/sglang/kernels/ops/attention/dsv4/kv_norm_rope_store.py" SAME "diff = 0"
 ckdiff "§4 identical" "python/sglang/kernels/ops/layernorm/fused_eh_norm.py" SAME "diff = 0"
 ckdiff "§4 identical" "python/sglang/kernels/ops/communication/all_reduce_mhc_hip.py" SAME "diff = 0"
-ck "equiv metadata" NV "python/sglang/kernels/ops/attention/dsv4/attn_metadata_kernels.py" 'ExpandPrefillCausally' present "NV metadata kernels"
-ck "equiv metadata" MX "python/sglang/kernels/ops/attention/dsv4_attn_metadata_kernels.py" 'ExpandPrefillCausally' present "MX metadata kernels"
+ck "equiv metadata" NV "python/sglang/kernels/ops/attention/dsv4/attn_metadata_kernels.py" '^class ExpandPrefillCausally:' present "NV metadata kernels (exact class)"
+ck "equiv metadata" MX "python/sglang/kernels/ops/attention/dsv4_attn_metadata_kernels.py" '^class ExpandPrefillCausally:' present "MX metadata kernels (exact class)"
 ck "equiv online c128" NV "python/sglang/kernels/ops/attention/dsv4/online_c128_mtp.py" 'def online_c128_mtp_write_prefix_states' present "NV free functions"
 ck "equiv online c128" MX "python/sglang/kernels/ops/attention/dsv4/online_c128_mtp.py" 'class OnlineC128MTPController' present "MX controller (ahead)"
 ck "equiv compress" NV "python/sglang/kernels/ops/attention/dsv4/compress.py" 'def _jit_compress_norm_rope_module' present "NV compress plan"
