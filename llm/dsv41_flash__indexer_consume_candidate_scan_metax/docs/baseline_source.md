@@ -44,6 +44,38 @@ baseline values at the candidate columns for the A/B. The deployed
 copy of a CUDA baseline; the copy-baseline rule does not apply. The candidate
 is validated against the deployed op and an independent torch oracle.
 
+## K operand layout (resolved 2026-12-14, read-only MX source)
+
+The deployed int8 index-K pool stores one slot as **132 bytes** per page:
+`page_size * 128` payload bytes followed by `page_size * 4` fp32 scale bytes
+(`python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py`,
+`INDEX_K_INT8_SLOT_BYTES`). The consume path does **not** hand a 132-byte
+strided view to the score op:
+
+- `get_index_k_fp4` in
+  `python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py` dispatches the int8
+  kind to `gather_int8_index_k` when the buffer is on device;
+- `gather_int8_index_k` allocates `payload int8 [n, 128]` and
+  `scales float32 [n]` and the gather kernel writes them densely; the returned
+  pair is contiguous (`payload.view(torch.int8)`, `scales.view(torch.float32)`);
+- the CPU branch in `get_index_k_fp4` applies advanced indexing for the payload
+  rows and `.contiguous()` for the scales.
+
+Consequence for this task: the candidate ABI's contiguous
+`k_payload [columns,128] int8` + `k_scale [columns] fp32` assumption matches
+the deployed gathered operand, so the kernel needs no per-position stride and
+no per-row contiguous copy. The 132-byte record is the **cache** layout, not
+the gathered operand layout. Source hashes (read-only local tree
+`/home/tk/work_new/metax_sglang`):
+
+| file | sha256 |
+|---|---|
+| `python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py` | `8d4cefce0bb3ea51af6f02e271a2604953cdf6f665c62ca04b08022352d62932` |
+| `python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py` | `5becb7b7c5bdd9164c25984a00cb5ec03e2ca5fd0910d849572a06545d7b38d1` |
+
+The live container tree must be re-hashed at the next window; the local MX
+tree is the source reference for this layout fact.
+
 ## Pending assets
 
 The MetaX benchmark template named by the rules

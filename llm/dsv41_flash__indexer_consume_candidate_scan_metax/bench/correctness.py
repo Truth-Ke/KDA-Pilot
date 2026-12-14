@@ -24,13 +24,34 @@ host. Inputs are plain nested lists; ``blocks`` is ``[rows][n]`` with ``-1``
 padding, ``lens`` is ``[rows]``, and ``lc`` is the request-level visible
 compressed length used by the candidate-width gate. A single request is
 assumed (flat column == position), matching the production ``long1`` case.
+
+Arithmetic order (an explicit model, not a header-proven fact):
+
+* intra-quad: the documented ``mqa_weight_acc_pair`` fp32 weighted pair FMA
+  is modeled as two fused multiply-adds per adjacent head pair,
+  ``partial = fma(relu[h0], w[h0], fma(relu[h1], w[h1], partial))``, with
+  pairs visited in ascending order inside each contiguous eight-head quad;
+* cross-quad: each quad partial is rounded to TF32 (RNE) and the four values
+  are summed sequentially in fp32, quad 0 to quad 3;
+* the K scale is applied once after the cross-quad sum.
+
+The pair order and the sequential cross-quad order are assumptions recovered
+from the header evidence noted above; the deployed operator is the authority.
+The first GPU action on the assigned card is to measure ``E_baseline_oracle``
+before any bitwise claim. Wheel headers: ``mqa_dtype_policy.hpp``
+``ffe7dc3e…``, ``mqa_epilogue.hpp`` ``59d72dc0…``, ``mqa_reduce.hpp``
+``aecfb15e…``, ``nonpaged/dense_kv128.hpp`` ``5adf95cd…`` (full hashes in
+``docs/run_log.md``).
 """
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import math
 import random
 import struct
 import sys
+from fractions import Fraction
 
 NEG_INF = float("-inf")
 HEADS = 32
@@ -61,6 +82,114 @@ def tf32_round(value: float) -> float:
     return struct.unpack("<f", struct.pack("<I", sign | mag))[0]
 
 
+def _load_libm_fmaf():
+    """Return the platform libm ``fmaf`` symbol, or None when unavailable."""
+    try:
+        name = ctypes.util.find_library("m")
+        if not name:
+            return None
+        libm = ctypes.CDLL(name)
+        libm.fmaf.argtypes = [ctypes.c_float, ctypes.c_float, ctypes.c_float]
+        libm.fmaf.restype = ctypes.c_float
+        return libm.fmaf
+    except (OSError, AttributeError):
+        return None
+
+
+_LIBM_FMAF = _load_libm_fmaf()
+
+
+def _round_half_even(value: Fraction) -> int:
+    quotient, remainder = divmod(value.numerator, value.denominator)
+    twice = 2 * remainder
+    if twice < value.denominator:
+        return quotient
+    if twice > value.denominator:
+        return quotient + 1
+    return quotient if quotient % 2 == 0 else quotient + 1
+
+
+def _round_fraction_to_f32(value: Fraction) -> float:
+    """Correctly round an exact rational to binary32 (RNE)."""
+    if value == 0:
+        return 0.0
+    sign = -1.0 if value < 0 else 1.0
+    value = abs(value)
+    two = Fraction(2)
+    exponent = value.numerator.bit_length() - value.denominator.bit_length()
+    if value < two ** exponent:
+        exponent -= 1
+    while value >= two ** (exponent + 1):
+        exponent += 1
+
+    if exponent >= -126:
+        scaled = value / two ** (exponent - 23)
+        mantissa = _round_half_even(scaled)
+        if mantissa >= 1 << 24:
+            exponent += 1
+            mantissa >>= 1
+        if exponent > 127:
+            return sign * float("inf")
+        return sign * math.ldexp(mantissa, exponent - 23)
+
+    # Subnormal range: quantum 2^-149.
+    mantissa = _round_half_even(value / two ** -149)
+    if mantissa >= 1 << 23:
+        return sign * math.ldexp(1, -126)
+    return sign * math.ldexp(mantissa, -149)
+
+
+def fma32(a: float, b: float, c: float, backend: str | None = None) -> float:
+    """Exact fp32 fused multiply-add: round(a*b + c) with one rounding.
+
+    ``backend="libm"`` uses the platform ``fmaf``; ``backend="fraction"``
+    rounds the exact rational product-plus-add. Both are correctly rounded and
+    must agree bit for bit.
+    """
+    if backend is None:
+        backend = "libm" if _LIBM_FMAF is not None else "fraction"
+    if backend == "libm":
+        if _LIBM_FMAF is None:
+            raise RuntimeError("libm fmaf is unavailable")
+        return float(_LIBM_FMAF(a, b, c))
+    if backend == "fraction":
+        return _round_fraction_to_f32(Fraction(a) * Fraction(b) + Fraction(c))
+    raise ValueError(f"unknown fma backend: {backend}")
+
+
+def quad_reduce(partials: list[float], *, pairwise: bool = False) -> float:
+    """Cross-quad reduction over four fp32 partials.
+
+    Each partial is rounded to TF32 (RNE) first. The default is a sequential
+    fp32 sum (quad 0 to quad 3), the modeled deployed order; ``pairwise`` is
+    provided only to demonstrate that the order is observable.
+    """
+    if len(partials) != N_QUADS:
+        raise ValueError(f"expected {N_QUADS} quad partials, got {len(partials)}")
+    rounded = [tf32_round(value) for value in partials]
+    if pairwise:
+        left = f32(rounded[0] + rounded[1])
+        right = f32(rounded[2] + rounded[3])
+        return f32(left + right)
+    total = 0.0
+    for value in rounded:
+        total = f32(total + value)
+    return total
+
+
+def _quad_partial(
+    relu_by_head: list[int | float], weights: list[float], heads: list[int]
+) -> float:
+    """Weighted quad partial with the modeled fp32 pair-FMA order."""
+    partial = 0.0
+    for pair_start in range(0, len(heads), 2):
+        first = heads[pair_start]
+        second = heads[pair_start + 1]
+        inner = fma32(float(relu_by_head[second]), weights[second], partial)
+        partial = fma32(float(relu_by_head[first]), weights[first], inner)
+    return partial
+
+
 def int32_dot_bound() -> int:
     """Maximum |dot| for K = 128 int8 operands; must fit in int32."""
     return HEAD_DIM * 128 * 128
@@ -83,23 +212,23 @@ def _dot(q_row: list[int], k_row: list[int]) -> int:
 
 
 def _weighted_quads(
-    relu_by_head: list[int],
+    relu_by_head: list[int | float],
     weights: list[float],
     mode: str,
 ) -> float:
     """Combine per-head ReLU values with the head weights.
 
     mode selects the arithmetic contract:
-      * ``quad_tf32``: contiguous quads of eight heads, fp32 within a quad,
-        TF32-rounded partials summed in fp32 cross-quad;
-      * ``plain_sum``: sequential fp32 over all heads, no TF32;
+      * ``quad_tf32``: contiguous quads of eight heads, pair-FMA fp32 within a
+        quad, TF32-rounded partials summed sequentially in fp32 cross-quad;
+      * ``plain_sum``: sequential fp32 FMA over all heads, no TF32;
       * ``interleaved_quads``: the same TF32 path with head -> quad assigned
         by ``head % 4`` instead of contiguous groups.
     """
     if mode == "plain_sum":
         total = 0.0
         for head in range(HEADS):
-            total = f32(total + f32(float(relu_by_head[head]) * weights[head]))
+            total = fma32(float(relu_by_head[head]), weights[head], total)
         return total
 
     quads: list[list[int]] = [[] for _ in range(N_QUADS)]
@@ -109,13 +238,8 @@ def _weighted_quads(
         else:
             quads[head // QUAD_HEADS].append(head)
 
-    total = 0.0
-    for quad in quads:
-        partial = 0.0
-        for head in quad:
-            partial = f32(partial + f32(float(relu_by_head[head]) * weights[head]))
-        total = f32(total + tf32_round(partial))
-    return total
+    partials = [_quad_partial(relu_by_head, weights, quad) for quad in quads]
+    return quad_reduce(partials)
 
 
 def candidate_scores_model(
@@ -224,14 +348,20 @@ def candidate_scores_reference(
                 for dim in range(HEAD_DIM):
                     acc += q_head[dim] * k_row[dim]
                 relu_by_head.append(_relu(acc))
-            total = 0.0
+            partials = []
             for quad in range(N_QUADS):
                 partial = 0.0
-                for head in range(quad * QUAD_HEADS, (quad + 1) * QUAD_HEADS):
-                    partial = f32(
-                        partial + f32(float(relu_by_head[head]) * w[row][head])
+                for pair_start in range(0, QUAD_HEADS, 2):
+                    first = quad * QUAD_HEADS + pair_start
+                    second = first + 1
+                    inner = fma32(
+                        float(relu_by_head[second]), w[row][second], partial
                     )
-                total = f32(total + tf32_round(partial))
+                    partial = fma32(
+                        float(relu_by_head[first]), w[row][first], inner
+                    )
+                partials.append(partial)
+            total = quad_reduce(partials)
             out[row][slot] = f32(total * f32(k_scale[pos]))
     return out
 
@@ -358,7 +488,10 @@ def toy_inputs(
             [[rnd.randint(-128, 127) for _ in range(HEAD_DIM)] for _ in range(HEADS)]
             for _ in range(rows)
         ],
-        "w": [[rnd.uniform(-1.0, 1.0) for _ in range(HEADS)] for _ in range(rows)],
+        "w": [
+            [f32(rnd.uniform(-1.0, 1.0)) for _ in range(HEADS)]
+            for _ in range(rows)
+        ],
         "k_payload": [
             [rnd.randint(-128, 127) for _ in range(HEAD_DIM)]
             for _ in range(columns)
@@ -556,6 +689,143 @@ def test_plain_sum_variant_detected() -> None:
     _assert(detected, "plain fp32 head sum was not distinguished from quad TF32")
 
 
+def _bits(value: float) -> int:
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def _from_bits(bits: int) -> float:
+    return struct.unpack("<f", struct.pack("<I", bits))[0]
+
+
+def test_tf32_round_known_values() -> None:
+    """Pin RNE at the 13-bit drop boundary, including ties and overflow."""
+    cases = [
+        (0x3F800000, 0x3F800000),  # 1.0 unchanged
+        (0x3F801000, 0x3F800000),  # exactly half a quantum -> even (down)
+        (0x3F803000, 0x3F804000),  # 1.5 quanta -> even (up)
+        (0x3F805000, 0x3F804000),  # 2.5 quanta -> even (down)
+        (0x3F800FFF, 0x3F800000),  # just below half a quantum
+        (0xBF801000, 0xBF800000),  # negative half quantum -> even (down)
+        (0x7F7FFFFF, 0x7F800000),  # largest finite rounds up to +inf
+    ]
+    for source, expected in cases:
+        got = _bits(tf32_round(_from_bits(source)))
+        _assert(
+            got == expected,
+            f"tf32_round(0x{source:08X}) = 0x{got:08X}, expected 0x{expected:08X}",
+        )
+
+
+def test_fma_backends_agree() -> None:
+    if _LIBM_FMAF is None:
+        raise AssertionError("libm fmaf is required for the backend comparison")
+    rnd = random.Random(202)
+    for _ in range(500):
+        a = f32(rnd.uniform(-4.0, 4.0))
+        b = f32(rnd.uniform(-4.0, 4.0))
+        c = f32(rnd.uniform(-1.0e5, 1.0e5))
+        libm = fma32(a, b, c, backend="libm")
+        exact = fma32(a, b, c, backend="fraction")
+        _assert(
+            _bits(libm) == _bits(exact),
+            f"fma backends differ for ({a}, {b}, {c}): {libm} vs {exact}",
+        )
+
+
+def test_fma_vs_separate_rounding_diverges() -> None:
+    rnd = random.Random(303)
+    for _ in range(20000):
+        a = f32(rnd.uniform(-1.0, 1.0))
+        b = f32(rnd.uniform(-1.0, 1.0))
+        c = f32(rnd.uniform(-1.0e4, 1.0e4))
+        fused = fma32(a, b, c)
+        separate = f32(c + f32(a * b))
+        if _bits(fused) != _bits(separate):
+            return
+    raise AssertionError("no fused-vs-separate divergence found in 20000 triples")
+
+
+def test_quad_reduce_micro() -> None:
+    """Pin the cross-quad order and the TF32 rounding inside the reduction."""
+    # Sequential order absorbs both +1s into the 2^24 magnitudes before the
+    # -2^24 cancels, so the result is 0.0. A pairwise tree cancels first and
+    # keeps one +1, giving 1.0; the order is therefore observable.
+    partials = [float(2 ** 24), 1.0, 1.0, -float(2 ** 24)]
+    _assert(
+        _bits(quad_reduce(partials)) == _bits(0.0),
+        "sequential cross-quad order is not the modeled one",
+    )
+    _assert(
+        _bits(quad_reduce(partials, pairwise=True)) == _bits(1.0),
+        "pairwise control did not expose the order difference",
+    )
+    # Hand-computed TF32 rounding inside the reduction:
+    #   1 + 2^-11 (tie) -> 1.0;  1 + 3*2^-11 (tie) -> 1 + 2^-9.
+    rounded_case = [
+        _from_bits(0x3F801000),
+        _from_bits(0x3F803000),
+        0.0,
+        0.0,
+    ]
+    expected = 2.0 + 2.0 ** -9
+    _assert(
+        _bits(quad_reduce(rounded_case)) == _bits(expected) == 0x40002000,
+        "quad-reduce rounding does not match the hand-computed value",
+    )
+    _assert(
+        _bits(tf32_round(_from_bits(0x3F803000))) == 0x3F804000,
+        "quad partial TF32 rounding is wrong",
+    )
+
+
+def test_padded_blocks_are_neg_inf() -> None:
+    case = toy_inputs(seed=41, rows=2, n_blocks=6, lc=64)
+    case["blocks"][0] = [-1, 2, -1, 5, 1, -1]
+    case["lens"][0] = 63
+    model = run_model(case)
+    reference = run_reference(case)
+    _assert(bitwise_equal(model, reference), "padded-row model/reference differ")
+    for slot in range(6 * BLOCK_SIZE):
+        block = case["blocks"][0][slot // BLOCK_SIZE]
+        pos = _slot_position(block, slot, BLOCK_SIZE)
+        if block < 0:
+            _assert(
+                model[0][slot] == NEG_INF,
+                f"padded block slot {slot} is not -inf",
+            )
+        elif pos < 63:
+            _assert(
+                math.isfinite(model[0][slot])
+                and not math.isnan(model[0][slot]),
+                f"valid slot {slot} is not a finite score",
+            )
+
+
+def test_reference_matches_masked_rows() -> None:
+    case = toy_inputs(seed=43, rows=2, n_blocks=5, lc=61)
+    case["blocks"] = [[-1, 0, 7, 3, -1], [2, -1, 6, 1, 4]]
+    case["lens"] = [37, 61]
+    _assert(
+        bitwise_equal(run_model(case), run_reference(case)),
+        "model and reference differ on masked rows",
+    )
+
+
+def test_weights_are_fp32_rounded() -> None:
+    for seed in range(3):
+        case = toy_inputs(seed=seed)
+        for row in case["w"]:
+            for value in row:
+                _assert(
+                    _bits(value) == _bits(f32(value)),
+                    "test weight is not an fp32 value",
+                )
+    _assert(
+        f32(0.1) != 0.1,
+        "0.1 must not be exactly representable in fp32 (rounding is required)",
+    )
+
+
 TESTS = [
     test_int32_dot_bounds,
     test_model_matches_reference_bitwise,
@@ -570,6 +840,13 @@ TESTS = [
     test_mask_only_block_variant_detected,
     test_interleaved_quad_variant_detected,
     test_plain_sum_variant_detected,
+    test_tf32_round_known_values,
+    test_fma_backends_agree,
+    test_fma_vs_separate_rounding_diverges,
+    test_quad_reduce_micro,
+    test_padded_blocks_are_neg_inf,
+    test_reference_matches_masked_rows,
+    test_weights_are_fp32_rounded,
 ]
 
 

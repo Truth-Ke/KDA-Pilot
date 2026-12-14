@@ -166,3 +166,74 @@ Gate ledger after round 0: Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1
 correctness/bench BLOCKED (no coordinator GPU slot / bench assets); Gate 0.5
 trace BLOCKED; Gate 2/3 BLOCKED. No GPU, service, SSH, or remote action was
 taken.
+
+## 8. RLCR Round 1 (2026-12-14, CPU-only)
+
+Round-0 Codex review verdict: ADVANCED with required remediation. Round 1
+targets AC-1 remediation and the AC-2/AC-4 CPU contract (round-1 contract in
+the loop directory). BitLesson selector returned
+`BL-20261214-stdlib-fp32-oracle` for the correctness and contract work and
+`NONE` for the index/L2 work.
+
+### Correctness remediation (`bench/correctness.py`)
+
+- Added `fma32` with a platform `libm fmaf` path and an exact
+  `fractions.Fraction` correctly-rounded fallback; the two backends agree on
+  the tested triples.
+- Replaced separate mul/add rounding with the modeled deployed pair-FMA order
+  inside each contiguous eight-head quad; the cross-quad reduction rounds each
+  partial to TF32 and sums sequentially. The module docstring now records the
+  order, the assumption status, and the wheel header hashes.
+- Test weights are fp32-rounded (`toy_inputs`).
+- New deterministic checks: `tf32_round` known bit patterns (RNE ties,
+  negative, largest-finite-to-inf), FMA-backend agreement, FMA-vs-separate
+  divergence, a quad-reduce micro-test that pins the sequential order
+  (`[2^24, 1, 1, -2^24]` → sequential 0.0 vs pairwise 1.0), `-1` padding at
+  first/middle/last block positions, masked-row model/reference agreement with
+  `lens < lc`, and the fp32-weight invariant.
+- Command: `python3 -I bench/correctness.py` → **20/20 checks pass**.
+
+### Candidate contract (`solution/contract.py`, `bench/test_contract.py`)
+
+- Guard: `candidate_eligible` / `candidate_fallback_reason` for single
+  request, `block_size == 8`, non-empty blocks, width ≤ 16,384, and
+  `2 * width <= lc`.
+- `validate_inputs` rejects wrong dtypes/shapes/contiguity, row mismatches,
+  non-1-D `k_scale`, wrong `out`, and multi-request batches with explicit
+  `ValueError`s.
+- `epilogue_cpu` mirrors the modeled epilogue and is bitwise-checked against
+  the oracle epilogue; pre-ReLU and pre-quad scale variants are distinguishable.
+- Command: `python3 -I bench/test_contract.py` → **7/7 checks pass**.
+
+### Route audit and wrapper
+
+- `scripts/candidate_route_audit.py` flags TileLang-MACA, TileOps-Metax,
+  CuTe-DSL, `torch.compile`, and `.cu`/`.cuh` sources; self-test **7/7**, and
+  the current `solution/` tree audits clean.
+- `solution/candidate_scores.py` now calls `validate_inputs` and the
+  eligibility guard instead of bare asserts; it compiles
+  (`py_compile`) and remains the mcTriton kernel.
+
+### Candidate index / K layout (`bench/candidate_index.py`)
+
+- `slot_position`, `flat_column` (rejects `start > 0`), `valid_slot`,
+  `candidate_slots`, and a sorted-slot order for locality experiments.
+- Command: `python3 -I bench/test_candidate_index.py` → **10/10 checks pass**.
+- K layout resolved from the deployed MX source:
+  `gather_int8_index_k` materializes contiguous `payload int8 [n,128]` +
+  `scales float32 [n]` from the per-page 132-byte slot layout; the 132-byte
+  record is the cache layout, not the gathered operand. Source hashes and
+  citations are in `docs/baseline_source.md`.
+
+### Synthetic L2 working-set model (`bench/l2_working_set.py`, task13)
+
+- Models 132 B/position, 1,056 B/block, 2,048 blocks/row, 8 MiB L2, and the
+  BM-row union under full/partial/independent overlap.
+- Command: `python3 -I bench/l2_working_set.py --self-test` → **15/15 checks**;
+  `--output docs/l2_working_set.md` writes the modeled table. No speedup is
+  claimed; full-overlap BM=1024, partial-0.5 BM=4, partial-0.75 BM=8,
+  independent-128K BM=4 fit the 8 MiB L2.
+
+Gate ledger unchanged: Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1
+correctness/bench BLOCKED (coordinator GPU slot and 128K trace); Gate 0.5
+BLOCKED; Gate 2/3 BLOCKED. No GPU, service, SSH, or remote action was taken.

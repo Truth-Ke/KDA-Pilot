@@ -31,6 +31,24 @@ import torch
 import triton
 import triton.language as tl
 
+try:  # package import (bench harness) and flat import (task-local scripts)
+    from .contract import candidate_fallback_reason, validate_inputs
+except ImportError:  # pragma: no cover - flat import path
+    from contract import candidate_fallback_reason, validate_inputs
+
+_DTYPE_NAMES = {
+    torch.int8: "int8",
+    torch.int32: "int32",
+    torch.float32: "float32",
+}
+
+
+def _dtype_name(tensor: torch.Tensor) -> str:
+    name = _DTYPE_NAMES.get(tensor.dtype)
+    if name is not None:
+        return name
+    return str(tensor.dtype).replace("torch.", "")
+
 
 @triton.jit
 def _tf32_round(x):
@@ -96,21 +114,58 @@ def candidate_scores_int8(
     quad_tf32: bool = True,
     num_warps: int = 4,
 ) -> torch.Tensor:
-    """Score only the published candidate columns; returns fp32 [rows, 8n]."""
+    """Score only the published candidate columns; returns fp32 [rows, 8n].
+
+    The caller must have applied the eligibility guard; this wrapper rejects an
+    ineligible ``lc`` or a malformed operand set with ``ValueError`` so the
+    integration can fall back to the deployed path.
+    """
+    if blocks.dim() != 2:
+        raise ValueError(f"blocks must be 2-D, got shape {tuple(blocks.shape)}")
     rows, n = blocks.shape
     width = n * block_size
-    assert q.dtype == torch.int8 and q.shape[1:] == (32, 128), q.shape
-    assert w.dtype == torch.float32 and w.shape == (rows, 32)
-    assert k_payload.dtype == torch.int8 and k_payload.shape[1] == 128
-    assert k_scale.dtype == torch.float32
-    assert blocks.dtype == torch.int32 and blocks.is_contiguous()
-    assert lens.dtype == torch.int32 and lens.numel() == rows
-    for t in (q, w, k_payload, k_scale):
-        assert t.is_contiguous(), "v1 requires contiguous operands"
+
+    if out is None:
+        out_shape = (rows, width)
+        out_dtype = "float32"
+        out_contiguous = True
+    else:
+        if out.dim() != 2:
+            raise ValueError(f"out must be 2-D, got shape {tuple(out.shape)}")
+        out_shape = tuple(out.shape)
+        out_dtype = _dtype_name(out)
+        out_contiguous = out.is_contiguous()
+
+    contiguous = out_contiguous and all(
+        tensor.is_contiguous()
+        for tensor in (q, w, k_payload, k_scale, blocks, lens)
+    )
+    validate_inputs(
+        q_shape=tuple(q.shape),
+        q_dtype=_dtype_name(q),
+        w_shape=tuple(w.shape),
+        w_dtype=_dtype_name(w),
+        k_shape=tuple(k_payload.shape),
+        k_dtype=_dtype_name(k_payload),
+        k_scale_shape=tuple(k_scale.shape),
+        k_scale_dtype=_dtype_name(k_scale),
+        blocks_shape=tuple(blocks.shape),
+        blocks_dtype=_dtype_name(blocks),
+        lens_shape=tuple(lens.shape),
+        lens_dtype=_dtype_name(lens),
+        out_shape=out_shape,
+        out_dtype=out_dtype,
+        contiguous=contiguous,
+        request_count=1,
+    )
+    if not isinstance(lc, int) or isinstance(lc, bool) or lc < 1:
+        raise ValueError(f"lc must be a positive int, got {lc!r}")
+    reason = candidate_fallback_reason(int(lc), block_size, n, 1)
+    if reason is not None:
+        raise ValueError(f"candidate path not eligible: {reason}")
+
     if out is None:
         out = torch.empty((rows, width), dtype=torch.float32, device=q.device)
-    else:
-        assert out.shape == (rows, width) and out.dtype == torch.float32
     if rows == 0 or width == 0:
         return out
     _candidate_kernel[(rows, triton.cdiv(width, bn))](
