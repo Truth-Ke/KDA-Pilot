@@ -1,0 +1,55 @@
+{
+ "route_pin": {
+  "resident_131k": [
+   "mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256"
+  ],
+  "dense_control_4096": [
+   "mqa_policy: family=nonpaged_int8 route=merged reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=128"
+  ]
+ },
+ "pinned_models": {
+  "resident_131k": {
+   "model": "resident_kv256_packed_fold_trunc",
+   "max_abs": 0.0078125,
+   "per_cell_abs": [
+    0.0,
+    0.0029296875,
+    0.0,
+    0.0,
+    0.0078125,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "dense_control_4096": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 6.103515625e-05,
+   "per_cell_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    6.103515625e-05
+   ]
+  },
+  "wrong_route_dense_on_resident_cells": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 83.25
+  },
+  "legacy_contiguous_rne": {
+   "model": "legacy_contiguous_rne",
+   "max_abs": 112.375
+  }
+ },
+ "sanity": {
+  "resident_contract_matches_baseline": true,
+  "dense_control_contract_matches_baseline": true,
+  "legacy_contract_is_different": true,
+  "fold_order_favors_sequential": true
+ }
+}
+wrote /tmp/idx01_c500_epilogue_v5.json

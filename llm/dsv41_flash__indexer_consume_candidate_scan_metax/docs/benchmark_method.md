@@ -1,7 +1,9 @@
 # Benchmark method — GAP-IDX-01 candidate-only consume score
 
 Status: **CPU lane complete; formal C550 GPU lane BLOCKED; C500 NON-DEPLOY
-functional smoke PASSED after the route/oracle correction (2026-12-14).** The
+functional smoke PASSED after the route/oracle correction (2026-12-14), and
+the round-6 production-geometry aggregate measured wall speedup 0.6960 against
+the 1.5 target (PARTIAL, non-deploy).** The
 coordinator opened the shared C500 test host `10.201.6.8` / container
 `kezengxiang_sglang` (8× MetaX C500 63 GiB, MACA 3.10.1.11, driver 2.15.9,
 torch 2.10.0+metax3.10.1.3, mx-smi 3.100.0, triton 3.6.0+metax3.10.1.3,
@@ -80,7 +82,7 @@ stdlib-only so the dry-run, the linter, and the tests share one schema:
 |---|---|
 | `provenance` | common fields + `run_id`, `task_code_sha256`, `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`, `idle_before`, `device_smi_before`, `settings`, `versions`, `gpu_arch`, `evidence_class`; **no timing** |
 | `result` | common fields + the pident/identity block + `id`, `status`, `production`, `headline`, `fallback`, both `Stats`, raw event/wall samples, `speedup`, `correctness_rows`, `rows`; a `PASSED` row must carry both sides and a positive speedup, and a fallback row may not be headline |
-| `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count`, a workload hash, at least one eligible passed row, and no skipped composite row; otherwise PARTIAL |
+| `summary` | common fields + identity + `idle_before`/`idle_after` + `headline` + `passed`/`total` + `eligible_passed` + `workload_count`/`workloads_total`/`selected_workload_ids` + `workloads_path`/`workloads_sha256` + `skipped_composite`. `gate_status = PASS` requires deployment-class evidence, `passed == total == workload_count == workloads_total`, the selected ids equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a positive geomean, no skipped composite row, and a workload hash matching the readable `workloads_path`; otherwise PARTIAL. A full 13-row single-call suite is therefore always PARTIAL (the composite is skipped); a deploy PASS needs a full 12-row non-composite file plus the separate aggregate record |
 | `aggregate` | common fields + identity + `idle_after` + per-chunk rows + event and wall aggregate speedups + `target` + `meets_target` (wall vs target) + `work_model` + `plan` |
 
 Common fields are `measurement_status`, `gate_status`, task, host, command, and
@@ -138,7 +140,7 @@ delete old results and remeasure both sides.
 |---|---|
 | per-head dot | int8 x int8 -> int32, exact (K = 128 is overflow-free) |
 | candidate vs model | target bitwise at candidate columns |
-| candidate vs deployed baseline | the candidate now implements the pinned resident fold with exact `tl.fma` chains, TF32 truncation, and the header's head grouping. The comparison remains the documented envelope (invalid cells exactly `-inf`, no NaN, valid-cell `max_abs`/`max_rel`, and the sorted finite score multiset per row); bitwise is not claimed. On C500 the frozen `0.15 / 1e-3` envelope passes with `max_abs` 0.0625 (64-row edge) and 0.125 (1,024-row tail, 256-row sample) |
+| candidate vs deployed baseline | the candidate implements the pinned resident fold with exact `tl.fma` chains, the model-order sequential add association, TF32 truncation, and the header's head grouping; a split-tree extractor removes the per-head reduction. The comparison remains the documented envelope (invalid cells exactly `-inf`, no NaN, valid-cell `max_abs`/`max_rel`, and the sorted finite score multiset per row); bitwise is not claimed. On C500 the frozen `0.15 / 1e-3` envelope passes with `max_abs` 0.0625 (64-row edge) and 0.125 (1,024-row tail, 256-row sample) |
 | masking | every invalid candidate column exactly `-inf`, no NaN; a finite value at an invalid column fails |
 | fallback rows | candidate not dispatched; the deployed path runs and the candidate columns are gathered for a bit-identical comparison (poisoned buffers) |
 | current `atol`/`rtol` | `0.15` / `1e-3` in the workload file are provisional; they are re-frozen only after `E_baseline_oracle` is measured against the deployed operator |
@@ -168,19 +170,32 @@ contrast. `scripts/epilogue_probe.py` validates against the installed baseline:
 
 | model | max abs vs baseline |
 |---|---:|
-| resident fold (pinned) | **0.0039** |
-| dense Standard (pinned, SKV=4096 control) | **6.1e-5** |
-| dense model on resident cells (wrong route) | 28.0–74.6 |
-| legacy contiguous/RNE | 72.3–136.0 |
+| resident fold (pinned, probe v5) | **0.0078125** |
+| dense Standard (pinned, SKV=4096 control) | **6.103515625e-05** |
+| dense model on resident cells (wrong route) | 83.25 |
+| legacy contiguous/RNE | 112.375 |
 
-The candidate kernel (`solution/candidate_scores.py`) was corrected to the
-pinned resident fold with exact `tl.fma` chains. The frozen `0.15 / 1e-3`
-envelope now passes on two eligible C500 rows (max abs 0.0625 and 0.125,
-zero tolerance/multiset failures). The measured speeds are below baseline
-because the exact-chain implementation uses 32 row-reduction scans per tile;
-this is a functional smoke, not a performance claim (BS-9). The tolerance
-remains provisional for the C550 deployment wheel, where `E_baseline_oracle`
-must be repeated.
+The earlier `0.015625` / `0.00390625` values came from the brute-force search
+and the v3 probe; the v4 run recorded `0.0` on its probe data. The committed
+v5 artifact (`runs/c500_smoke/idx01_c500_epilogue_v5.json`) is the authority
+for the table above; it reruns the comparison with the round-6 probe code that
+adds the fold-order control.
+
+The probe also adds a **fold-order control** with weights spanning
+`1e-9 .. 1e6` and an alternating sign pattern. The installed baseline matches
+the sequential eight-add fold (max abs 512) better than the pairwise or
+grouped `(p0 + p1)` orders (both 2,048), so the model, contract, and kernel use
+the sequential order.
+
+The candidate kernel (`solution/candidate_scores.py`) implements the pinned
+resident fold with exact `tl.fma` chains, two separate sequential adds per
+quad, and a reshape/split head extractor (no per-head `tl.sum`). The frozen
+`0.15 / 1e-3` envelope passes on two eligible C500 rows (max abs 0.0625 and
+0.125, zero tolerance/multiset failures). With the split-tree extractor the
+C500 NON-DEPLOY speedups are **1.169** (64-row edge, 7 trials) and **1.017**
+(1,024-row tail, 3 trials); these are functional NON-DEPLOY numbers, not a
+C550 A/B claim. The tolerance remains provisional for the C550 deployment
+wheel, where `E_baseline_oracle` must be repeated.
 
 ## Workload contract and re-freeze protocol
 
@@ -208,9 +223,10 @@ and new hashes. The current freeze after the round-2 contract extension is
 
 The `chunk_aggregate_8k` row is a **composite** row: the single-call harness
 must run its per-chunk rows through `aggregate_consume.py --run` and aggregate
-outside the harness. The dry-run records it as `aggregate: true`; a real
-single-call run selecting it raises a clear `NotImplementedError` rather than
-silently measuring one 131,072-row call.
+outside the harness. The dry-run records it as `aggregate: true`; a full-suite
+single-call run skips it with a recorded `skipped_composite` list, and an
+explicit `--only` on it exits before allocation with a clear message rather
+than silently measuring one 131,072-row call.
 
 ## Aggregate driver (8,368-token chunks)
 
@@ -243,10 +259,37 @@ refuses to aggregate chunks whose `physical_gpu_id`, `pci_bus_id`, `gpu_uuid`,
 recorded, not compared — every subprocess mints a fresh one), then writes one
 `event="aggregate"` record with the summed-median event speedup and the
 summed-median wall speedup. A non-production plan (fewer than 16 chunks) is
-recorded with `plan.production=false` and cannot claim `gate_status=PASS`. **Wall is the judging metric** (plan AC-9), so
+recorded with `plan.production=false`. Only deploy+production evidence can
+emit `PASS` (meets) or `NO-GO` (misses); a non-deploy or non-production
+aggregate is always `PARTIAL`, even when it misses the target. **Wall is the judging metric** (plan AC-9), so
 `meets_target`/`gate_status` use wall; event is explanatory. A run whose chunks
 fail correctness exits nonzero and writes no aggregate timing row — no
 skipping and no synthetic fill.
+
+### Measured aggregate result (C500 NON-DEPLOY, round 6)
+
+The corrected runner completed all 16 chunks on C500 GPU 5 with the six
+identity keys matching and distinct per-chunk run ids. The measured result:
+event aggregate speedup **0.6952**, wall aggregate speedup **0.6960**,
+`meets_target=false`, `gate_status=PARTIAL` (non-deploy), 13 eligible chunks,
+105,968 eligible rows, work reduction 4.1876, and required per-call operator
+speedup 1.5291 for the 1.5x target. The record is
+`runs/c500_smoke/aggregate_r6/idx01_c500_r6_aggregate.jsonl` (sha256
+`d41e29f0b381def8d9b4a2458e62c7be64b6ddf02914af39cbdb045ef4fe275a`); the 16
+per-chunk records, plan, and log are in the same directory with a
+`SHA256SUMS` manifest.
+
+The candidate is not faster at production chunk geometry: the per-chunk
+speedup crosses 1.0 only around `lc >= 92k`, and the 8,368-row eligible chunks
+take about 30.2–31.4 ms each. That time is consistent with streaming the
+candidate K payload once per query row at roughly 560–580 GB/s
+(`rows × 16,384 × 128 bytes / time`; an arithmetic-intensity inference, not a
+hardware counter). The deployed baseline tiles many query rows over one KV
+tile and reuses K; the candidate reloads candidate positions per row, so the
+4.19x work reduction is largely offset by K traffic. The 64-row/1,024-row
+smoke speedups (1.169/1.017) do not extrapolate to 8,368-row chunks. A
+cross-row K-reuse / candidate-block-grouping change (BS-16) is required before
+the aggregate can approach 1.5x; the formal C550 A/B remains blocked.
 
 ## Fallback dispatch counter
 
@@ -271,7 +314,7 @@ file (the benchmark copy also contains the stdlib preflight):
 
 | task file | source | source sha256 | local copy sha256 |
 |---|---|---|---|
-| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `cb81cf3eed564e40692272c2066de365174d47cc7baef986e85e5228441dbe59` |
+| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `0092d9e39be79299b1d57375bc915539456963c54948971f5780dbe1fb21610c` |
 | `bench/metax_gate.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
 | `bench/metax_bench_common/README.md` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/README.md` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` |
 | `bench/metax_bench_common/metax_gate.py` | same as `bench/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
@@ -293,6 +336,12 @@ category decision, and production block tables. The C500 test host is a
 separate, NON-DEPLOY harness environment; its records cannot satisfy those
 missing items. `scripts/run_gpu7.sh` is a manual environment fallback from the
 earlier single-GPU probe, not a replacement for the official platform probe.
+
+Gate 1 also still needs the **BS-16 performance follow-up**: the candidate-only
+kernel reloads K per query row and the production-geometry aggregate is 0.6960
+wall, so the 1.5x A/B gate is not met. Cross-row K reuse or candidate-block
+grouping must be measured before a Gate 1 A/B claim; the C500 number is
+NON-DEPLOY evidence only.
 
 ## Commands (CPU-only, current phase)
 

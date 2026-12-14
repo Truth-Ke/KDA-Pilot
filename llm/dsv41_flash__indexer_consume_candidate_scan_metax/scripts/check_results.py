@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import re
@@ -80,6 +81,32 @@ TIMING_KEYS = {
 }
 PCI_RE = re.compile(r"^[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9]$")
 UUID_RE = re.compile(r"^GPU-[0-9a-fA-F-]+$")
+BENCH_WORKLOADS = Path(__file__).resolve().parent.parent / "bench" / "workloads.json"
+
+
+def _frozen_single_call_ids() -> frozenset[str]:
+    try:
+        rows = json.loads(BENCH_WORKLOADS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(
+        str(row["id"])
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("id")
+        and row.get("function") != "consume_aggregate"
+    )
+
+
+FROZEN_SINGLE_CALL_IDS = _frozen_single_call_ids()
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _timing_fields(record: dict) -> list[str]:
@@ -229,15 +256,63 @@ def _lint_summary(record: dict) -> list[str]:
                 "summary PASS needs at least one eligible/headline passed row"
             )
         workload_count = record.get("workload_count")
+        workloads_total = record.get("workloads_total")
         if not isinstance(workload_count, int) or isinstance(workload_count, bool):
             problems.append("summary PASS needs an integer workload_count")
-        elif isinstance(total, int) and total != workload_count:
+        if not isinstance(workloads_total, int) or isinstance(workloads_total, bool):
+            problems.append("summary PASS needs an integer workloads_total")
+        elif isinstance(workload_count, int) and workload_count != workloads_total:
+            problems.append(
+                "summary PASS must cover the whole workload file "
+                "(workload_count == workloads_total)"
+            )
+        if isinstance(total, int) and isinstance(workload_count, int) and total != workload_count:
             problems.append(
                 "summary PASS must cover exactly workload_count workloads"
             )
+        selected = record.get("selected_workload_ids")
+        if not isinstance(selected, (list, tuple)):
+            problems.append("summary PASS needs selected_workload_ids")
+        elif {str(value) for value in selected} != FROZEN_SINGLE_CALL_IDS:
+            problems.append(
+                "summary PASS must select exactly the frozen non-composite ids"
+            )
+        headline = record.get("headline")
+        if isinstance(headline, dict):
+            count = headline.get("headline_workloads")
+            if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+                problems.append(
+                    "summary PASS needs at least one headline workload"
+                )
+            geomean = headline.get("geomean_speedup")
+            if (
+                not isinstance(geomean, (int, float))
+                or isinstance(geomean, bool)
+                or not math.isfinite(geomean)
+                or geomean <= 0
+            ):
+                problems.append(
+                    "summary PASS needs a positive finite headline geomean"
+                )
         sha = record.get("workloads_sha256")
         if not isinstance(sha, str) or not re.match(r"^[0-9a-f]{64}$", sha):
             problems.append("summary PASS needs a workloads_sha256")
+        else:
+            workloads_path = record.get("workloads_path")
+            if not isinstance(workloads_path, str) or not workloads_path:
+                problems.append(
+                    "summary PASS needs a readable workloads_path"
+                )
+            else:
+                path = Path(workloads_path)
+                if not path.is_file():
+                    problems.append(
+                        "summary PASS workloads_path is not readable"
+                    )
+                elif _file_sha256(path) != sha:
+                    problems.append(
+                        "summary PASS workloads_sha256 does not match the file"
+                    )
     return problems
 
 
@@ -309,8 +384,18 @@ def _lint_aggregate(record: dict) -> list[str]:
         problems.append("aggregate PASS requires meets_target = true")
     if gate == "NO-GO" and meets is not False:
         problems.append("aggregate NO-GO requires meets_target = false")
-    if meets is False and gate != "NO-GO":
-        problems.append("aggregate with meets_target = false must be NO-GO")
+    deployed = record.get("evidence_class") == "deploy"
+    production = isinstance(plan, dict) and plan.get("production") is True
+    if deployed and production:
+        expected = "PASS" if meets is True else "NO-GO"
+        if gate != expected:
+            problems.append(
+                "deploy production aggregate gate must match meets_target"
+            )
+    elif gate in {"PASS", "NO-GO"}:
+        problems.append(
+            "non-deploy or non-production aggregate must be PARTIAL"
+        )
     event = record.get("aggregate_speedup_event")
     wall = record.get("aggregate_speedup_wall")
     target = record.get("target")
@@ -474,16 +559,20 @@ def _valid_gpu() -> dict:
     }
 
 
-def _valid_summary() -> dict:
+def _valid_summary(workloads_path: Path, workloads_sha256: str) -> dict:
+    ids = sorted(FROZEN_SINGLE_CALL_IDS)
     return {
         **_base("summary", "PASS"),
         "idle_after": {"compute_processes": []},
-        "headline": {"headline_workloads": 1, "geomean_speedup": 2.0},
-        "passed": 1,
-        "total": 1,
-        "eligible_passed": 1,
-        "workload_count": 1,
-        "workloads_sha256": "e" * 64,
+        "headline": {"headline_workloads": 3, "geomean_speedup": 2.0},
+        "passed": 12,
+        "total": 12,
+        "eligible_passed": 12,
+        "workload_count": 12,
+        "workloads_total": 12,
+        "selected_workload_ids": ids,
+        "workloads_path": str(workloads_path),
+        "workloads_sha256": workloads_sha256,
     }
 
 
@@ -526,6 +615,8 @@ def _valid_aggregate() -> dict:
 
 
 def self_test() -> int:
+    import tempfile
+
     checks = 0
     failures = 0
 
@@ -538,16 +629,47 @@ def self_test() -> int:
             failures += 1
             print(f"FAIL {name}")
 
+    temp_dir = tempfile.TemporaryDirectory()
+    frozen_rows = [
+        row
+        for row in json.loads(BENCH_WORKLOADS.read_text(encoding="utf-8"))
+        if row.get("function") != "consume_aggregate"
+    ]
+    summary_path = Path(temp_dir.name) / "workloads12.json"
+    summary_path.write_text(json.dumps(frozen_rows), encoding="utf-8")
+    summary_sha = _file_sha256(summary_path)
+
     dry = _valid_dry_run()
     provenance = _valid_provenance()
     gpu = _valid_gpu()
-    summary = _valid_summary()
+    summary = _valid_summary(summary_path, summary_sha)
     aggregate = _valid_aggregate()
     check("valid_dry_run", not lint_record(dry))
     check("valid_provenance", not lint_record(provenance))
     check("valid_gpu_measured", not lint_record(gpu))
     check("valid_summary", not lint_record(summary))
     check("valid_aggregate", not lint_record(aggregate))
+
+    non_deploy_miss = copy.deepcopy(aggregate)
+    non_deploy_miss["evidence_class"] = "non_deploy"
+    non_deploy_miss["gpu_arch"] = "C500"
+    non_deploy_miss["gate_status"] = "PARTIAL"
+    non_deploy_miss["meets_target"] = False
+    non_deploy_miss["aggregate_speedup_wall"] = 0.5
+    check("valid_non_deploy_miss_partial", not lint_record(non_deploy_miss))
+
+    deploy_miss = copy.deepcopy(aggregate)
+    deploy_miss["gate_status"] = "NO-GO"
+    deploy_miss["meets_target"] = False
+    deploy_miss["aggregate_speedup_wall"] = 0.5
+    check("valid_deploy_production_nogo", not lint_record(deploy_miss))
+
+    non_production_miss = copy.deepcopy(aggregate)
+    non_production_miss["plan"]["production"] = False
+    non_production_miss["gate_status"] = "PARTIAL"
+    non_production_miss["meets_target"] = False
+    non_production_miss["aggregate_speedup_wall"] = 0.5
+    check("valid_non_production_miss_partial", not lint_record(non_production_miss))
 
     mutations = []
 
@@ -586,7 +708,7 @@ def self_test() -> int:
     add("bad_evidence_class", provenance, lambda r: r.__setitem__("evidence_class", "official"))
     add(
         "c500_non_deploy_gate_pass",
-        _valid_summary(),
+        summary,
         lambda r: (
             r.__setitem__("gpu_arch", "C500"),
             r.__setitem__("evidence_class", "non_deploy"),
@@ -646,6 +768,48 @@ def self_test() -> int:
         summary,
         lambda r: r.__setitem__("skipped_composite", ["chunk_aggregate_8k"]),
     )
+    add(
+        "summary_eligible_only_subset_pass",
+        summary,
+        lambda r: (
+            r.__setitem__("selected_workload_ids", ["edge_partial_newest_block"]),
+            r.__setitem__("workload_count", 1),
+            r.__setitem__("workloads_total", 1),
+            r.__setitem__("total", 1),
+            r.__setitem__("passed", 1),
+            r.__setitem__("eligible_passed", 1),
+            r.__setitem__("headline", {"headline_workloads": 1, "geomean_speedup": 2.0}),
+        ),
+    )
+    add(
+        "summary_zero_headline_pass",
+        summary,
+        lambda r: r.__setitem__(
+            "headline", {"headline_workloads": 0, "geomean_speedup": None}
+        ),
+    )
+    add(
+        "summary_missing_workloads_total",
+        summary,
+        lambda r: r.pop("workloads_total"),
+    )
+    add(
+        "summary_wrong_selected_ids",
+        summary,
+        lambda r: r["selected_workload_ids"].__setitem__(
+            0, "not_a_frozen_id"
+        ),
+    )
+    add(
+        "summary_hash_mismatch",
+        summary,
+        lambda r: r.__setitem__("workloads_sha256", "f" * 64),
+    )
+    add(
+        "summary_missing_workloads_path",
+        summary,
+        lambda r: r.pop("workloads_path"),
+    )
 
     add("aggregate_missing_chunks", aggregate, lambda r: r.pop("chunks"))
     add("aggregate_empty_chunks", aggregate, lambda r: r.__setitem__("chunks", []))
@@ -697,6 +861,24 @@ def self_test() -> int:
         "aggregate_missing_work_model",
         aggregate,
         lambda r: r.pop("work_model"),
+    )
+    add(
+        "aggregate_non_deploy_nogo",
+        non_deploy_miss,
+        lambda r: r.__setitem__("gate_status", "NO-GO"),
+    )
+    add(
+        "aggregate_non_deploy_pass",
+        aggregate,
+        lambda r: (
+            r.__setitem__("evidence_class", "non_deploy"),
+            r.__setitem__("gpu_arch", "C500"),
+        ),
+    )
+    add(
+        "aggregate_non_production_nogo",
+        non_production_miss,
+        lambda r: r.__setitem__("gate_status", "NO-GO"),
     )
 
     blocked = copy.deepcopy(gpu)

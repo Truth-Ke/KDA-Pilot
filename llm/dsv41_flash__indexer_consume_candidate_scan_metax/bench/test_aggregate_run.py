@@ -59,6 +59,9 @@ common = {
     "command": "fake-bench " + args.only,
     "versions": versions,
 }
+hostname = os.environ.get("FAKE_HOSTNAME", "fake-host")
+if chunk_index == 1:
+    hostname = os.environ.get("FAKE_HOSTNAME_CHUNK1", hostname)
 identity = {
     "run_id": uuid.uuid4().hex,
     "task_code_sha256": "a" * 64,
@@ -69,6 +72,8 @@ identity = {
     "evidence_class": "deploy",
     "gpu_arch": "C550",
 }
+if not os.environ.get("FAKE_NO_HOSTNAME"):
+    identity["hostname"] = hostname
 rows_out = [
     {"event": "provenance", **common, **identity},
     {
@@ -177,6 +182,43 @@ def main() -> int:
         finally:
             os.environ.pop("FAKE_PCI_CHUNK1", None)
         check("mixed_device_refused", refused)
+
+        # A different hostname, and a missing hostname, must both be refused.
+        os.environ["FAKE_HOSTNAME_CHUNK1"] = "other-host"
+        try:
+            aggregate_consume.run_plan(
+                plan_path,
+                root / "aggregate_host.jsonl",
+                benchmark=fake,
+                correctness_rows=8,
+                timeout_seconds=120,
+            )
+        except RuntimeError as exc:
+            refused_host = "hostname" in str(exc)
+            print(f"  refused hostname: {exc}")
+        else:
+            refused_host = False
+        finally:
+            os.environ.pop("FAKE_HOSTNAME_CHUNK1", None)
+        check("different_hostname_refused", refused_host)
+
+        os.environ["FAKE_NO_HOSTNAME"] = "1"
+        try:
+            aggregate_consume.run_plan(
+                plan_path,
+                root / "aggregate_no_host.jsonl",
+                benchmark=fake,
+                correctness_rows=8,
+                timeout_seconds=120,
+            )
+        except RuntimeError as exc:
+            refused_missing = "hostname" in str(exc)
+            print(f"  refused missing hostname: {exc}")
+        else:
+            refused_missing = False
+        finally:
+            os.environ.pop("FAKE_NO_HOSTNAME", None)
+        check("missing_hostname_refused", refused_missing)
 
     print(f"{checks - failures}/{checks} aggregate-run checks passed")
     return 0 if failures == 0 else 1

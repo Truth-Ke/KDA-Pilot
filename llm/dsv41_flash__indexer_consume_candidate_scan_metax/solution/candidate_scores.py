@@ -102,34 +102,104 @@ def _candidate_kernel(
     q = tl.load(Q + row * H * D + h[:, None] * D + d[None, :])
     k = tl.load(KP + pos[:, None] * D + d[None, :],
                 mask=valid[:, None], other=0)
-    acc = tl.dot(q, tl.trans(k), out_dtype=tl.int32)      # [H, BN] int32
+    # [BN, H] orientation: the int8 dot is exact, so transposing changes no
+    # value, and it lets the head extractor below use reshape/split only.
+    acc = tl.dot(k, tl.trans(q), out_dtype=tl.int32)      # [BN, H] int32
     relu = tl.maximum(acc, 0).to(tl.float32)
-    w = tl.load(W + row * H + h)
     if FOLD_EPI:
-        # Pinned resident KV256 packed fold: head = fragment*16 + quad*4 + i.
-        # The header's pk_fma chains are fp32 FMA in a fixed order; reproduce
-        # the exact chains (tl.fma, one fused multiply-add per head) so the
-        # TF32 truncation lands on the same partial as the hardware.
-        total = tl.zeros((BN,), tl.float32)
-        for quad in tl.static_range(4):
-            base = quad * 4
-            p0 = tl.zeros((BN,), tl.float32)
-            p1 = tl.zeros((BN,), tl.float32)
-            for j in tl.static_range(4):
-                head0 = (j // 2) * 16 + base + (j % 2) * 2
-                head1 = head0 + 1
-                value0 = tl.sum(
-                    tl.where((h == head0)[:, None], relu, 0.0), axis=0
-                )
-                p0 = tl.fma(value0, tl.load(W + row * H + head0), p0)
-                value1 = tl.sum(
-                    tl.where((h == head1)[:, None], relu, 0.0), axis=0
-                )
-                p1 = tl.fma(value1, tl.load(W + row * H + head1), p1)
-            total += _tf32_trunc(p0) + _tf32_trunc(p1)
+        # Split the last axis into the 32 [BN] head vectors in
+        # head = fragment*16 + quad*4 + i order; no per-head reduction.
+        x = tl.reshape(relu, (BN, 2, 4, 2, 2))   # (n, q, i_hi, i_lo)
+        lo0, lo1 = tl.split(x)                   # i_lo = 0 / 1
+        i0, i2 = tl.split(lo0)                   # i = 0 / 2
+        i1, i3 = tl.split(lo1)                   # i = 1 / 3
+
+        a = tl.reshape(i0, (BN, 2, 2, 2))        # (n, q_hi, q_lo)
+        a0, a1 = tl.split(a)                     # q_lo = 0 / 1
+        i0q0, i0q2 = tl.split(a0)                # (n,)
+        i0q1, i0q3 = tl.split(a1)
+        i0q0n0, i0q0n1 = tl.split(i0q0)
+        i0q1n0, i0q1n1 = tl.split(i0q1)
+        i0q2n0, i0q2n1 = tl.split(i0q2)
+        i0q3n0, i0q3n1 = tl.split(i0q3)
+
+        a = tl.reshape(i1, (BN, 2, 2, 2))
+        a0, a1 = tl.split(a)
+        i1q0, i1q2 = tl.split(a0)
+        i1q1, i1q3 = tl.split(a1)
+        i1q0n0, i1q0n1 = tl.split(i1q0)
+        i1q1n0, i1q1n1 = tl.split(i1q1)
+        i1q2n0, i1q2n1 = tl.split(i1q2)
+        i1q3n0, i1q3n1 = tl.split(i1q3)
+
+        a = tl.reshape(i2, (BN, 2, 2, 2))
+        a0, a1 = tl.split(a)
+        i2q0, i2q2 = tl.split(a0)
+        i2q1, i2q3 = tl.split(a1)
+        i2q0n0, i2q0n1 = tl.split(i2q0)
+        i2q1n0, i2q1n1 = tl.split(i2q1)
+        i2q2n0, i2q2n1 = tl.split(i2q2)
+        i2q3n0, i2q3n1 = tl.split(i2q3)
+
+        a = tl.reshape(i3, (BN, 2, 2, 2))
+        a0, a1 = tl.split(a)
+        i3q0, i3q2 = tl.split(a0)
+        i3q1, i3q3 = tl.split(a1)
+        i3q0n0, i3q0n1 = tl.split(i3q0)
+        i3q1n0, i3q1n1 = tl.split(i3q1)
+        i3q2n0, i3q2n1 = tl.split(i3q2)
+        i3q3n0, i3q3n1 = tl.split(i3q3)
+
+        zero = tl.zeros((BN,), tl.float32)
+        total = zero
+
+        p0 = tl.fma(i0q0n0, tl.load(W + row * H + 0), zero)
+        p0 = tl.fma(i2q0n0, tl.load(W + row * H + 2), p0)
+        p0 = tl.fma(i0q0n1, tl.load(W + row * H + 16), p0)
+        p0 = tl.fma(i2q0n1, tl.load(W + row * H + 18), p0)
+        p1 = tl.fma(i1q0n0, tl.load(W + row * H + 1), zero)
+        p1 = tl.fma(i3q0n0, tl.load(W + row * H + 3), p1)
+        p1 = tl.fma(i1q0n1, tl.load(W + row * H + 17), p1)
+        p1 = tl.fma(i3q0n1, tl.load(W + row * H + 19), p1)
+        total = total + _tf32_trunc(p0)
+        total = total + _tf32_trunc(p1)
+
+        p0 = tl.fma(i0q1n0, tl.load(W + row * H + 4), zero)
+        p0 = tl.fma(i2q1n0, tl.load(W + row * H + 6), p0)
+        p0 = tl.fma(i0q1n1, tl.load(W + row * H + 20), p0)
+        p0 = tl.fma(i2q1n1, tl.load(W + row * H + 22), p0)
+        p1 = tl.fma(i1q1n0, tl.load(W + row * H + 5), zero)
+        p1 = tl.fma(i3q1n0, tl.load(W + row * H + 7), p1)
+        p1 = tl.fma(i1q1n1, tl.load(W + row * H + 21), p1)
+        p1 = tl.fma(i3q1n1, tl.load(W + row * H + 23), p1)
+        total = total + _tf32_trunc(p0)
+        total = total + _tf32_trunc(p1)
+
+        p0 = tl.fma(i0q2n0, tl.load(W + row * H + 8), zero)
+        p0 = tl.fma(i2q2n0, tl.load(W + row * H + 10), p0)
+        p0 = tl.fma(i0q2n1, tl.load(W + row * H + 24), p0)
+        p0 = tl.fma(i2q2n1, tl.load(W + row * H + 26), p0)
+        p1 = tl.fma(i1q2n0, tl.load(W + row * H + 9), zero)
+        p1 = tl.fma(i3q2n0, tl.load(W + row * H + 11), p1)
+        p1 = tl.fma(i1q2n1, tl.load(W + row * H + 25), p1)
+        p1 = tl.fma(i3q2n1, tl.load(W + row * H + 27), p1)
+        total = total + _tf32_trunc(p0)
+        total = total + _tf32_trunc(p1)
+
+        p0 = tl.fma(i0q3n0, tl.load(W + row * H + 12), zero)
+        p0 = tl.fma(i2q3n0, tl.load(W + row * H + 14), p0)
+        p0 = tl.fma(i0q3n1, tl.load(W + row * H + 28), p0)
+        p0 = tl.fma(i2q3n1, tl.load(W + row * H + 30), p0)
+        p1 = tl.fma(i1q3n0, tl.load(W + row * H + 13), zero)
+        p1 = tl.fma(i3q3n0, tl.load(W + row * H + 15), p1)
+        p1 = tl.fma(i1q3n1, tl.load(W + row * H + 29), p1)
+        p1 = tl.fma(i3q3n1, tl.load(W + row * H + 31), p1)
+        total = total + _tf32_trunc(p0)
+        total = total + _tf32_trunc(p1)
     else:
-        weighted = relu * w[:, None]
-        total = tl.sum(weighted, axis=0)                   # plain fp32 sum
+        w = tl.load(W + row * H + h)
+        weighted = relu * w[None, :]
+        total = tl.sum(weighted, axis=1)                   # plain fp32 sum
     scale = tl.load(KS + pos, mask=valid, other=0.0)
     score = total * scale                                  # KV scale after reduce
     score = tl.where(valid, score, float("-inf"))

@@ -316,6 +316,7 @@ CHUNK_IDENTITY_KEYS = (
     "gpu_uuid",
     "task_code_sha256",
     "host",
+    "hostname",
 )
 
 
@@ -342,14 +343,6 @@ def _check_same_device(measurements: list[dict]) -> None:
                     f"chunk {measurement['id']}: {key} differs from the first "
                     "chunk; the aggregate would mix machines or code versions"
                 )
-        if (
-            "hostname" in first
-            and "hostname" in provenance
-            and provenance["hostname"] != first["hostname"]
-        ):
-            raise RuntimeError(
-                f"chunk {measurement['id']}: hostname differs from the first chunk"
-            )
 
 
 def run_plan(

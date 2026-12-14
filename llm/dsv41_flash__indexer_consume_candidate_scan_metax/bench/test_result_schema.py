@@ -83,6 +83,32 @@ def main() -> int:
         and chunk_public.get("end") == 33472,
     )
 
+    # provenance/summary records must carry the hostname used by the
+    # aggregate chunk-identity check.
+    provenance_record = result_schema.provenance_record(
+        {
+            "measurement_status": "gpu_measured",
+            "gate_status": "PARTIAL",
+            "task": result_schema.TASK,
+            "host": "host-a",
+            "hostname": "hostname-a",
+            "command": "python3 bench/benchmark.py",
+            "versions": {"python": "3.12.3"},
+            "run_id": "a" * 32,
+            "task_code_sha256": "b" * 64,
+            "physical_gpu_id": 5,
+            "pci_bus_id": "0000:38:00.0",
+            "gpu_uuid": "GPU-11111111-2222-3333-4444-555555555555",
+            "idle_before": {"compute_processes": []},
+            "evidence_class": "non_deploy",
+            "gpu_arch": "C500",
+        }
+    )
+    check(
+        "provenance_carries_hostname",
+        provenance_record.get("hostname") == "hostname-a",
+    )
+
     # --- mx-smi -L parsing ---------------------------------------------
     block_form = "\n".join(
         [
@@ -191,6 +217,7 @@ def main() -> int:
     check("uuid_regex_rejects_label", not result_schema.UUID_RE.match("MetaX-C500"))
 
     # --- summary PASS coverage guard ----------------------------------
+    frozen_ids = sorted(result_schema.FROZEN_SINGLE_CALL_IDS)
     provenance = {
         "measurement_status": "gpu_measured",
         "gate_status": "PARTIAL",
@@ -199,14 +226,43 @@ def main() -> int:
         "command": "python3 bench/benchmark.py",
         "versions": {"python": "3.12.3", "torch": "2.10"},
         "workload_count": 12,
+        "workloads_total": 12,
+        "selected_workload_ids": frozen_ids,
         "workloads_sha256": "a" * 64,
-        "skipped_composite": ["chunk_aggregate_8k"],
+        "skipped_composite": [],
         "evidence_class": "deploy",
         "gpu_arch": "C550",
         "idle_before": {"compute_processes": []},
     }
-    full = result_schema.summary_record(
+    clean = result_schema.summary_record(
         provenance,
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=12,
+        total=12,
+        eligible_passed=10,
+        idle_after={"compute_processes": []},
+    )
+    check("summary_full_coverage_pass", clean["gate_status"] == "PASS")
+    check("summary_carries_workload_count", clean.get("workload_count") == 12)
+    check(
+        "summary_carries_workload_total",
+        clean.get("workloads_total") == 12,
+    )
+    check(
+        "summary_carries_selected_ids",
+        clean.get("selected_workload_ids") == frozen_ids,
+    )
+    check(
+        "summary_carries_workload_sha",
+        clean.get("workloads_sha256") == "a" * 64,
+    )
+    skipped = result_schema.summary_record(
+        {
+            **provenance,
+            "workload_count": 12,
+            "workloads_total": 13,
+            "skipped_composite": ["chunk_aggregate_8k"],
+        },
         headline={"headline_workloads": 10, "geomean_speedup": 2.0},
         passed=12,
         total=12,
@@ -215,40 +271,45 @@ def main() -> int:
     )
     check(
         "summary_skipped_composite_is_partial",
-        full["gate_status"] == "PARTIAL",
-    )
-    clean = result_schema.summary_record(
-        {**provenance, "workload_count": 12, "skipped_composite": []},
-        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
-        passed=12,
-        total=12,
-        eligible_passed=10,
-        idle_after={"compute_processes": []},
-    )
-    check("summary_full_coverage_pass", clean["gate_status"] == "PASS")
-    check("summary_carries_workload_count", full.get("workload_count") == 12)
-    check(
-        "summary_carries_workload_sha",
-        full.get("workloads_sha256") == "a" * 64,
+        skipped["gate_status"] == "PARTIAL",
     )
     check(
         "summary_carries_skipped_composite",
-        full.get("skipped_composite") == ["chunk_aggregate_8k"],
+        skipped.get("skipped_composite") == ["chunk_aggregate_8k"],
     )
-    short = result_schema.summary_record(
+    subset = result_schema.summary_record(
+        {
+            **provenance,
+            "workload_count": 1,
+            "workloads_total": 1,
+            "selected_workload_ids": ["edge_partial_newest_block"],
+        },
+        headline={"headline_workloads": 1, "geomean_speedup": 2.0},
+        passed=1,
+        total=1,
+        eligible_passed=1,
+        idle_after={"compute_processes": []},
+    )
+    check("summary_eligible_subset_is_partial", subset["gate_status"] == "PARTIAL")
+    zero_headline = result_schema.summary_record(
         provenance,
-        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
-        passed=11,
-        total=11,
-        eligible_passed=9,
+        headline={"headline_workloads": 0, "geomean_speedup": None},
+        passed=12,
+        total=12,
+        eligible_passed=12,
         idle_after={"compute_processes": []},
     )
     check(
-        "summary_subset_is_partial",
-        short["gate_status"] == "PARTIAL",
+        "summary_zero_headline_is_partial",
+        zero_headline["gate_status"] == "PARTIAL",
     )
     fallback_only = result_schema.summary_record(
-        {**provenance, "workload_count": 1},
+        {
+            **provenance,
+            "workload_count": 1,
+            "workloads_total": 1,
+            "selected_workload_ids": ["fallback_8k_tail_lc8384"],
+        },
         headline={"headline_workloads": 0, "geomean_speedup": None},
         passed=1,
         total=1,
@@ -268,6 +329,15 @@ def main() -> int:
         idle_after={"compute_processes": []},
     )
     check("summary_missing_hash_is_partial", no_hash["gate_status"] == "PARTIAL")
+    wrong_ids = result_schema.summary_record(
+        {**provenance, "selected_workload_ids": ["not_a_frozen_id"]},
+        headline={"headline_workloads": 10, "geomean_speedup": 2.0},
+        passed=12,
+        total=12,
+        eligible_passed=10,
+        idle_after={"compute_processes": []},
+    )
+    check("summary_wrong_ids_is_partial", wrong_ids["gate_status"] == "PARTIAL")
 
     print(f"{checks - failures}/{checks} result_schema checks passed")
     return 0 if failures == 0 else 1

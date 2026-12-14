@@ -727,3 +727,205 @@ summary with `workload_count=1`, `skipped_composite=['chunk_aggregate_8k']`,
 message and writes no file. Evidence:
 `runs/c500_smoke/idx01_c500_skip_test.jsonl` (`0ac2967e…`) and `.log`
 (`21a5ee17…`).
+
+---
+
+# Round 6 (2026-12-14 19:05–20:05) — gate loopholes, fold exactness, performance
+
+Round contract: close BS-10/11/12/13/14 and execute BS-9 performance. Formal
+C550 gates remain blocked; no C550 claim.
+
+## Summary gate (BS-10)
+
+- `bench/benchmark.py` now records `workloads_total` (all rows in the
+  `--workloads` file) and `selected_workload_ids` alongside the selected
+  `workload_count`. `_provenance` receives the unfiltered rows.
+- `summary_record` PASS now requires deploy evidence,
+  `passed == total == workload_count == workloads_total`, the selected ids
+  equal to the 12 frozen non-composite ids, `headline_workloads >= 1`, a
+  positive finite geomean, no skipped composite, a 64-hex workload hash, and
+  (in the linter) a readable `workloads_path` whose hash matches.
+- `scripts/check_results.py` mirrors every condition; self-test 68/68 with
+  mutations for an eligible-only subset, zero headline, missing
+  `workloads_total`, wrong ids, hash mismatch, and missing path.
+- `bench/test_result_schema.py` covers eligible subset, full 13-row with
+  composite skipped, 12-row full selection -> PASS, fallback-only, and
+  zero-headline (35/35).
+- Consequence documented: a 13-row single-call suite is always PARTIAL because
+  the composite is skipped; a deploy PASS requires a full 12-row non-composite
+  file plus the separate aggregate record.
+
+## Aggregate evidence class (BS-12)
+
+- `aggregate_record` now emits PASS only for deploy+production+meets, NO-GO
+  only for deploy+production+miss, and PARTIAL otherwise. The linter rejects
+  non-deploy PASS/NO-GO and NO-GO on a non-production plan, and requires a
+  deploy production gate to match `meets_target`.
+- Self-test covers non-deploy miss -> PARTIAL (lint clean), deploy production
+  miss -> NO-GO, non-production miss -> PARTIAL, non-deploy NO-GO -> reject.
+
+## Chunk identity (BS-14)
+
+- `hostname` is now in `CHUNK_IDENTITY_KEYS`; the conditional comparison is
+  gone. The fake benchmark emits `hostname` and the test refuses a different
+  hostname (13/13) and a missing hostname (missing-identity error).
+
+## Fold association (BS-11)
+
+- The kernel FOLD_EPI branch now uses two separate model-order adds per quad:
+  `total = total + _tf32_trunc(p0)` then p1. A new
+  `bench/test_kernel_fold.py` (11/11) asserts the model's sequential fold on
+  an adversarial wide-exponent tuple where sequential and grouped differ by
+  2,048, replays the reshape/split tree against the head mapping, and statically
+  rejects `tl.sum` in the FOLD branch or a `p0 + p1` grouping.
+- `scripts/epilogue_probe.py` adds a `fold_order_probe` with weights spanning
+  1e-9..1e6 and an alternating sign pattern. On the installed baseline:
+  sequential max abs **512**, pairwise **2,048**, grouped **2,048** — the
+  baseline selects sequential, matching the model/kernel.
+
+## Performance (BS-9)
+
+- The dot is now computed in `[BN, H]` orientation
+  (`tl.dot(k, tl.trans(q))`) and the 32 head vectors are extracted by nested
+  `tl.reshape`/`tl.split` instead of 32 masked `tl.sum` reductions. The exact
+  `tl.fma` chains, TF32 truncation, and sequential fold are unchanged.
+- C500 GPU 5, NON-DEPLOY:
+  - `edge_partial_newest_block` (64 rows, 7 trials): PASSED, speedup **1.169**,
+    max abs 0.0625, zero tolerance/multiset failures.
+  - `tail_lc131k_m1024_b512m` (1,024 rows, 3 trials, 256 correctness rows):
+    PASSED, speedup **1.017**, max abs 0.125, zero failures.
+  - The earlier exact-chain implementation measured 0.209/0.181; the split
+    tree removes the per-head reduction cost.
+
+## Aggregate memory defect (BS-15, new)
+
+The first 16-chunk `--run` failed at chunk 14 with `torch.OutOfMemoryError`
+(59.17 GiB allocated, 3.93 GiB request). A direct per-trial memory diagnostic
+showed each trial's case allocating **8.453 GiB and never being released**:
+8.45 -> 16.91 -> 25.36 GiB across trials, explaining the OOM at 7 trials.
+
+Root cause: `_bind_deployed` captured the mutable `inputs` dict, and
+`inputs["baseline_launch"]` stored that closure — a reference cycle
+(`inputs -> closure -> inputs`) that pinned every trial's multi-GiB tensors
+until a gc pass. Fix: the closure now captures `q`, `kv`, `weights`, `starts`,
+and `ends` as locals; it never references `inputs`. After the fix the direct
+diagnostic is flat at 8.453 GiB allocated across four trials (max allocated
+16.906 GiB during the two-case overlap; reserved 20.9 GiB).
+
+`bench/test_timed_path.py` adds a static check that the launch closure does not
+capture `inputs` (22/22). The aggregate plan was restarted after the fix; its
+result is appended below.
+
+## Evidence corrections (BS-13)
+
+- The docs now treat the committed probe artifacts as the authority:
+  - v4 (`idx01_c500_epilogue.json`) recorded resident `max_abs = 0.0`;
+  - v5 (`idx01_c500_epilogue_v5.json`) records **0.0078125** resident,
+    **6.103515625e-05** dense, fold-order sequential 512 vs 2,048;
+  - the earlier brute-force value `0.015625` / v3 `0.00390625` are labeled as
+    superseded intermediate runs, not as the committed artifact.
+- The round-6 summary uses the regenerated `bench/results.jsonl` hash, not the
+  stale round-5 value.
+
+## Verification (this round so far)
+
+```
+correctness 22/22; contract 9/9; index 14/14; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 28/28; result_schema 35/35; timed_path 22/22;
+epilogue_contracts 16/16; aggregate_run 13/13; kernel_fold 11/11;
+route audit 18/18 + PASS; linter 68/68; dry-run + lint PASS.
+```
+
+## Aggregate measurement (BS-9 / BS-12 / BS-14 evidence)
+
+The first 16-chunk `aggregate_consume.py --run` OOMed at chunk 14 (59.17 GiB
+allocated, 3.93 GiB request); the BS-15 closure-cycle fix above removed the
+8.453 GiB-per-trial retention. The second run then failed at chunk 0:
+
+```text
+aggregate record failed: provenance missing identity ['hostname']
+```
+
+`result_schema._identity_fields` still omitted `hostname`, while
+`_check_same_device` now requires it unconditionally (BS-14). Fixed by adding
+`hostname` to the identity fields; `bench/test_result_schema.py` adds a
+provenance-hostname check (36/36). The third run completed:
+
+```text
+PLAN /tmp/idx01_r6_plan.json chunks=16 rows=131072 eligible=13 sha256=e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f
+AGGREGATE chunks=16 event_speedup=0.6952 wall_speedup=0.6960 target=1.5 meets=False evidence=non_deploy gpu_arch=C500 out=/tmp/idx01_c500_r6_aggregate.jsonl
+PASS /tmp/idx01_c500_r6_aggregate.jsonl result records
+lint=0
+event aggregate gate PARTIAL meets False event_speedup 0.6951994709989611 wall_speedup 0.6959936363827292 chunks 16 production True
+run_ids_distinct True
+evidence non_deploy C500 5 0000:38:00.0
+```
+
+The `aggregate_consume.py --run` exit status is 1 because the wall target is
+not met; the aggregate record itself was written, lints clean, and is
+`gate_status=PARTIAL` by evidence class. The six identity keys match and each
+chunk carries its own `run_id`; the record and all 16 per-chunk JSONL files,
+the plan, and the log are committed under
+`runs/c500_smoke/aggregate_r6/` with a `SHA256SUMS` manifest.
+
+Per-chunk speedups (c0–c2 ineligible fallback; c3–c15 eligible):
+
+```text
+c00 0.1395  c01 0.1591  c02 0.2575  c03 0.3970  c04 0.3886
+c05 0.5895  c06 0.4709  c07 0.6045  c08 0.8701  c09 0.6639
+c10 1.0447  c11 1.1342  c12 0.8480  c13 1.3252  c14 1.1100
+c15 1.0237
+```
+
+The eligible candidate median is about 30.2–31.4 ms per 8,368-row chunk and
+20.7 ms for the 5,552-row last chunk, while the baseline median grows from
+12.0 ms to 41.6 ms. The candidate is not faster at production geometry; the
+4.19x work reduction is offset by streaming the candidate K payload per query
+row. The implied K-streaming rate from the measured times is roughly
+560–580 GB/s (`rows × 16,384 × 128 bytes / time`; arithmetic inference, not a
+hardware counter). The deployed baseline reuses one KV tile across many query
+rows. This is the BS-16 follow-up: cross-row K reuse / candidate-block
+grouping before a Gate 1 A/B speedup claim. The 64-row/1,024-row smoke
+speedups (1.169/1.017) are real but do not extrapolate to the 8,368-row
+chunks; the aggregate is the production-geometry result.
+
+## Round-6 final verification and evidence
+
+The final local suite is:
+
+```
+correctness 22/22; contract 9/9; index 14/14; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 28/28; result_schema 36/36; timed_path 22/22;
+epilogue_contracts 16/16; aggregate_run 13/13; kernel_fold 11/11;
+route audit 18/18 + PASS; linter 68/68; dry-run exit 0 + lint PASS.
+```
+
+`bench/results.jsonl` was regenerated after the final code changes and lints
+clean: sha256 `57ae798121d3293815704079a5e09c5b3262f50df8692ad931391ba66c0b1d3c`.
+
+Round-6 evidence hashes:
+
+```
+probe v5        7c1a4de6c4b513e156fdf9b00716641b26fd8dd0e90f2bce79d3e43e9b91c359
+probe v5 log    8d4b6988b76814b66a04542b3a14d131655a71da8fbdff2322d8e2b32c8735e9
+edge jsonl      4cab93c6935b529b9fbb1c69d296543b49f5750a2ad8be8f2a79aefbee07867c
+edge log        856b969c8ca169a71347627263a752723d4452fd569eeac149f909e691f1435d
+tail jsonl      5fe7164a95163c0f25d0fd038674c06083fc814f107df8749b65418e8d7017be
+tail log        e5fdbaa2da2db68ff82ea39b4ba3ea2505a3bc4954be488a0a1f811d8a40758d
+aggregate       d41e29f0b381def8d9b4a2458e62c7be64b6ddf02914af39cbdb045ef4fe275a
+aggregate log   d403f95b098ef1621e3fa066b47b2bba8299df7b4ab1149f58a633d72aa4ff13
+plan            e0c23a9719ae60db7c607ce1a20b8290a38036349a6ed74f5bbc256d7000778f
+```
+
+No C550 claim; all C500 records remain `evidence_class=non_deploy`,
+`gpu_arch=C500`, gate at most PARTIAL.
+
+The final task copy was staged to the C500 container and the same CPU suite
+passed there (`/opt/conda/bin/python -I`):
+
+```
+correctness 22/22; contract 9/9; index 14/14; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 28/28; result_schema 36/36; timed_path 22/22;
+epilogue_contracts 16/16; aggregate_run 13/13; kernel_fold 11/11;
+route audit 18/18 + PASS; linter 68/68; dry-run exit 0 + lint PASS.
+```

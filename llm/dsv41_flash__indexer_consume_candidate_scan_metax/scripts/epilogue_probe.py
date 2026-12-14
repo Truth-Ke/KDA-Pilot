@@ -158,6 +158,95 @@ def _control_cells():
     return routes, cells
 
 
+def _fold_order_control():
+    """Wide-exponent weights: distinguish sequential, pairwise, grouped folds."""
+    torch.manual_seed(11)
+    rows = 8
+    skv = 131072
+    q = torch.randint(-128, 128, (rows, 32, 128), device="cuda", dtype=torch.int8)
+    k = torch.randint(-128, 128, (skv, 128), device="cuda", dtype=torch.int8)
+    k_scale = torch.rand((skv,), device="cuda", dtype=torch.float32) * 1.95 + 0.05
+    magnitudes = [10.0 ** (-9.0 + 15.0 * head / 31.0) for head in range(32)]
+    signs = [1.0 if (head % 7) in (0, 1, 3) else -1.0 for head in range(32)]
+    weights = torch.tensor(
+        [s * m for s, m in zip(signs, magnitudes)],
+        device="cuda", dtype=torch.float32,
+    ).repeat(rows, 1)
+    starts = torch.zeros(rows, device="cuda", dtype=torch.int32)
+    ends = torch.full((rows,), skv, device="cuda", dtype=torch.int32)
+    output = {}
+
+    def run():
+        output["logits"] = deep_gemm.int8_mqa_logits(
+            q, (k, k_scale), weights, starts, ends, clean_logits=False
+        )
+
+    routes, _ = _capture_route(run)
+    logits = output["logits"]
+    q0 = q[0].to(torch.int64)
+    w0 = [float(value) for value in weights[0].float().cpu()]
+
+    def fold(partials, order):
+        if order == "sequential":
+            total = 0.0
+            for value in partials:
+                total = correctness.f32(total + value)
+            return total
+        if order == "pairwise":
+            pairs = [
+                correctness.f32(partials[index] + partials[index + 1])
+                for index in range(0, 8, 2)
+            ]
+            left = correctness.f32(pairs[0] + pairs[1])
+            right = correctness.f32(pairs[2] + pairs[3])
+            return correctness.f32(left + right)
+        if order == "grouped":
+            total = 0.0
+            for index in range(0, 8, 2):
+                total = correctness.f32(
+                    total
+                    + correctness.f32(partials[index] + partials[index + 1])
+                )
+            return total
+        raise ValueError(order)
+
+    cells = []
+    for pos in range(CELLS):
+        scores = [
+            int(value)
+            for value in (q0 * k[pos].to(torch.int64)).sum(-1).cpu().tolist()
+        ]
+        partials = correctness.resident_fold_partials(scores, w0)
+        baseline = float(logits[0, pos])
+        scale = float(k_scale[pos])
+        cells.append(
+            {
+                "pos": pos,
+                "baseline": baseline,
+                "partials": partials,
+                "orders": {
+                    order: correctness.f32(fold(partials, order) * scale)
+                    for order in ("sequential", "pairwise", "grouped")
+                },
+            }
+        )
+    max_abs = {
+        order: max(
+            abs(cell["orders"][order] - cell["baseline"]) for cell in cells
+        )
+        for order in ("sequential", "pairwise", "grouped")
+    }
+    best = min(max_abs, key=max_abs.get)
+    return {
+        "route": routes,
+        "weights": "10**(-9 + 15*h/31), alternating sign pattern",
+        "max_abs": max_abs,
+        "best_order": best,
+        "distinguishable": len({round(value, 12) for value in max_abs.values()}) > 1,
+        "cells": cells,
+    }
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workload-id", default="edge_partial_newest_block")
@@ -238,6 +327,7 @@ def main(argv=None) -> int:
     control_diffs = _diffs(
         control_cells, epilogue_contracts.dense_standard_total
     )
+    fold_order = _fold_order_control()
 
     listing = subprocess.check_output(["mx-smi", "-L"], text=True, timeout=15)
     record = {
@@ -286,10 +376,13 @@ def main(argv=None) -> int:
                 "max_abs": max(legacy_diffs),
             },
         },
+        "fold_order_probe": fold_order,
         "sanity": {
             "resident_contract_matches_baseline": max(resident_diffs) <= 1.0,
             "dense_control_contract_matches_baseline": max(control_diffs) <= 1.0,
             "legacy_contract_is_different": max(legacy_diffs) > 1.0,
+            "fold_order_favors_sequential": fold_order["best_order"]
+            == "sequential",
         },
         "verdicts": verdicts,
         "idle_after": metax_gate.assert_idle(physical_id, "probe-end"),

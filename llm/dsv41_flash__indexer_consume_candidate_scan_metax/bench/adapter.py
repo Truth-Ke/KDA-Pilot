@@ -100,15 +100,25 @@ def _bind_deployed(inputs, width: int, target):
         params = {}
     if "max_seqlen_k" in params:
         kwargs["max_seqlen_k"] = width
-    rows = int(inputs["q"].shape[0])
+    # Capture the operand tensors as locals, not the ``inputs`` dict. The
+    # dict stores this closure, so capturing it would create a reference
+    # cycle that keeps every trial's multi-GiB buffers alive until a gc pass
+    # (measured: 8.45 GiB per trial accumulated to the 59 GiB OOM on the
+    # production 8,368-row chunks).
+    q = inputs["q"]
+    kv = (inputs["k_payload"], inputs["k_scale"])
+    weights = inputs["w"]
+    starts = inputs["starts"]
+    ends = inputs["ends"]
+    rows = int(q.shape[0])
 
     def launch() -> None:
         output = deep_gemm.int8_mqa_logits(
-            inputs["q"],
-            (inputs["k_payload"], inputs["k_scale"]),
-            inputs["w"],
-            inputs["starts"],
-            inputs["ends"],
+            q,
+            kv,
+            weights,
+            starts,
+            ends,
             **kwargs,
         )
         shape = tuple(int(dim) for dim in output.shape)

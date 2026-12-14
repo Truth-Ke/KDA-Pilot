@@ -164,6 +164,22 @@ def main() -> int:
             for node in ast.walk(adapter_fns["_bind_deployed"])
         ),
     )
+    bind_launch = [
+        node
+        for node in ast.walk(adapter_fns["_bind_deployed"])
+        if isinstance(node, ast.FunctionDef) and node.name == "launch"
+    ]
+    check("bind_deployed_returns_launch_closure", len(bind_launch) == 1)
+    if bind_launch:
+        launch_names = {
+            node.id
+            for node in ast.walk(bind_launch[0])
+            if isinstance(node, ast.Name)
+        }
+        check(
+            "bind_launch_does_not_capture_inputs_dict",
+            "inputs" not in launch_names,
+        )
 
     check(
         "candidate_defines_launcher",

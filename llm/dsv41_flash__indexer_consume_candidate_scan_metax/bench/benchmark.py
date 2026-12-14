@@ -879,6 +879,7 @@ def _provenance(
     args: argparse.Namespace,
     workloads: list[dict[str, Any]],
     *,
+    all_workloads: list[dict[str, Any]],
     skipped_composite: list[str] | None = None,
 ) -> dict[str, Any]:
     identity = metax_gate.run_identity(ROOT)
@@ -909,6 +910,11 @@ def _provenance(
         "smi_tool": "mx-smi",
         "device_smi_before": _device_smi(),
         "workload_count": len(workloads),
+        "workloads_total": len(all_workloads),
+        "selected_workload_ids": [
+            str(w.get("id") or w.get("name") or w.get("function"))
+            for w in workloads
+        ],
         "workloads_path": str(args.workloads),
         "workloads_sha256": _pre_sha256(args.workloads),
         "skipped_composite": list(skipped_composite or []),
@@ -1013,6 +1019,7 @@ def main() -> int:
             error="CUDA is required for this benchmark",
         )
         return 2
+    all_workloads = _load_workloads(args.workloads, None)
     selected = _load_workloads(args.workloads, args.only)
     if not selected:
         raise SystemExit(f"no workloads selected from {args.workloads}")
@@ -1073,7 +1080,10 @@ def main() -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     provenance = _provenance(
-        args, workloads, skipped_composite=skipped_composite
+        args,
+        workloads,
+        all_workloads=all_workloads,
+        skipped_composite=skipped_composite,
     )
     provenance["physical_gpu_id"] = physical_id
     provenance["pci_bus_id"] = pci_bus_id

@@ -15,9 +15,31 @@ tensors) and keeps only JSON-safe workload fields.
 from __future__ import annotations
 
 import copy
+import json
+import math
 import re
+from pathlib import Path
 
 TASK = "dsv41_flash__indexer_consume_candidate_scan_metax"
+
+
+def _frozen_single_call_ids() -> frozenset[str]:
+    """The 12 non-composite ids of the committed frozen workload file."""
+    path = Path(__file__).with_name("workloads.json")
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(
+        str(row["id"])
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("id")
+        and row.get("function") != "consume_aggregate"
+    )
+
+
+FROZEN_SINGLE_CALL_IDS = _frozen_single_call_ids()
 
 PUBLIC_WORKLOAD_KEYS = (
     "id",
@@ -150,6 +172,7 @@ def _identity_fields(provenance: dict) -> dict:
     for key in (
         "run_id",
         "task_code_sha256",
+        "hostname",
         "physical_gpu_id",
         "pci_bus_id",
         "gpu_uuid",
@@ -161,6 +184,8 @@ def _identity_fields(provenance: dict) -> dict:
         "evidence_class",
         "gpu_arch",
         "workload_count",
+        "workloads_total",
+        "selected_workload_ids",
         "workloads_path",
         "workloads_sha256",
         "skipped_composite",
@@ -238,14 +263,34 @@ def summary_record(
     was skipped are PARTIAL.
     """
     workload_count = provenance.get("workload_count")
+    workloads_total = provenance.get("workloads_total")
+    selected_ids = provenance.get("selected_workload_ids")
     workloads_sha256 = provenance.get("workloads_sha256")
     skipped_composite = provenance.get("skipped_composite") or []
     deployed = provenance.get("evidence_class") == "deploy"
+    selected_set = (
+        {str(value) for value in selected_ids}
+        if isinstance(selected_ids, (list, tuple))
+        else set()
+    )
     covered = (
         isinstance(workload_count, int)
         and not isinstance(workload_count, bool)
         and workload_count > 0
         and total == workload_count
+        and isinstance(workloads_total, int)
+        and not isinstance(workloads_total, bool)
+        and workload_count == workloads_total
+    )
+    headline_ok = (
+        isinstance(headline, dict)
+        and isinstance(headline.get("headline_workloads"), int)
+        and not isinstance(headline.get("headline_workloads"), bool)
+        and headline["headline_workloads"] >= 1
+        and isinstance(headline.get("geomean_speedup"), (int, float))
+        and not isinstance(headline.get("geomean_speedup"), bool)
+        and math.isfinite(headline["geomean_speedup"])
+        and headline["geomean_speedup"] > 0
     )
     gate = (
         "PASS"
@@ -254,9 +299,11 @@ def summary_record(
             and total > 0
             and passed == total
             and covered
+            and selected_set == set(FROZEN_SINGLE_CALL_IDS)
             and not skipped_composite
             and _hex_sha256(workloads_sha256)
             and eligible_passed >= 1
+            and headline_ok
         )
         else "PARTIAL"
     )
@@ -288,15 +335,13 @@ def aggregate_record(
     idle_after: dict,
     plan: dict,
 ) -> dict:
+    deployed = provenance.get("evidence_class") == "deploy"
     production_plan = isinstance(plan, dict) and plan.get("production") is True
-    if not meets_target:
-        gate = "NO-GO"
-    elif (
-        provenance.get("evidence_class") == "deploy"
-        and production_plan
-    ):
-        gate = "PASS"
+    if deployed and production_plan:
+        gate = "PASS" if meets_target else "NO-GO"
     else:
+        # A non-deploy or non-production aggregate is a diagnostic: it can
+        # never emit a Gate 1 PASS or NO-GO conclusion.
         gate = "PARTIAL"
     record = {
         "event": "aggregate",

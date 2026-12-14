@@ -1,0 +1,283 @@
+{
+ "event": "epilogue_probe",
+ "measurement_status": "gpu_measured",
+ "gate_status": "PARTIAL",
+ "task": "dsv41_flash__indexer_consume_candidate_scan_metax",
+ "host": "localhost",
+ "command": "scripts/epilogue_probe.py --out /tmp/idx01_c500_epilogue_v5.json",
+ "evidence_class": "non_deploy",
+ "gpu_arch": "C500",
+ "physical_gpu_id": 5,
+ "pci_bus_id": "0000:38:00.0",
+ "gpu_uuid": "GPU-70ba8e4c-4a89-6389-109e-62b40e13fd13",
+ "gpu": "MetaX C500",
+ "versions": {
+  "python": "3.12.11",
+  "torch": "2.10.0+metax3.10.1.3",
+  "triton": "3.6.0+metax3.10.1.3torch2.10",
+  "deep_gemm": "0.5.0+maca3.10.1.1torch2.10",
+  "maca": "3.10.1.11",
+  "driver": "2.15.9",
+  "mx_smi": "3.100.0"
+ },
+ "workload": "edge_partial_newest_block",
+ "seed": 1,
+ "route_pin": {
+  "resident_131k": [
+   "mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256"
+  ],
+  "dense_control_4096": [
+   "mqa_policy: family=nonpaged_int8 route=merged reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=128"
+  ]
+ },
+ "pinned_models": {
+  "resident_131k": {
+   "model": "resident_kv256_packed_fold_trunc",
+   "max_abs": 0.0078125,
+   "per_cell_abs": [
+    0.0,
+    0.0029296875,
+    0.0,
+    0.0,
+    0.0078125,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "dense_control_4096": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 6.103515625e-05,
+   "per_cell_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    6.103515625e-05
+   ]
+  },
+  "wrong_route_dense_on_resident_cells": {
+   "model": "dense_kv128_standard_trunc",
+   "max_abs": 83.25
+  },
+  "legacy_contiguous_rne": {
+   "model": "legacy_contiguous_rne",
+   "max_abs": 112.375
+  }
+ },
+ "fold_order_probe": {
+  "route": [
+   "mqa_policy: family=nonpaged_int8 route=resident_kv256 reduce=Tf32 store=Unguarded sync=CtaBarrier block_kv=256"
+  ],
+  "weights": "10**(-9 + 15*h/31), alternating sign pattern",
+  "max_abs": {
+   "sequential": 512.0,
+   "pairwise": 2048.0,
+   "grouped": 2048.0
+  },
+  "best_order": "sequential",
+  "distinguishable": true,
+  "cells": [
+   {
+    "pos": 0,
+    "baseline": 99331956736.0,
+    "partials": [
+     -18528.0,
+     -119168.0,
+     2736128.0,
+     380928.0,
+     -98435072.0,
+     -1.1640625,
+     1872756736.0,
+     60498640896.0
+    ],
+    "orders": {
+     "sequential": 99331956736.0,
+     "pairwise": 99331956736.0,
+     "grouped": 99331956736.0
+    }
+   },
+   {
+    "pos": 1,
+    "baseline": 64681709568.0,
+    "partials": [
+     7.039308547973633e-05,
+     7812.0,
+     8212480.0,
+     -3356672.0,
+     1245184.0,
+     -0.373046875,
+     562561024.0,
+     51808043008.0
+    ],
+    "orders": {
+     "sequential": 64681709568.0,
+     "pairwise": 64681709568.0,
+     "grouped": 64681709568.0
+    }
+   },
+   {
+    "pos": 2,
+    "baseline": -277005664.0,
+    "partials": [
+     -60512.0,
+     0.002044677734375,
+     -347904.0,
+     -974336.0,
+     -142213120.0,
+     -92405760.0,
+     54.25,
+     258.75
+    ],
+    "orders": {
+     "sequential": -277005664.0,
+     "pairwise": -277005664.0,
+     "grouped": -277005664.0
+    }
+   },
+   {
+    "pos": 3,
+    "baseline": 6882862592.0,
+    "partials": [
+     -4196.0,
+     -32192.0,
+     1006592.0,
+     -0.00653076171875,
+     2.8203125,
+     -1398800384.0,
+     398.25,
+     5020581888.0
+    ],
+    "orders": {
+     "sequential": 6882863104.0,
+     "pairwise": 6882863104.0,
+     "grouped": 6882863104.0
+    }
+   },
+   {
+    "pos": 4,
+    "baseline": 16360750080.0,
+    "partials": [
+     -0.0002834796905517578,
+     0.001007080078125,
+     3123200.0,
+     -4796416.0,
+     0.3271484375,
+     -183369728.0,
+     2365587456.0,
+     27162312704.0
+    ],
+    "orders": {
+     "sequential": 16360750080.0,
+     "pairwise": 16360750080.0,
+     "grouped": 16360750080.0
+    }
+   },
+   {
+    "pos": 5,
+    "baseline": 35706941440.0,
+    "partials": [
+     -23440.0,
+     -55616.0,
+     3528704.0,
+     -0.00911712646484375,
+     10027008.0,
+     -1162870784.0,
+     -9504292864.0,
+     30014439424.0
+    ],
+    "orders": {
+     "sequential": 35706941440.0,
+     "pairwise": 35706941440.0,
+     "grouped": 35706941440.0
+    }
+   },
+   {
+    "pos": 6,
+    "baseline": 24900145152.0,
+    "partials": [
+     -29984.0,
+     -30544.0,
+     435200.0,
+     -7815168.0,
+     0.0,
+     -45809664.0,
+     2743074816.0,
+     37312528384.0
+    ],
+    "orders": {
+     "sequential": 24900145152.0,
+     "pairwise": 24900143104.0,
+     "grouped": 24900143104.0
+    }
+   },
+   {
+    "pos": 7,
+    "baseline": 101918195712.0,
+    "partials": [
+     0.00012564659118652344,
+     0.0009312629699707031,
+     -101952.0,
+     1786880.0,
+     -217841664.0,
+     -516685824.0,
+     -22.84375,
+     110528299008.0
+    ],
+    "orders": {
+     "sequential": 101918195712.0,
+     "pairwise": 101918195712.0,
+     "grouped": 101918195712.0
+    }
+   }
+  ]
+ },
+ "sanity": {
+  "resident_contract_matches_baseline": true,
+  "dense_control_contract_matches_baseline": true,
+  "legacy_contract_is_different": true,
+  "fold_order_favors_sequential": true
+ },
+ "verdicts": {
+  "candidate_tf32_vs_gathered_baseline": {
+   "ok": true,
+   "max_abs": 0.0625,
+   "max_rel": 1.0,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 0,
+   "tolerance_failures": 0,
+   "cells": 1048357,
+   "message": "OK"
+  },
+  "candidate_plain_vs_gathered_baseline": {
+   "ok": false,
+   "max_abs": 713.6875,
+   "max_rel": 78840.99629250087,
+   "invalid_violations": 0,
+   "nan": 0,
+   "multiset_mismatches": 64,
+   "tolerance_failures": 147328,
+   "cells": 1048357,
+   "message": "row 0 cell exceeds tolerance: candidate=-53448.26171875 reference=-53349.09375; row 0 cell exceeds tolerance: candidate=-68642.046875 reference=-68571.0703125; row 0 cell exceeds tolerance: candidate=10020.5224609375 reference=9943.935546875; row 0 cell exceeds tolerance: candidate=-157771.46875 reference=-157577.609375"
+  }
+ },
+ "idle_after": {
+  "physical_id": 5,
+  "util_pct": 0.0,
+  "mem_used_mib": 1376.0,
+  "mem_total_mib": 65536.0,
+  "compute_processes": [],
+  "host_load": {
+   "load1": 17.43,
+   "load5": 17.74,
+   "nproc": 160
+  },
+  "xcore_mhz": 1125,
+  "power_mode": "Normal"
+ },
+ "note": "NON-DEPLOY C500 diagnostic: route pinned via DG_MQA_POLICY_DEBUG; compares the pinned emulation against the installed baseline before any candidate or wheel verdict"
+}
