@@ -46,6 +46,17 @@ Method:
    extrapolated 0.6 / unmeasured 0.3. `S` is the estimated speedup of the
    fused region (S = 10 for "removes the kernel", i.e. Δ ≈ full share).
 
+Reproducibility (2026-12-14 re-verification): the tree revisions and per-file
+sha256 of every cited source are pinned in `docs/evidence_index.md` (generated
+by `docs/collect_provenance.sh`). Each symbol cited below was re-checked in
+this run against those hashes and recorded in `docs/verification_log.md`
+(86 checks, 0 failures after one citation correction: the MX score-budget
+symbol is `_DEEP_GEMM_SCORE_BUDGET_BYTES`, not `_prefill_score_budget_bytes`).
+The MX tree is shared and edited by other sessions; line numbers are quoted
+"as of the recorded hash" and function names are authoritative. The three
+`MM` working-tree files (`candidate_blocks.py`, `environ.py`,
+`dense_blocks.py`) carry other sessions' in-flight edits and were not touched.
+
 ## 1. Ranked unowned gaps
 
 Only two unowned gaps have a non-trivial production share; the rest are

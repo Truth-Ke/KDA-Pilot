@@ -163,3 +163,42 @@ Command (Skill tool `humanize:gen-plan`):
 - Adaptation (recorded): rerun with the highest legal effort `xhigh`; keep
   the requested model name on the CLI preset, which bypasses the config
   prefix heuristic. No plan/task content changes.
+
+### Round 0 (RLCR) — provenance freeze + claim re-verification
+
+- Loop: `.humanize/rlcr/2026-12-14_15-40-59`; plan copied to `plan.md`;
+  round contract objective = AC-1 (provenance) + AC-2 (both-side evidence
+  re-verification). Scope stays CPU-only, task-local `docs/` writes only.
+- BitLesson: `.humanize/bitlesson.md` has no entries; selector returned
+  `NONE` for T1–T4 (recorded in the round summary).
+- T1: wrote `docs/collect_provenance.sh` (read-only) and generated
+  `docs/evidence_index.md` (139 lines). Contents: NV `03f956ea`, MX
+  `a5817cbe`, the 11-file staged `git diff --cached --stat`, the MX
+  `git status --short` (3 `MM` files: `candidate_blocks.py`, `environ.py`,
+  `dense_blocks.py`), sha256+bytes for 32 NV + 28 MX + 1 mcoplib cited files
+  (0 missing), MetaX-KernelWiki `738a126` + the strict `rmsnorm` smoke page,
+  and the reproduction commands. A second run reproduced every hash row
+  identically after excluding the timestamp line.
+- T2–T4: wrote `docs/verify_claims.sh` (read-only, 86 checks over the NV/MX/
+  mcoplib symbols cited in `docs/gap_matrix.md` and both dossiers) and
+  generated `docs/verification_log.md`.
+  - First run: 3 FAILs. Two were checker-pattern errors, not audit errors:
+    the MX wo_a guard at `deepseek_v4.py:1350` uses `self.` prefixes, and the
+    NV tied-max fix uses `vals == top1` while MX uses `vals >= top1`.
+  - One real drift: the GAP-IDX-01 dossier cited
+    `_prefill_score_budget_bytes` at `scoring.py:370-401`; that symbol does
+    not exist in the pinned MX working tree. The actual budget is
+    `_DEEP_GEMM_SCORE_BUDGET_BYTES` (`scoring.py:46`, passed as `budget_bytes`
+    at `:314`; TODO for a per-forward budget at `:44-45`). The dossier §6
+    citation was corrected and the drift recorded in
+    `docs/verification_log.md` §"Drift and reconciliation".
+  - Second run: 86 checks, 0 failures. Observed lines match the cited ranges
+    for all GAP-MOE-01 and GAP-IDX-01 symbols (e.g. NV `372/697/721/1127/
+    1321`, MX `165/698/1217/857/1022`, mcoplib `:72`).
+- `docs/gap_matrix.md` §0 gained a reproducibility paragraph pointing at the
+  evidence index and verification log and stating the shared-tree caveat.
+- No GPU, no service action, no remote write, no write to the NV/MX trees.
+- Round 0 conclusion: AC-1 and AC-2 pass on the evidence above; the remaining
+  ACs (ownership cross-check, dossier state, ranking consistency, handoff,
+  process/evidence closure, no-op integrity) are deferred to later rounds by
+  the round contract.

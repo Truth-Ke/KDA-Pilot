@@ -180,8 +180,12 @@ P1 / `indexer_mask_topk` F1 territory); the contract is score-only.
   blocks (`-1` or repeated ids) must be handled.
 - **Memory/graph**: the candidate logits are 8× smaller, but the block table
   gather and the tile schedule must stay graph-capturable; the score budget
-  accounting (`_prefill_score_budget_bytes`, `MX: srt/layers/attention/dsv4/v41_indexer/scoring.py:370-401`) uses
-  width, so the candidate path should reduce the budget proportionally.
+  accounting (`_DEEP_GEMM_SCORE_BUDGET_BYTES`, `MX: srt/layers/attention/dsv4/v41_indexer/scoring.py:46`,
+  passed as `budget_bytes` at `:314`; TODO for a per-forward budget at `:44-45`)
+  uses width, so the candidate path should reduce the budget proportionally.
+  (Citation corrected on 2026-12-14: the earlier `_prefill_score_budget_bytes`
+  / `:370-401` reference does not exist in the pinned working tree; see
+  `docs/verification_log.md`.)
 - **No fake e2e**: the 128K score share is unmeasured; do not claim 2.8 %
   until the trace/counter exists.
 
