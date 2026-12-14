@@ -916,5 +916,13 @@ python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency
   -> PASS
 ```
 
+The artifact bytes changed (oracle/plan/vendor/gate2 docs, audit and
+validator tests, consistency checker, config, refreshed evidence), so the
+stable manifest aggregate moved from `dc7c55b7...` to
+`b71e6154fdcfa231ba9af3d2d3cec605a3e56e0d1b7f0a5fa1c23d22a8610479`
+(52 files). Its generation HEAD is `8e3173f` and it is first committed in
+`5bc2279`; a refreshed manifest after this entry keeps the same aggregate
+because the process log and volatile generation fields are excluded.
+
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
