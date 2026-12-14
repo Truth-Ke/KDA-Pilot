@@ -1,0 +1,7 @@
+# Vendored grid-source excerpt (upstream lines 72-75; lineage only, not read at runtime).
+# Upstream: dsv41_flash__mhc_pre_metax scripts/official_api_compare.py
+# Upstream sha256: 0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8
+    ap.add_argument("--shapes", default="1,2,3,4,5,6,7,8,10,12,14,15,16,20,"
+                                       "24,28,32,40,48,56,60,64,96,128,176,"
+                                       "256,384,512,768,1024,2539,2048,"
+                                       "4096,8192,16384")

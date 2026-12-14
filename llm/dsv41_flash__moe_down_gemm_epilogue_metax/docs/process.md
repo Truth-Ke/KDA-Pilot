@@ -665,3 +665,41 @@ process log and volatile generation fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-117 — Round 7 review fix (self-contained workload provenance)
+
+The Round 7 review found that the workload tools defaulted to absolute paths
+in a different timestamped sibling worktree, so validation was not
+reproducible off this host. Fix:
+
+- Vendored `bench/provenance/official_api_compare_shapes.txt` (the exact
+  35-value `--shapes` excerpt; sha256
+  `dc4a3e450e17282cbaef56896924b73499ccb49b048eb60aa133d51fdc36400c`) and
+  `bench/provenance/validate_full.json` (sha256
+  `df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4`).
+- `tools/generate_workloads.py` and `tools/validate_workloads.py` now
+  default to the repo-relative vendored files. The manifest provenance stores
+  `bench/provenance/...` paths and hashes, plus the upstream source hash
+  `0f97225b...` as lineage only; the validator rejects absolute provenance
+  paths and checks both upstream hashes.
+- `bench/workloads.json` was regenerated; the validator passes from the task
+  root without `--grid-source`/`--validation-json`, and
+  `test_default_provenance_is_repo_relative_and_vendored` asserts the
+  portability contract.
+- `docs/workloads.md` now names the vendored paths and the upstream lineage;
+  the manifest builder also hashes `bench/**/*.txt`.
+
+The workload-validation evidence was regenerated: it records workload
+manifest `70177b97...`, workload doc `da705a6c...`, validation JSON
+`df9b40bb...`, and PASS. Checks: 124 tests OK; verifier PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+The artifact bytes changed (vendored provenance, generator, validator, tests,
+workload doc, evidence, builder), so the stable manifest aggregate moves from
+`af53561b...` to
+`d6b9e511edbbdecfaa3af51df9fc8e9a92a3c34eb6ebc6e4f6278cb75176965b`
+(51 files because the two vendored provenance files are hashed); its
+generation HEAD and first manifest commit are recorded after that commit.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.

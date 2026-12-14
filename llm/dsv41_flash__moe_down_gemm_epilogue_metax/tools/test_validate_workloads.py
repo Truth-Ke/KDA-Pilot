@@ -161,6 +161,18 @@ class WorkloadValidatorTests(unittest.TestCase):
                 self.assertIn("m must be a positive integer", completed.stdout)
                 self.assertNotIn("Traceback", completed.stderr)
 
+    def test_default_provenance_is_repo_relative_and_vendored(self) -> None:
+        payload = load()
+        provenance = payload["provenance"]
+        self.assertFalse(Path(provenance["grid_source"]).is_absolute())
+        self.assertFalse(Path(provenance["validation_json"]).is_absolute())
+        self.assertTrue((TASK_ROOT / provenance["grid_source"]).is_file())
+        self.assertTrue((TASK_ROOT / provenance["validation_json"]).is_file())
+        self.assertEqual(
+            provenance["upstream_grid_source_sha256"],
+            "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8",
+        )
+
     def test_custom_validation_json_is_used_for_the_hash_check(self) -> None:
         payload = load()
         with tempfile.TemporaryDirectory() as tmp:

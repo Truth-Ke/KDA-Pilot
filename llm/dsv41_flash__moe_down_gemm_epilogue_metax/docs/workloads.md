@@ -32,12 +32,16 @@ result, or hashed artifact for them is packaged here, so they are not a Gate
 
 The manifest declares **39 rows** with **36 unique M values**:
 
-- the 35-row mHC/MoE regression grid, parsed from
-  `/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036/llm/dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py`
-  (SHA-256 `0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8`,
-  default lines 72-75; the corresponding
-  `runs/run_f02/validate_full.json` SHA-256 is
-  `df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4`);
+- the 35-row mHC/MoE regression grid, read from the vendored excerpt
+  `bench/provenance/official_api_compare_shapes.txt` (SHA-256
+  `dc4a3e450e17282cbaef56896924b73499ccb49b048eb60aa133d51fdc36400c`;
+  upstream lines 72-75 of `dsv41_flash__mhc_pre_metax`
+  `scripts/official_api_compare.py`, upstream SHA-256
+  `0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8`). The
+  vendored `bench/provenance/validate_full.json` (SHA-256
+  `df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4`)
+  records the corresponding validation evidence. The upstream checkout is
+  lineage only and is not read at runtime;
 - the four Gate 0 production rows M = 176 / 2,539 / 8,368 / 16,384.
 
 The overlaps are intentional and declared: 176, 2,539, and 16,384 appear once

@@ -1,10 +1,10 @@
 {
   "errors": [],
   "overall": "PASS",
-  "validation_json": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036/llm/dsv41_flash__mhc_pre_metax/runs/run_f02/validate_full.json",
+  "validation_json": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/bench/provenance/validate_full.json",
   "validation_json_sha256": "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4",
   "workload_doc": "docs/workloads.md",
-  "workload_doc_sha256": "c2d972f6a07f78222d4a0ea4cac8e8d5dd7ec8753c4510fcb220db541fd8b1d1",
+  "workload_doc_sha256": "da705a6cccaa612af90a440c91fc81e26599645488e630b2590c170588e35266",
   "workloads": "bench/workloads.json",
-  "workloads_sha256": "51ddb90f13478c457d58b7c40099ac52877a35ac2cafccd84207ed56384b1a31"
+  "workloads_sha256": "70177b97ceb3e83ef12e25a372dbc748cbf924fe7c4848f65a1b8b62fa9ad105"
 }

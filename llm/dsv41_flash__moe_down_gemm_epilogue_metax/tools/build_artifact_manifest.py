@@ -22,6 +22,7 @@ DEFAULT_PATTERNS = [
     "tools/**/*.json",
     "tools/**/*.patch",
     "bench/**/*.json",
+    "bench/**/*.txt",
     "docs/**/*.md",
     "docs/evidence/*.json",
     "config.toml",

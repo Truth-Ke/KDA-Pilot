@@ -17,11 +17,12 @@ import sys
 from pathlib import Path
 
 
-GRID_SOURCE = Path(
-    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036"
-    "/llm/dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py"
-)
-VALIDATION_JSON = GRID_SOURCE.parent.parent / "runs" / "run_f02" / "validate_full.json"
+TASK_ROOT = Path(__file__).resolve().parent.parent
+GRID_SOURCE = TASK_ROOT / "bench" / "provenance" / "official_api_compare_shapes.txt"
+VALIDATION_JSON = TASK_ROOT / "bench" / "provenance" / "validate_full.json"
+UPSTREAM_GRID_SOURCE = "dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py (external lineage, not read at runtime)"
+UPSTREAM_GRID_SOURCE_SHA256 = "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8"
+UPSTREAM_VALIDATION_JSON_SHA256 = "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4"
 PRIMARY_M = [176, 2539, 8368, 16384]
 TOPK = 6
 N = 5120
@@ -36,6 +37,13 @@ CALLS_PER_STEP = 38
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def repo_relative(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(TASK_ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def parse_grid(source: Path) -> list[int]:
@@ -144,11 +152,14 @@ def main() -> int:
             "weight_application": "inside C (mul_routed_weight=True)",
         },
         "provenance": {
-            "grid_source": str(args.grid_source),
+            "grid_source": repo_relative(args.grid_source),
             "grid_source_sha256": sha256_file(args.grid_source),
             "grid_source_lines": [72, 75],
-            "validation_json": str(args.validation_json),
+            "validation_json": repo_relative(args.validation_json),
             "validation_json_sha256": sha256_file(args.validation_json) if args.validation_json.is_file() else None,
+            "upstream_grid_source": UPSTREAM_GRID_SOURCE,
+            "upstream_grid_source_sha256": UPSTREAM_GRID_SOURCE_SHA256,
+            "upstream_validation_json_sha256": UPSTREAM_VALIDATION_JSON_SHA256,
             "primary_m_source": "Gate 0 handover (176/2539/8368/16384)",
             "grid_note": "35-row mHC/MoE regression grid; 4 production rows; 39 declared rows, 36 unique M values",
         },

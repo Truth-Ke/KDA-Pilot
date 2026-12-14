@@ -1,0 +1,4132 @@
+{
+  "1": {
+    "M": 1,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5120
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 5120
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5120
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 5124
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5120
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "2": {
+    "M": 2,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10240
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 10240
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10240
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 10248
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10240
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "3": {
+    "M": 3,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15360
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 15360
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15360
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 15372
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15360
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "4": {
+    "M": 4,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 20480
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 20496
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20480
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "5": {
+    "M": 5,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 80
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 25600
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 25600
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 25600
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 25620
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 25600
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "6": {
+    "M": 6,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 30720
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 30720
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 6
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 30720
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 30744
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 6
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 30720
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "7": {
+    "M": 7,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 112
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 35840
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 35840
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 7
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 35840
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 35868
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 7
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 35840
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "8": {
+    "M": 8,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 40960
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 40992
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40960
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "10": {
+    "M": 10,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 160
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51200
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 51200
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51200
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 51240
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51200
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "12": {
+    "M": 12,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 192
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 61440
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 61488
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 61440
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "14": {
+    "M": 14,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 224
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 71680
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 71680
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 14
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 71680
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 71736
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 14
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 71680
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "15": {
+    "M": 15,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 240
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 76800
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 76800
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 76800
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 76860
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 76800
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "16": {
+    "M": 16,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 81920
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 81984
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 81920
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "20": {
+    "M": 20,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 409600
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 80
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 80
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 320
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 409600
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 80
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 102400
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 409600
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 80
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 102480
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 102400
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "24": {
+    "M": 24,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 122880
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 122976
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 24
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 122880
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "28": {
+    "M": 28,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 573440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 112
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 112
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 448
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 573440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 112
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 143360
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 573440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 112
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 143472
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 28
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 143360
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "32": {
+    "M": 32,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 163840
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 163968
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 163840
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "40": {
+    "M": 40,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 819200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 160
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 160
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 640
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 819200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 160
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 204800
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 819200
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 160
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 204960
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 204800
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "48": {
+    "M": 48,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 983040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 192
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 192
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 768
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 983040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 192
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 245760
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 983040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 192
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 245952
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 48
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 245760
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "56": {
+    "M": 56,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1146880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 224
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 224
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 896
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1146880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 224
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 286720
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1146880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 224
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 286944
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 56
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 286720
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "60": {
+    "M": 60,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1228800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 240
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 240
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 960
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1228800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 240
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 307200
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1228800
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 240
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 307440
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 60
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 307200
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "64": {
+    "M": 64,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 327680
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 327936
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 64
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 327680
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "96": {
+    "M": 96,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1536
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 491520
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 491904
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 96
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 491520
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "128": {
+    "M": 128,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 655360
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 655872
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 128
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 655360
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "176": {
+    "M": 176,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3604480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 704
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 704
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2816
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 901120
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3604480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 704
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 901120
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 176
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 901120
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3604480
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 704
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 901824
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 176
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 901120
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "256": {
+    "M": 256,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 1310720
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 1311744
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 256
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1310720
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "384": {
+    "M": 384,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 7864320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1536
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1536
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 6144
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 7864320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1536
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 1966080
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 7864320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1536
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 1967616
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1966080
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "512": {
+    "M": 512,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 2621440
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 2623488
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 512
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2621440
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "768": {
+    "M": 768,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15728640
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3072
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3072
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12288
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3932160
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15728640
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3072
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 3932160
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 768
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3932160
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 15728640
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3072
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 3935232
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 768
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 3932160
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "1024": {
+    "M": 1024,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 5242880
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 5246976
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 1024
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 5242880
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "2539": {
+    "M": 2539,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51998720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10156
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10156
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 40624
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12999680
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51998720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10156
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 12999680
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2539
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12999680
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 51998720
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10156
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 13009836
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2539
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 12999680
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "2048": {
+    "M": 2048,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32768
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 10485760
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 10493952
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 2048
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 10485760
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "4096": {
+    "M": 4096,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 65536
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 20971520
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 20987904
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 4096
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 20971520
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "8192": {
+    "M": 8192,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 167772160
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32768
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32768
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 131072
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 167772160
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32768
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 41943040
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 167772160
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 32768
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 41975808
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 8192
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 41943040
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  },
+  "16384": {
+    "M": 16384,
+    "none": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 335544320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 65536
+      },
+      "post": {
+        "name": "post",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 65536
+      },
+      "comb": {
+        "name": "comb",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 262144
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      }
+    },
+    "int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 335544320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 65536
+      },
+      "int8": {
+        "name": "int8",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 83886080
+      },
+      "int8_scale": {
+        "name": "int8_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      }
+    },
+    "pack_int8": {
+      "residual_new": {
+        "name": "residual_new",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 335544320
+      },
+      "pre_mix_out": {
+        "name": "pre_mix_out",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 65536
+      },
+      "pack_payload": {
+        "name": "pack_payload",
+        "bit_equal": true,
+        "max_abs": 0,
+        "n_diff": 0,
+        "n": 83951616
+      },
+      "pack_scale": {
+        "name": "pack_scale",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 16384
+      },
+      "rows": {
+        "name": "rows",
+        "bit_equal": true,
+        "max_abs": 0.0,
+        "n_diff": 0,
+        "n": 83886080
+      },
+      "int8_unpacked": {
+        "skip": true,
+        "reason": "installed 4-return pack op does not expose the unpacked int8; the source-tree 6-return output_quant_int8 would"
+      }
+    }
+  }
+}

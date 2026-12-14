@@ -42,14 +42,17 @@
   ],
   "provenance": {
     "grid_note": "35-row mHC/MoE regression grid; 4 production rows; 39 declared rows, 36 unique M values",
-    "grid_source": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036/llm/dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py",
+    "grid_source": "bench/provenance/official_api_compare_shapes.txt",
     "grid_source_lines": [
       72,
       75
     ],
-    "grid_source_sha256": "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8",
+    "grid_source_sha256": "dc4a3e450e17282cbaef56896924b73499ccb49b048eb60aa133d51fdc36400c",
     "primary_m_source": "Gate 0 handover (176/2539/8368/16384)",
-    "validation_json": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036/llm/dsv41_flash__mhc_pre_metax/runs/run_f02/validate_full.json",
+    "upstream_grid_source": "dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py (external lineage, not read at runtime)",
+    "upstream_grid_source_sha256": "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8",
+    "upstream_validation_json_sha256": "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4",
+    "validation_json": "bench/provenance/validate_full.json",
     "validation_json_sha256": "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4"
   },
   "routing": {

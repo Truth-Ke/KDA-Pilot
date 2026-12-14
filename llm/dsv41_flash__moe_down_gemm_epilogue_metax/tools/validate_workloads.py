@@ -29,13 +29,12 @@ N = 5120
 K = 288
 EXPERTS = 384
 CALLS_PER_STEP = 38
-DEFAULT_GRID_SOURCE = Path(
-    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036"
-    "/llm/dsv41_flash__mhc_pre_metax/scripts/official_api_compare.py"
-)
-DEFAULT_VALIDATION_JSON = DEFAULT_GRID_SOURCE.parent.parent / "runs" / "run_f02" / "validate_full.json"
+DEFAULT_GRID_SOURCE = Path(__file__).resolve().parent.parent / "bench" / "provenance" / "official_api_compare_shapes.txt"
+DEFAULT_VALIDATION_JSON = Path(__file__).resolve().parent.parent / "bench" / "provenance" / "validate_full.json"
 DEFAULT_CONFIG = Path("config.toml")
 DEFAULT_DOC = Path("docs/workloads.md")
+UPSTREAM_GRID_SOURCE_SHA256 = "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8"
+UPSTREAM_VALIDATION_JSON_SHA256 = "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4"
 DOC_TABLE_ROW = re.compile(r"^\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+) B\s*\|\s*([\d,.]+)\s*\|\s*$")
 
 
@@ -168,16 +167,26 @@ def validate(
         errors.append(f"missing_from_grid must be {[m for m in PRIMARY_M if m not in GRID_35]}, got {payload.get('missing_from_grid')}")
 
     provenance = payload.get("provenance", {})
+    grid_source_field = str(provenance.get("grid_source", ""))
+    validation_json_field = str(provenance.get("validation_json", ""))
+    if not grid_source_field or Path(grid_source_field).is_absolute():
+        errors.append("provenance.grid_source must be a repo-relative path")
+    if not validation_json_field or Path(validation_json_field).is_absolute():
+        errors.append("provenance.validation_json must be a repo-relative path")
+    if provenance.get("upstream_grid_source_sha256") != UPSTREAM_GRID_SOURCE_SHA256:
+        errors.append("provenance.upstream_grid_source_sha256 does not match the recorded upstream source")
+    if provenance.get("upstream_validation_json_sha256") != UPSTREAM_VALIDATION_JSON_SHA256:
+        errors.append("provenance.upstream_validation_json_sha256 does not match the recorded upstream evidence")
     if not grid_source.is_file():
         errors.append(f"grid source missing: {grid_source}")
     elif provenance.get("grid_source_sha256") != sha256_file(grid_source):
-        errors.append("grid_source_sha256 does not match the mhc_pre source")
+        errors.append("grid_source_sha256 does not match the vendored grid source")
     if provenance.get("grid_source_lines") != [72, 75]:
         errors.append("grid_source_lines must be [72, 75]")
     if not validation_json.is_file():
         errors.append(f"validation JSON missing: {validation_json}")
     elif provenance.get("validation_json_sha256") != sha256_file(validation_json):
-        errors.append("validation_json_sha256 does not match the validation JSON")
+        errors.append("validation_json_sha256 does not match the vendored validation JSON")
 
     if config_path.is_file():
         config = config_path.read_text(encoding="utf-8")
