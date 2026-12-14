@@ -120,8 +120,8 @@ Citations:
 
 - GEMM: `MacaGemmMoe` / mctlassEx `FusedMoeGEMM` W4A8 — int8 activation
   (per-token / per-group), int4 B per-channel; two stages; trace kernel
-  `MacaGemmMoe` (T1: `2×1,284` calls, 129.3 + 119.1 ms in the 0.5.22 8K
-  profile).
+  `MacaGemmMoe` (report §10.4.1 line 975: `2×1,284` calls, 129.3 + 119.1 ms
+  in the 0.5.22 8K profile).
 - Reduction: AOT `sgl_kernel.moe_sum_reduce` →
   `op/sglang/csrc/moe/moe_sum_reduce.cu:72` `moe_sum_reduce_kernel<WARPS_PER_BLOCK, TOPK>`;
   trace signature `moe_sum_reduce_kernel<1, 6>` (WPB=1, 64-lane warp,
@@ -252,9 +252,9 @@ kernel can close it from the public tree.
   symmetric memory, `MX: .../fused_moe.py:692-694`).
 - **Graph capture / output aliasing**: `out_hidden_states` may alias
   `hidden_states` (`inplace=True`); the epilogue must not read rows after
-  overwriting them. nv zeroes `out_slice` before the GEMM
-  (`MX: .../fused_moe.py:1111-1113`); the mctlass route must state its
-  zero-init contract.
+  overwriting them. Both trees zero `out_slice` before the GEMM
+  (`NV: .../fused_moe.py:956-959`; `MX: .../fused_moe.py:1110-1113`); the
+  mctlass route must state its zero-init contract.
 
 ## 8. Exact evidence needed on the C550 container (Gate 0 → Gate 1)
 

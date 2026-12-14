@@ -708,3 +708,23 @@ One P3 review finding; fixed.
   matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
   pattern, MX/NV typo) all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 15 review reconciliation (2026-12-14, append-only)
+
+Two P3 review findings; both fixed.
+
+- **P3 — output-aliasing citation tree.** The GAP-MOE-01 dossier §7 said
+  "nv zeroes `out_slice` before the GEMM" but cited only
+  `MX: .../fused_moe.py:1111-1113`. Changed to "Both trees zero `out_slice`
+  before the GEMM (`NV: .../fused_moe.py:956-959`;
+  `MX: .../fused_moe.py:1110-1113`)"; the pinned sources place `zero_()` at
+  NV 959 and MX 1113.
+- **P3 — 8K-profile tag.** The §2.2 baseline-identity line tagged the
+  `MacaGemmMoe` `2×1,284` calls / 129.3 + 119.1 ms as `T1`; T1 is report
+  §10.4.5 (line 1206), while those figures are report §10.4.1 (8K profile,
+  line 975). Retagged to `report §10.4.1 line 975`; the T4 measured-share
+  lines are unchanged.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
+  pattern, MX/NV typo) all exit 1.
+- No GPU, service action, remote write, or benchmark.
