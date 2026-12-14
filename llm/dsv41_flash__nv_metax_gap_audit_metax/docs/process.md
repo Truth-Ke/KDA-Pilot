@@ -146,3 +146,20 @@ Command (Skill tool `humanize:gen-plan`):
 - Language: structured plan and draft are English; no mixed-language
   unification question needed. `alternative_plan_language=""` → no `_zh`
   variant. `--direct` → no auto-start (RLCR started manually next).
+
+### RLCR start (2026-12-14)
+
+- Baseline commit before the loop: `ad78051` "llm: gap audit resume baseline
+  (Gap-0 docs + MetaX reference material)" — commits the prior session's 5
+  docs deliverables + 3 worktree-local MetaX reference files so the loop
+  starts from a clean worktree. `.humanize/` stays gitignored/untracked.
+- First attempt used the coordinator-provided command verbatim:
+  `--codex-model deepseek-v41-flash-1017:max --codex-timeout 5400 --max 12
+  --base-branch kda-base/... --yolo`. Setup exited 1:
+  `Error: Invalid codex effort: max` (humanize 1.16.0 allows only
+  xhigh/high/medium/low). The merged-config warnings for
+  `codex_model=deepseek-v41-flash-1017` and `codex_effort=max` are the same
+  client-side preset validator; they do not indicate endpoint failure.
+- Adaptation (recorded): rerun with the highest legal effort `xhigh`; keep
+  the requested model name on the CLI preset, which bypasses the config
+  prefix heuristic. No plan/task content changes.
