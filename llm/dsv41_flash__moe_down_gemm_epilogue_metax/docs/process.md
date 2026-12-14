@@ -993,3 +993,37 @@ excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-124 — Finalize phase (no code change)
+
+Finalize phase entered after the Codex review passed. The requested
+`code-simplifier:code-simplifier` agent is not available in this environment
+(the Agent tool reports "not found"), so a read-only general-purpose review
+of the base..HEAD diff was used instead. No tracked file was changed: the
+package is a verified evidence graph whose every tracked deliverable is
+hashed into the manifest, and no functionality-equivalent simplification had
+enough readability value to justify regenerating the evidence and manifest
+chain. The review was deliberately conservative and applied no refactor.
+
+Final verification (CPU only):
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 134 tests ... OK
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json
+  -> PASS, exit 0
+python3 tools/validate_workloads.py
+  -> PASS
+python3 tools/audit_no_gpu.py --root .
+  -> PASS, attempted 0
+python3 tools/check_consistency.py --root .
+  -> PASS
+```
+
+task5 and task9 are marked completed verified (finalize) in the goal tracker.
+The manifest aggregate remains `601dcb7d...` (52 files + 4 logs); this entry
+is excluded from the aggregate, and a refreshed manifest keeps the same
+value.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
