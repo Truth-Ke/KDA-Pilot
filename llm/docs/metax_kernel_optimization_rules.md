@@ -265,8 +265,11 @@ CLI defaults plus the gates in `bench/summarize_results.py`. If you change the
 policy, change the code and then update `config.toml` to match; editing the
 config alone changes nothing.
 
-**Profiling tools actually present on the target container** (probed
-2026-12-11, do not assume more):
+**Profiling tools actually present on the non-deployment C500 probe**
+(`kezengxiang_sglang` @ `10.201.6.8`, probed 2026-12-10; MACA `3.10.1.11`,
+mcoplib `0.4.13`). This is **not** the C550 deployment
+(`10.140.158.130`, MACA `3.10.0.10.dsv41`, mcoplib `0.4.15`); **re-check the
+tool list on the deployment before relying on it for C550 measurement**:
 
 | Tool | Present | Use |
 | --- | --- | --- |
@@ -278,9 +281,11 @@ config alone changes nothing.
 
 There are **no hardware counters** (occupancy, memory throughput, stall reasons)
 and **no warp-specialisation `clock()` timeline**. Substitute a measured roofline
-plus a named bound: on this GPU a 256 MiB copy measured 1300–1333 GB/s, and a
-decode GEMM streaming weights reaches 1267–1586 GB/s, i.e. it is already at the
-read-only ceiling, so no candidate can win there.
+plus a named bound: on the C500 probe a 256 MiB copy measured 1300–1333 GB/s,
+and a decode GEMM streaming weights reaches 1267–1586 GB/s, i.e. it is already
+at the read-only ceiling, so no candidate can win there. These bounds are also
+from the non-deployment C500 probe; re-measure them on the C550 before treating
+them as deployment bounds.
 
 Use `external/metax-profile-skill/` for the recipes and scripts when the base
 ref provides it; otherwise follow the measured-roofline recipe above. Record

@@ -90,8 +90,17 @@ direction.
 | `moe_finalize_fuse_shared` out/PDL args | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Only reached from the trtllm-gen runner, not the deployed mctlass/MCCL path. |
 | `wo_a` groups=4 | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Deployed checkpoint uses `n_local_groups=2` (`MX: srt/models/deepseek_v4.py:1350`); re-check only if the model config changes. |
 | `V41_NEW` interleaved KV layout | N/A | **N/A** | No action: N/A for the deployed model/backend (see rationale). | Deployed decode is `flash_mla` 1.0.1 on the union/512 path; `V41_NEW` belongs to the FlashMLA 2026.09.30 kernels. |
-| Router `moe_route_radix` / `moe_route_warp` | no-action | **NO GAP** | No action: no reachable delta for the deployed model; report to the router owner only if grouped routing is enabled. | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's radix path needs `sigmoid` and the warp path needs `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`). Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
+| Router `moe_route_radix4` / `moe_route_warp` | no-action | **NO GAP** | No action: no reachable delta for the deployed model; report to the router owner only if grouped routing is enabled. | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's CUDA `moe_route_warp` needs `num_expert_group > 1` with a `sigmoid` scoring check (`NV: srt/layers/moe/topk.py:2121-2136`), and the alternative `moe_route_radix4` is the ROCm/AITER branch (`NV: srt/layers/moe/topk.py:2237`), gated by `SGLANG_K3_RADIX4_TOPK` (`:2253-2254`) and specialized for K3 (`:2259-2264`), so neither applies. Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
 | All directions in `docs/gap_matrix.md` §2 | owner | **OWNED** | `qk_norm_rope`, `indexer_mask_topk`, `rmsnorm_quant_prefill`, `indexer_score_stream`, `prefill_sparse_attn`, `decode_attn`, `mhc_pre`, `comm_overlap` | No new candidate was produced against these. |
+
+**Dossier coverage.** `prompt.md:32` asks for Gate 0 dossiers for the top 2
+unowned gaps. The audit found one unowned gap with a non-trivial production
+share (GAP-MOE-01) and produced its dossier. The second dossier is for
+**GAP-IDX-01**, which is OWNED by `prefill_sparse_attn` (P1 consume) and is
+retained as an owner reference, not a competing candidate. The #2 unowned row,
+GAP-MOE-02 (`fill_padded_rows` strided), is **no-action**: estimated <0.05 %
+prefill with no production trace item, so no Gate 0 dossier is warranted (see
+§1 and `docs/gap_matrix.md` §5).
 
 
 Owner evidence (folder + verbatim quote) is recorded in

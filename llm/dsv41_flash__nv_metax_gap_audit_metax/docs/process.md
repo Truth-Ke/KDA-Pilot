@@ -97,7 +97,12 @@ Command (Skill tool `humanize:gen-plan`):
 ### Gen-plan execution log
 
 - Phase 2 relevance check: agent returned `RELEVANT: ...` — draft source
-  prompt is verbatim this task's prompt.md; deliverables match task.yaml.
+  prompt is verbatim this task's prompt.md; the deliverable set matches
+  task.yaml after the documented ownership reconciliation: one Gate-0
+  dossier for the sole unowned non-trivial gap (GAP-MOE-01), plus the
+  GAP-IDX-01 dossier retained as an OWNED-direction reference; GAP-MOE-02 is
+  no-action (<0.05%), so a second unowned dossier is not warranted (see
+  `docs/handoff.md` "Dossier coverage").
 - Phase 2 file creation: copied `gen-plan-template.md` + appended the 269-line
   draft → `.humanize/kernel-agent/refined-plan.md` (394 lines, template
   placeholders pending).
@@ -442,7 +447,7 @@ not conflicting environment claims:
 - SGLang wheel build tag: `0.5.19+512ddff883.maca3.10.1.13` (the `maca3.10.1.13`
   suffix is the wheel's build tag).
 - Host MACA SDK: `3.10.1.11` (per the coordinator access note and the earlier
-  non-deployment probe recorded in `docs/gap_matrix.md:97` and
+  non-deployment probe recorded in `docs/gap_matrix.md:101-102` and
   `docs/dossier_moe_down_gemm_sum_epilogue.md:11`).
 - `mcoplib 0.4.13` reports its own `Build_Maca_Version = 3.9.0.31`.
 
@@ -582,3 +587,37 @@ One P2 review finding; fixed.
   mutated pattern all exit 1.
 - No GPU, service action, remote write, or benchmark. The sibling worktree was
   read-only (`git show`); no file there was modified.
+
+### Round 10 review reconciliation (2026-12-14, append-only)
+
+One P2 and three P3 review findings; all fixed.
+
+- **P2 — profiling-tool probe container.**
+  `llm/docs/metax_kernel_optimization_rules.md` §8 labeled the tool table as
+  the "target container" probe. The only probe is the non-deployment C500
+  `kezengxiang_sglang` @ `10.201.6.8` (2026-12-10; MACA 3.10.1.11, mcoplib
+  0.4.13), not the C550 deployment (`10.140.158.130`; MACA 3.10.0.10.dsv41,
+  mcoplib 0.4.15). §8 now labels the C500 probe explicitly, requires a C550
+  re-check before relying on the tool list, and qualifies the 1300–1333 GB/s
+  copy / 1267–1586 GB/s GEMM bounds as C500-probe numbers to re-measure on
+  the deployment.
+- **P3 — router near-miss citation.** The matrix/handoff sentence said "NV's
+  `moe_route_radix` requires `sigmoid`" and cited only `topk.py:2121-2136`,
+  which is the CUDA `moe_route_warp` branch. Corrected: `moe_route_warp` is
+  CUDA-only, gated by `num_expert_group > 1` with a sigmoid scoring check
+  (`:2121-2136`); `moe_route_radix4` is the ROCm/AITER `elif _use_aiter:`
+  branch (`:2237`), env-gated by `SGLANG_K3_RADIX4_TOPK` (`:2253-2254`) and
+  K3-specialized (`:2259-2264`). Verification checks #35/#36 now `ckrange`
+  the env gate and the warp gate (167 checks unchanged).
+- **P3 — process pointer.** `docs/process.md` now points at
+  `docs/gap_matrix.md:101-102` (the real "(0.5.19, MACA 3.10.1.11) is
+  non-deployment contrast only" sentence) instead of the blank line 97.
+- **P3 — dossier coverage claim.** `docs/process.md`'s "deliverables match
+  task.yaml" is qualified: one Gate-0 dossier for the sole unowned
+  non-trivial gap (GAP-MOE-01), the GAP-IDX-01 dossier as an OWNED-direction
+  reference, and GAP-MOE-02 as no-action (<0.05%). Added a "Dossier coverage"
+  note to `docs/handoff.md` §1.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Three standing negative tests re-run: MISSING / mutated hash /
+  mutated pattern all exit 1.
+- No GPU, service action, remote write, or benchmark.

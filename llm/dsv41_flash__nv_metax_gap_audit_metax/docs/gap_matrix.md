@@ -126,9 +126,13 @@ Notes on near-misses that were checked and rejected as candidates:
   `scoring_func="sqrtsoftplus"` (`MX: srt/configs/deepseek_v4.py:90-95`
   `scoring_func="sqrtsoftplus"`; docstring at
   `MX: kernels/ops/moe/moe_fused_gate.py:360-376`).
-  NV's `moe_route_radix` requires `sigmoid`, and `moe_route_warp` is gated to
-  `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`), so neither
-  applies. The only NV delta in the reachable branch is the tied-max top-2 fix
+  NV's CUDA `moe_route_warp` is gated to `num_expert_group > 1` with a
+  `sigmoid` scoring check (`NV: srt/layers/moe/topk.py:2121-2136`); the
+  alternative `moe_route_radix4` is the ROCm/AITER branch
+  (`NV: srt/layers/moe/topk.py:2237`), gated by
+  `envs.SGLANG_K3_RADIX4_TOPK` (`:2253-2254`) and specialized for K3 routing
+  (`:2259-2264`), so neither applies. The only NV delta in the reachable
+  branch is the tied-max top-2 fix
   (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245-246`,
   `vals >= top1` drops all ties) — correctness-only, no e2e gain.
 - **`moe_align` extended args** (`write_inactive_prefix_count`,
