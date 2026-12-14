@@ -229,6 +229,15 @@ kernel can close it from the public tree.
   mctlass/ATen support must be checked (a fp32 staging buffer or a
   deterministic per-token serialized reduction avoids atomics but needs a
   second pass).
+- **MACA swizzle/mask and NaN:** the mctlassEx epilogue must use an
+  xcore1004-legal output layout (the MACA brief records no `LDS_TRANS` and
+  differing swizzle/mask semantics; `docs/process.md:35-36`) and apply the
+  same token/column mask as NV's `c_mask` (`token_mask & offs_cn < N`) so
+  `-1`/non-local expert slots contribute nothing. Non-finite values have no
+  stated contract: the deployed reducer's fp32 sum propagates NaN/Inf from
+  any expert contribution, so the epilogue must match it (no sanitization
+  unless the baseline has it) and the model-QA grid must include a
+  non-finite case.
 - **Atomic contention**: topk=6 contributions per token into a 2520-token ×
   5120-wide output; hash-conflict contention is plausible at M=2539.
 - **Determinism**: the deployed `moe_sum_reduce` order is token-major and

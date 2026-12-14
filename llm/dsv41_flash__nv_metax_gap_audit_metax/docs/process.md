@@ -673,3 +673,22 @@ One P1 and one P2 review finding; both fixed.
   matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
   pattern, MX/NV typo) all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 13 review reconciliation (2026-12-14, append-only)
+
+One P3 review finding; fixed.
+
+- **P3 — dossier risk completeness.** `prompt.md:35` requires each Gate-0
+  dossier to cover `risks (MACA swizzle/mask, NaN, accumulation order)`; both
+  covered accumulation order but omitted the other two. Added one risk bullet
+  to the GAP-IDX-01 dossier §6 (int8 `tl.dot` candidate-block gather:
+  xcore1004 lacks `LDS_TRANS`, swizzle/mask semantics differ, the mask
+  contract must match, and non-finite inputs must match `int8_mqa_logits`)
+  and one to the GAP-MOE-01 dossier §7 (mctlassEx epilogue: xcore1004-legal
+  layout, `c_mask` token/column semantics for `-1`/non-local slots, and
+  NaN/Inf propagation must match the deployed `moe_sum_reduce`). No new
+  NV:/MX: citations; coverage stays 71/71.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
+  pattern, MX/NV typo) all exit 1.
+- No GPU, service action, remote write, or benchmark.

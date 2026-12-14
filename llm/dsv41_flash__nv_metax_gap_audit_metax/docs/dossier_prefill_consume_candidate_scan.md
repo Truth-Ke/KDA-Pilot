@@ -178,6 +178,14 @@ contract is score-only.
   compressed-K block scales; the DeepGEMM kernel is a black box in the
   deployed wheel) — must be reverse-engineered from `index_logits.py` and
   validated numerically.
+- **MACA swizzle/mask and NaN:** the int8 `tl.dot` candidate-block gather
+  must use an xcore1004-legal layout (the MACA brief records no `LDS_TRANS`
+  and differing swizzle/mask semantics; `docs/process.md:35-36`) and preserve
+  the deployed mask contract (invalid positions → `-inf`, `-1`/duplicate
+  blocks never scored). Non-finite Q/K/scales/weights have no stated
+  contract; the candidate must match `int8_mqa_logits`'s behavior (mask/clamp
+  as the baseline does) and §7's golden-formula test must include a
+  non-finite input case.
 - **Applicability is narrow** (lc ≥ 32K): 8K/15K production shapes gain
   nothing; the candidate must not regress them.
 - **Candidate block quality**: published blocks are top-2048 by block max;
