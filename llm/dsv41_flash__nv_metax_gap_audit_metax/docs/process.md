@@ -335,3 +335,40 @@ Command (Skill tool `humanize:gen-plan`):
   `PROVENANCE_CHECK_FAILED`, exit 1; mutated verification pattern → 1 FAIL
   row, exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 2 review correction (2026-12-14, append-only)
+
+- **Pre-fix `--check` MISSING behavior (reproduced):** with a temp copy and one
+  MX path renamed, `--check` exited 1 with empty stdout and stderr, because
+  `emit_manifest` returns 1 under `set -e` before the explicit branch. The
+  earlier claim that “`--check` rejects MISSING explicitly” was false.
+- **Fix:** `emit_manifest > "$tmp_new" 2>/dev/null || true`, then
+  `grep -q 'MISSING'` and `PROVENANCE_CHECK_FAILED: manifest contains MISSING
+  rows`. Post-fix temp-copy test: exit 1, stderr exactly that message.
+- **Restored AC-1 audit-time blocks:** `docs/evidence_index.md` §2 now carries
+  the verbatim 11-file staged stat (`11 files changed, 472 insertions(+),
+  38 deletions(-)`) and §3 the M/MM/?? status (three `MM` files, two `??`
+  modules), both labeled as recorded observations from `fbb4041`; §2b/§3b
+  keep the snapshot delta and live status as external, not gated.
+- **Corrected MX hashing text:** §4 says MX hashes are immutable-snapshot
+  content; §6 documents
+  `git -C /home/tk/work_new/metax_sglang show c6d3d9efa888f358f3c19e9bfd57dfdf04b556da:<path> | sha256sum`,
+  which reproduces the recorded `candidate_blocks.py` hash
+  `d96e5cda973cac22a90f4de3a827895d3b5a332c2234bc1330d441168e91c7af`.
+  `verify_claims.sh` header now says the same.
+- **Matrix §2 repaired:** the scope note moved below the `comm_overlap` row;
+  the escaped `\|` inside the recursive-grep quote is restored;
+  `docs/check_matrix_section2.py` → `MATRIX_SECTION2_OK (8 rows, 5 columns)`,
+  exit 0.
+- **Tracked Round-2 notes:** `docs/rlcr_round2_notes.md` added; the Round-1
+  pointer no longer says “if present”.
+- **Final exits (Round 3):** `collect_provenance.sh` twice identical
+  (excluding timestamp); `--check` exit 0 (`PROVENANCE_CHECK_OK`);
+  `verify_claims.sh` exit 0 (166/0); `check_citation_coverage.py` exit 0
+  (69/69 + 69/69); `check_handoff_table.py` exit 0 (14x5);
+  `check_matrix_section2.py` exit 0 (8x5).
+- **Negative exits:** mutated hash → exit 1 with
+  `PROVENANCE_CHECK_FAILED: recorded manifest differs from current content`;
+  MISSING path → exit 1 with `PROVENANCE_CHECK_FAILED: manifest contains
+  MISSING rows`; mutated pattern → exit 1 with 1 FAIL row.
+- No GPU, service action, remote write, or benchmark.

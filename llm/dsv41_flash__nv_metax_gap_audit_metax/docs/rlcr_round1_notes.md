@@ -58,7 +58,7 @@ The Round-1 review listed M1–M7 (duplicate NV manifest row/counts, 31
 command records without their input, two catch-all checks, missing recursive
 absence proof, malformed handoff table, missing round-1 notes, process/no-op
 inconsistency) and B4/B5 (live-tree gate failure, non-fail-closed gates).
-Round 2 addresses them; see `docs/rlcr_round2_notes.md` if present.
+Round 2 addresses them; see `docs/rlcr_round2_notes.md`.
 
 ## BitLesson Delta
 

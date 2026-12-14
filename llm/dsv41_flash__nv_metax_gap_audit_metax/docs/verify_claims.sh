@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Re-verify every source claim in the nv->metax gap audit against the pinned
 # trees. Read-only. Emits docs/verification_log.md on stdout.
-#   NV: content comes from `git show 03f956ea:<path>` (immune to the shared
-#       working tree moving after Round 0).
-#   MX: content comes from the shared working tree (HEAD pinned to a5817cbe).
+#   NV: content comes from `git show 03f956eadd1956662cf85080dd2d64cd6a078ad2:<path>`
+#       (immune to the shared working tree moving after Round 0).
+#   MX: content comes from the immutable snapshot
+#       `git show c6d3d9efa888f358f3c19e9bfd57dfdf04b556da:<path>` (parent
+#       a5817cbea); the live working tree is an external observation only.
 set -euo pipefail
 
 NV=/home/tk/work_new/data/nv_sglang
