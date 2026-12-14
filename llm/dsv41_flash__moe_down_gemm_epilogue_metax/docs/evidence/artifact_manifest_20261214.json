@@ -32,9 +32,9 @@
       "tracked": false
     }
   ],
-  "content_sha256": "8fc1e3c63c92f255380898b8b44c14d59bd74722f8cc7b77d42b4011c9f4b55c",
+  "content_sha256": "2fcd8e0e214f51dfa0238b215ba75c3baa5af83ad3e0d2ca101439c2dffaf0d1",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "6ac7b6f7da5fa060c401d057ff75345d132d0519",
+  "current_head": "aac53fac183442019d16d8762dab149e26cd8053",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -59,8 +59,8 @@
     },
     {
       "path": "docs/evidence/classifier_dispatch_audit.md",
-      "sha256": "202aa621e08cbba710d602a17d62cb86166dcafcfd08d5f895197c020dac34d2",
-      "size": 5358
+      "sha256": "0f4f2e5dbb8adb85514a1534912b48a5a0f7b9c5f0adf85792074368f27c6609",
+      "size": 5470
     },
     {
       "path": "docs/evidence/consistency_check_20261214.json",
@@ -139,8 +139,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "6782dec9c2ab8a92d6a8050bcf251f347c96bcf464bd7bab5e4552acc66a2f19",
-      "size": 39257
+      "sha256": "264245e14ddf18020515911b2fab23fde2e5eb59529405022e3e124fe4b9aa68",
+      "size": 40607
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -264,8 +264,8 @@
     },
     {
       "path": "tools/test_classify_vendor_surface.py",
-      "sha256": "2d667dfb342a6560922429190d0c5a9c9d9b7aeca3c1d61910bda51c6ea881a7",
-      "size": 15879
+      "sha256": "a4d221d4ac9a4c703fe32428a7f0a758cd13afc79f90b4ef3f24e7532623ab96",
+      "size": 15932
     },
     {
       "path": "tools/test_golden_oracle.py",
@@ -274,8 +274,8 @@
     },
     {
       "path": "tools/test_validate_workloads.py",
-      "sha256": "9e81b9cfc25d2e728176f90b700fbbd7b219d481f0cee5272e7ac59e8ef75d2c",
-      "size": 8653
+      "sha256": "8290c0e2781b8790bc2337697743ce3291132af1464db3f17ee3598457a6794e",
+      "size": 9086
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
@@ -284,8 +284,8 @@
     },
     {
       "path": "tools/validate_workloads.py",
-      "sha256": "ed3cf842723c1bc9e82adc3baa232cb8ad608c74a341363111cfe1090122c5ef",
-      "size": 13025
+      "sha256": "956f6b16c3047d35d42348840518b281ae22db938933a64c29519a715c3bd21b",
+      "size": 13044
     },
     {
       "path": "tools/verify_gate0_evidence.py",
@@ -293,7 +293,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T11:53:56.161160+00:00",
+  "generated_at": "2026-12-14T12:07:52.547151+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
