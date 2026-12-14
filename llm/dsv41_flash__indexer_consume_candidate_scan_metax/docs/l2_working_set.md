@@ -32,11 +32,11 @@ Constants:
 | partial_0.75 | 4 | 3784704 | 3.609 | yes | 0.745 |
 | partial_0.75 | 8 | 5947392 | 5.672 | yes | 0.586 |
 | partial_0.75 | 16 | 10272768 | 9.797 | no | 0.506 |
-| independent_128k_pool | 1 | 2033039 | 1.939 | yes | 1.601 |
-| independent_128k_pool | 2 | 3827182 | 3.650 | yes | 1.507 |
-| independent_128k_pool | 4 | 6807771 | 6.492 | yes | 1.341 |
-| independent_128k_pool | 8 | 10936831 | 10.430 | no | 1.077 |
-| independent_128k_pool | 16 | 14960143 | 14.267 | no | 0.736 |
+| independent_128k_pool | 1 | 2162688 | 2.062 | yes | 1.704 |
+| independent_128k_pool | 2 | 4055040 | 3.867 | yes | 1.597 |
+| independent_128k_pool | 4 | 7159680 | 6.828 | yes | 1.410 |
+| independent_128k_pool | 8 | 11356553 | 10.830 | no | 1.118 |
+| independent_128k_pool | 16 | 15258766 | 14.552 | no | 0.751 |
 
 Largest power-of-two BM that fits the 8 MiB L2:
 

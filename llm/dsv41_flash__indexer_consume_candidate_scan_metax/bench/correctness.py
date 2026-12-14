@@ -269,6 +269,10 @@ def candidate_scores_model(
         return out
 
     columns = len(k_payload)
+    if len(k_scale) < columns:
+        raise ValueError(
+            f"k_scale has {len(k_scale)} entries, need at least {columns}"
+        )
     for row in range(rows):
         q_row = q[row]
         w_row = w[row]
@@ -301,8 +305,7 @@ def candidate_scores_model(
                 continue
             relu_by_head = [_relu(dots[head][slot]) for head in range(HEADS)]
             total = _weighted_quads(relu_by_head, w_row, mode)
-            scale = f32(k_scale[pos]) if pos < len(k_scale) else 0.0
-            out[row][slot] = f32(total * scale)
+            out[row][slot] = f32(total * f32(k_scale[pos]))
     return out
 
 
@@ -332,6 +335,10 @@ def candidate_scores_reference(
         return out
 
     columns = len(k_payload)
+    if len(k_scale) < columns:
+        raise ValueError(
+            f"k_scale has {len(k_scale)} entries, need at least {columns}"
+        )
     for row in range(rows):
         block_row = blocks[row]
         length = lens[row]
@@ -400,6 +407,10 @@ def _scores_pre_relu_scale(q, w, k_payload, k_scale, blocks, lens, lc, block_siz
     width = n_blocks * block_size
     out = [[NEG_INF] * width for _ in range(rows)]
     columns = len(k_payload)
+    if len(k_scale) < columns:
+        raise ValueError(
+            f"k_scale has {len(k_scale)} entries, need at least {columns}"
+        )
     for row in range(rows):
         for slot in range(width):
             block = blocks[row][slot // block_size]
@@ -422,14 +433,17 @@ def max_abs_error(
 ) -> tuple[float, int, int]:
     """Return (max abs diff over finite pairs, finite pairs, mask mismatches).
 
-    ``-inf`` and finite cells are counted as mask mismatches; NaN propagates
-    into the maximum.
+    NaN in either input is a hard error: a NaN score is always a defect and
+    must not be absorbed into a mask-mismatch count. ``-inf`` versus finite is
+    counted as a mask mismatch; ``-inf`` versus ``-inf`` is skipped.
     """
     worst = 0.0
     finite_pairs = 0
     mask_mismatch = 0
     for row_a, row_b in zip(a, b):
         for va, vb in zip(row_a, row_b):
+            if math.isnan(va) or math.isnan(vb):
+                raise ValueError("NaN in comparison inputs")
             a_fin = math.isfinite(va)
             b_fin = math.isfinite(vb)
             if a_fin != b_fin:
@@ -437,8 +451,6 @@ def max_abs_error(
                 continue
             if not a_fin:
                 continue
-            if math.isnan(va) or math.isnan(vb):
-                return float("nan"), finite_pairs, mask_mismatch
             diff = abs(va - vb)
             worst = max(worst, diff)
             finite_pairs += 1
@@ -826,6 +838,37 @@ def test_weights_are_fp32_rounded() -> None:
     )
 
 
+def test_max_abs_error_rejects_nan() -> None:
+    cases = [
+        ([[float("nan")]], [[1.0]]),
+        ([[1.0]], [[float("nan")]]),
+        ([[float("nan")]], [[float("nan")]]),
+    ]
+    for a, b in cases:
+        try:
+            max_abs_error(a, b)
+        except ValueError as exc:
+            _assert("NaN" in str(exc), f"unexpected message: {exc}")
+            continue
+        raise AssertionError("max_abs_error accepted a NaN input")
+    _, pairs, masks = max_abs_error([[NEG_INF]], [[1.0]])
+    _assert(pairs == 0 and masks == 1, "finite/-inf must be a mask mismatch")
+    _, pairs, masks = max_abs_error([[NEG_INF]], [[NEG_INF]])
+    _assert(pairs == 0 and masks == 0, "-inf/-inf must be skipped")
+
+
+def test_k_scale_length_rejected() -> None:
+    case = toy_inputs(seed=47, rows=1, n_blocks=2, lc=32)
+    case["k_scale"] = case["k_scale"][:-1]
+    for name, fn in (("model", run_model), ("reference", run_reference)):
+        try:
+            fn(case)
+        except ValueError as exc:
+            _assert("k_scale" in str(exc), f"unexpected message: {exc}")
+            continue
+        raise AssertionError(f"{name} accepted a short k_scale vector")
+
+
 TESTS = [
     test_int32_dot_bounds,
     test_model_matches_reference_bitwise,
@@ -847,6 +890,8 @@ TESTS = [
     test_padded_blocks_are_neg_inf,
     test_reference_matches_masked_rows,
     test_weights_are_fp32_rounded,
+    test_max_abs_error_rejects_nan,
+    test_k_scale_length_rejected,
 ]
 
 

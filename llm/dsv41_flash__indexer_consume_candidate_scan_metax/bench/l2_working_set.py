@@ -3,7 +3,7 @@
 
 Each compressed position is a 132-byte record (128 int8 payload bytes plus one
 fp32 scale). One candidate block is eight positions (1,056 bytes), and one
-query row's candidate view is 2,048 blocks (2,062,500-ish bytes). The deployed
+query row's candidate view is 2,048 blocks (2,162,688 bytes). The deployed
 full-width kernel reuses each K tile across query rows; the candidate kernel
 gathers its own block table per row, so the BM-row group working set is the
 union of the rows' block sets.
@@ -52,11 +52,18 @@ def independent_union_blocks(
     pool_blocks: int = POOL_BLOCKS_128K,
     row_blocks: int = BLOCKS_PER_ROW,
 ) -> float:
-    """Expected distinct blocks for BM independent uniform row draws."""
+    """Expected distinct blocks for BM independent rows.
+
+    Each row chooses ``row_blocks`` **distinct** blocks uniformly from the
+    pool; rows are independent. Drawing without replacement inside a row is
+    what makes ``BM=1`` equal exactly ``row_blocks``; sampling each slot with
+    replacement would understate the union by about 6%.
+    """
     if bm <= 0 or pool_blocks <= 0 or row_blocks <= 0:
         raise ValueError("bm, pool_blocks, and row_blocks must be positive")
-    draws = bm * row_blocks
-    return pool_blocks * (1.0 - (1.0 - 1.0 / pool_blocks) ** draws)
+    if row_blocks > pool_blocks:
+        raise ValueError("row_blocks cannot exceed pool_blocks")
+    return pool_blocks * (1.0 - (1.0 - row_blocks / pool_blocks) ** bm)
 
 
 def independent_union_bytes(
@@ -216,6 +223,10 @@ def self_test() -> int:
         "independent_saturates",
         independent_union_blocks(1 << 20) <= POOL_BLOCKS_128K * BLOCK_BYTES,
     )
+    check("independent_bm1_equals_row", independent_union_bytes(1) == ROW_BYTES)
+    check("independent_bm2_bytes", independent_union_bytes(2) == 4_055_040)
+    check("independent_bm4_bytes", independent_union_bytes(4) == 7_159_680)
+    check("independent_bm8_exceeds_l2", independent_union_bytes(8) > L2_BYTES)
     check("max_bm_full", max_bm_fitting(full_overlap_union_bytes, max_bm=64) == 64)
     check(
         "max_bm_partial_half",

@@ -32,9 +32,19 @@ import triton
 import triton.language as tl
 
 try:  # package import (bench harness) and flat import (task-local scripts)
-    from .contract import candidate_fallback_reason, validate_inputs
+    from .contract import (
+        candidate_fallback_reason,
+        validate_devices,
+        validate_inputs,
+        validate_request_length,
+    )
 except ImportError:  # pragma: no cover - flat import path
-    from contract import candidate_fallback_reason, validate_inputs
+    from contract import (
+        candidate_fallback_reason,
+        validate_devices,
+        validate_inputs,
+        validate_request_length,
+    )
 
 _DTYPE_NAMES = {
     torch.int8: "int8",
@@ -63,7 +73,7 @@ def _tf32_round(x):
 @triton.jit
 def _candidate_kernel(
     Q, W, KP, KS, BLOCKS, LENS, OUT,
-    width, n_blocks, lc,
+    width, n_blocks, lc, kcols,
     H: tl.constexpr, D: tl.constexpr, BLOCK: tl.constexpr,
     BN: tl.constexpr, QUAD_TF32: tl.constexpr,
 ):
@@ -76,7 +86,7 @@ def _candidate_kernel(
     block = tl.load(BLOCKS + row * n_blocks + (m // BLOCK), mask=mmask, other=-1)
     pos = block * BLOCK + (m % BLOCK)
     length = tl.load(LENS + row)
-    valid = mmask & (block >= 0) & (pos < length) & (pos < lc)
+    valid = mmask & (block >= 0) & (pos < length) & (pos < lc) & (pos < kcols)
 
     q = tl.load(Q + row * H * D + h[:, None] * D + d[None, :])
     k = tl.load(KP + pos[:, None] * D + d[None, :],
@@ -158,19 +168,29 @@ def candidate_scores_int8(
         contiguous=contiguous,
         request_count=1,
     )
-    if not isinstance(lc, int) or isinstance(lc, bool) or lc < 1:
-        raise ValueError(f"lc must be a positive int, got {lc!r}")
-    reason = candidate_fallback_reason(int(lc), block_size, n, 1)
-    if reason is not None:
-        raise ValueError(f"candidate path not eligible: {reason}")
-
     if out is None:
         out = torch.empty((rows, width), dtype=torch.float32, device=q.device)
+    validate_devices(
+        str(q.device),
+        {
+            "w": str(w.device),
+            "k_payload": str(k_payload.device),
+            "k_scale": str(k_scale.device),
+            "blocks": str(blocks.device),
+            "lens": str(lens.device),
+            "out": str(out.device),
+        },
+    )
     if rows == 0 or width == 0:
         return out
+
+    validate_request_length(lc, k_payload.shape[0])
+    reason = candidate_fallback_reason(lc, block_size, n, 1)
+    if reason is not None:
+        raise ValueError(f"candidate path not eligible: {reason}")
     _candidate_kernel[(rows, triton.cdiv(width, bn))](
         q, w, k_payload, k_scale, blocks, lens, out,
-        width, n, int(lc),
+        width, n, lc, k_payload.shape[0],
         H=32, D=128, BLOCK=block_size, BN=bn, QUAD_TF32=quad_tf32,
         num_warps=num_warps,
     )

@@ -124,6 +124,34 @@ def test_validate_rejections() -> None:
         raise AssertionError(f"validation accepted mutation {key}={value!r}")
 
 
+def test_request_length_rejections() -> None:
+    contract.validate_request_length(32768, 131072)
+    for lc, k_columns in ((131073, 131072), (0, 64), (True, 64), (-1, 64)):
+        try:
+            contract.validate_request_length(lc, k_columns)
+        except ValueError:
+            continue
+        raise AssertionError(
+            f"request length accepted lc={lc!r}, k_columns={k_columns}"
+        )
+
+
+def test_device_rejections() -> None:
+    contract.validate_devices("cuda:0", {"w": "cuda:0", "k": "cuda:0"})
+    try:
+        contract.validate_devices("cuda:0", {"w": "cuda:0", "k": "cuda:1"})
+    except ValueError as exc:
+        _require("cuda:1" in str(exc), f"unexpected message: {exc}")
+    else:
+        raise AssertionError("cross-device operands were accepted")
+    try:
+        contract.validate_devices("", {"w": ""})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty q device was accepted")
+
+
 def test_forced_mixed_batch_raises() -> None:
     kwargs = _valid_kwargs()
     kwargs["request_count"] = 2
@@ -191,6 +219,8 @@ TESTS = [
     test_guard_table,
     test_validate_accepts_contracted_inputs,
     test_validate_rejections,
+    test_request_length_rejections,
+    test_device_rejections,
     test_forced_mixed_batch_raises,
     test_contract_fma_and_tf32_match_oracle,
     test_epilogue_matches_oracle_epilogue,

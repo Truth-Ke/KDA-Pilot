@@ -180,6 +180,33 @@ def validate_inputs(
         )
 
 
+def validate_request_length(lc, k_columns: int) -> None:
+    """Reject a request length that can index past the gathered K columns."""
+    if not isinstance(lc, int) or isinstance(lc, bool):
+        raise ValueError(f"lc must be an int, got {lc!r}")
+    if lc < 1:
+        raise ValueError(f"lc must be positive, got {lc}")
+    if k_columns < 1:
+        raise ValueError(f"k_payload must have at least one column, got {k_columns}")
+    if lc > k_columns:
+        raise ValueError(
+            f"lc {lc} exceeds the k_payload column count {k_columns}; "
+            "the kernel could read past the gathered K rows"
+        )
+
+
+def validate_devices(q_device: str, operand_devices: dict[str, str]) -> None:
+    """All operands and the output must live on the same device as q."""
+    if not isinstance(q_device, str) or not q_device:
+        raise ValueError("q device must be a non-empty string")
+    for name, device in operand_devices.items():
+        if device != q_device:
+            raise ValueError(
+                f"{name} is on {device}, but q is on {q_device}; "
+                "cross-device operands are not supported"
+            )
+
+
 def f32(value: float) -> float:
     return struct.unpack("<f", struct.pack("<f", value))[0]
 

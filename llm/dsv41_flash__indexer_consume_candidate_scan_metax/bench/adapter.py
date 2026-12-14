@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Task-local adapter for the standalone MetaX benchmark template.
+
+The adapter owns tensor creation, the deployed baseline call, the candidate
+call, and the candidate-only comparison. It is imported by
+``bench/benchmark.py`` through the template's adapter hook.
+
+Baseline: the deployed ``deep_gemm.int8_mqa_logits`` (binary/API baseline).
+The API allocates its own full-width output, so ``call_baseline`` copies that
+result into the preallocated buffer; the copy is part of the baseline call and
+is documented as an allocation/copy cost. The candidate writes into its
+preallocated buffer with no allocation in the timed path.
+
+The generated block tables are synthetic (random with replacement plus the
+newest visible block) because production tables require a service capture.
+Gate 1 must replace them with production tables when the coordinator window
+exists; the mask and multiset tests are independent of the distribution.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import torch
+
+BENCH_DIR = Path(__file__).resolve().parent
+TASK_DIR = BENCH_DIR.parent
+sys.path.insert(0, str(BENCH_DIR))
+sys.path.insert(0, str(TASK_DIR / "solution"))
+
+import compare_selected  # noqa: E402
+from contract import candidate_eligible  # noqa: E402
+from candidate_scores import candidate_scores_int8  # noqa: E402
+
+GENERATED_KEY = "_generated_case"
+CHUNK_ROWS = 256
+
+
+def _ramp_lens(rows: int, lc_min: int, lc_max: int) -> list[int]:
+    if rows <= 0:
+        return []
+    if lc_max <= lc_min:
+        return [lc_max] * rows
+    if rows == 1:
+        return [lc_max]
+    return [
+        lc_min + round((lc_max - lc_min) * row / (rows - 1))
+        for row in range(rows)
+    ]
+
+
+def _make_blocks(lens: torch.Tensor, n_blocks: int, block_size: int, lc_max: int, seed: int) -> torch.Tensor:
+    rows = lens.shape[0]
+    high = max(1, (lc_max + block_size - 1) // block_size)
+    generator = torch.Generator()
+    generator.manual_seed(seed)
+    blocks = torch.randint(
+        0, high, (rows, n_blocks), generator=generator
+    ).to(torch.int32)
+    max_blocks = ((lens + block_size - 1) // block_size).clamp(min=1)
+    blocks = torch.where(
+        blocks < max_blocks.unsqueeze(1),
+        blocks,
+        torch.full_like(blocks, -1),
+    )
+    newest = ((lens - 1).clamp(min=0)) // block_size
+    blocks[:, n_blocks - 1] = newest.to(torch.int32)
+    return blocks
+
+
+def make_case(workload: dict, *, device: torch.device, seed: int):
+    shapes = workload["shapes"]
+    rows = int(shapes["rows"])
+    lc_min = int(shapes["lc_min"])
+    lc_max = int(shapes["lc_max"])
+    heads = int(shapes["heads"])
+    dim = int(shapes["dim"])
+    n_blocks = int(shapes["n_blocks"])
+    block_size = int(shapes["block_size"])
+    candidate_width = int(shapes["candidate_width"])
+
+    if workload.get("function") == "consume_aggregate":
+        raise NotImplementedError(
+            "consume_aggregate is a composite row: run the per-chunk rows "
+            "instead and aggregate the results outside the single-call harness"
+        )
+    if heads != 32 or dim != 128:
+        raise ValueError(f"unsupported geometry: heads={heads}, dim={dim}")
+    if candidate_width != n_blocks * block_size:
+        raise ValueError("candidate_width must equal n_blocks * block_size")
+
+    columns = ((lc_max + block_size - 1) // block_size) * block_size
+    q = torch.randint(-128, 128, (rows, heads, dim), device=device).to(torch.int8)
+    w = torch.rand((rows, heads), dtype=torch.float32, device=device) * 2.0 - 1.0
+    k_payload = torch.randint(
+        -128, 128, (columns, dim), device=device
+    ).to(torch.int8)
+    k_scale = torch.rand((columns,), dtype=torch.float32, device=device) * 1.95 + 0.05
+    lens = torch.tensor(_ramp_lens(rows, lc_min, lc_max), dtype=torch.int32)
+    blocks = _make_blocks(lens, n_blocks, block_size, lc_max, seed).to(device)
+    lens = lens.to(device)
+
+    eligible = candidate_eligible(lc_max, block_size, n_blocks, 1)
+    baseline_outputs = torch.empty((rows, columns), dtype=torch.float32, device=device)
+    candidate_outputs = torch.empty(
+        (rows, candidate_width), dtype=torch.float32, device=device
+    )
+    scratch_full = torch.empty((rows, columns), dtype=torch.float32, device=device)
+
+    workload[GENERATED_KEY] = {
+        "blocks": blocks.detach().cpu(),
+        "lens": lens.detach().cpu(),
+        "lc_max": lc_max,
+        "columns": columns,
+        "block_size": block_size,
+        "eligible": eligible,
+    }
+    inputs = {
+        "q": q,
+        "w": w,
+        "k_payload": k_payload,
+        "k_scale": k_scale,
+        "blocks": blocks,
+        "lens": lens,
+        "lc": lc_max,
+        "starts": torch.zeros(1, dtype=torch.int32, device=device),
+        "ends": torch.tensor([lc_max], dtype=torch.int32, device=device),
+        "scratch_full": scratch_full,
+        "eligible": eligible,
+    }
+    return {
+        "inputs": inputs,
+        "baseline_outputs": baseline_outputs,
+        "candidate_outputs": candidate_outputs,
+        "tolerance": {
+            "atol": float(workload.get("atol", 0.15)),
+            "rtol": float(workload.get("rtol", 1e-3)),
+        },
+    }
+
+
+def _deployed_call(inputs):
+    import deep_gemm
+
+    return deep_gemm.int8_mqa_logits(
+        inputs["q"],
+        (inputs["k_payload"], inputs["k_scale"]),
+        inputs["w"],
+        inputs["starts"],
+        inputs["ends"],
+        clean_logits=False,
+    )
+
+
+def call_baseline(workload: dict, inputs, outputs) -> None:
+    outputs.copy_(_deployed_call(inputs))
+
+
+def _gather_reference_chunk(meta, baseline, row_start: int, row_end: int):
+    blocks = meta["blocks"][row_start:row_end].to(baseline.device)
+    lens = meta["lens"][row_start:row_end].to(baseline.device)
+    block_size = int(meta["block_size"])
+    lc = int(meta["lc_max"])
+    columns = baseline.shape[1]
+    width = blocks.shape[1] * block_size
+    idx = torch.arange(width, device=baseline.device)
+    block_ids = blocks[:, idx // block_size]
+    pos = block_ids * block_size + (idx % block_size)
+    valid = (
+        (block_ids >= 0)
+        & (pos < lens[:, None])
+        & (pos < lc)
+        & (pos < columns)
+    )
+    safe = pos.clamp_(0, columns - 1)
+    gathered = torch.gather(baseline[row_start:row_end], 1, safe.long())
+    gathered = torch.where(
+        valid, gathered, torch.full_like(gathered, float("-inf"))
+    )
+    return gathered, valid
+
+
+def _fill_candidate_from_baseline(meta, baseline, out) -> None:
+    rows = out.shape[0]
+    for start in range(0, rows, CHUNK_ROWS):
+        end = min(rows, start + CHUNK_ROWS)
+        gathered, _ = _gather_reference_chunk(meta, baseline, start, end)
+        out[start:end].copy_(gathered)
+
+
+def call_candidate(workload: dict, inputs, outputs) -> None:
+    meta = workload[GENERATED_KEY]
+    if inputs["eligible"]:
+        candidate_scores_int8(
+            inputs["q"],
+            inputs["w"],
+            inputs["k_payload"],
+            inputs["k_scale"],
+            inputs["blocks"],
+            inputs["lens"],
+            inputs["lc"],
+            out=outputs,
+        )
+        return
+    # Fallback arm: run the deployed path and gather the candidate columns.
+    scratch = inputs["scratch_full"]
+    scratch.copy_(_deployed_call(inputs))
+    _fill_candidate_from_baseline(meta, scratch, outputs)
+
+
+def _merge_verdict(aggregate: dict, verdict: dict) -> None:
+    aggregate["ok"] = aggregate["ok"] and verdict["ok"]
+    aggregate["max_abs"] = max(aggregate["max_abs"], verdict["max_abs"])
+    aggregate["max_rel"] = max(aggregate["max_rel"], verdict["max_rel"])
+    for key in (
+        "invalid_violations",
+        "nan",
+        "multiset_mismatches",
+        "tolerance_failures",
+        "cells",
+    ):
+        aggregate[key] += int(verdict.get(key, 0))
+    if not verdict["ok"] and aggregate["message"] == "OK":
+        aggregate["message"] = verdict.get("message", "comparison failed")
+
+
+def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, tolerance: dict) -> dict:
+    meta = workload.get(GENERATED_KEY)
+    if meta is None:
+        return {
+            "ok": False,
+            "max_abs": math.inf,
+            "max_rel": math.inf,
+            "message": "make_case did not record the generated block/lens metadata",
+        }
+    rows = baseline_outputs.shape[0]
+    aggregate = {
+        "ok": True,
+        "max_abs": 0.0,
+        "max_rel": 0.0,
+        "invalid_violations": 0,
+        "nan": 0,
+        "multiset_mismatches": 0,
+        "tolerance_failures": 0,
+        "cells": 0,
+        "message": "OK",
+    }
+    atol = float(tolerance.get("atol", 0.15))
+    rtol = float(tolerance.get("rtol", 1e-3))
+    for start in range(0, rows, CHUNK_ROWS):
+        end = min(rows, start + CHUNK_ROWS)
+        gathered, valid = _gather_reference_chunk(
+            meta, baseline_outputs, start, end
+        )
+        verdict = compare_selected.compare_candidate_scores(
+            gathered.cpu(),
+            candidate_outputs[start:end].cpu(),
+            valid.cpu(),
+            atol=atol,
+            rtol=rtol,
+            check_multiset=True,
+        )
+        _merge_verdict(aggregate, verdict)
+        if not aggregate["ok"]:
+            break
+    return aggregate
+
+
+def dispatch_table(workload: dict) -> dict:
+    """Cheap dispatch description used by the CPU dry-run."""
+    shapes = workload["shapes"]
+    eligible = candidate_eligible(
+        int(shapes["lc_max"]),
+        int(shapes["block_size"]),
+        int(shapes["n_blocks"]),
+        1,
+    )
+    return {
+        "id": workload["id"],
+        "candidate": bool(eligible),
+        "fallback": not eligible,
+        "aggregate": workload.get("function") == "consume_aggregate",
+        "lc_max": int(shapes["lc_max"]),
+        "n_blocks": int(shapes["n_blocks"]),
+    }

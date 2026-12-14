@@ -237,3 +237,130 @@ the loop directory). BitLesson selector returned
 Gate ledger unchanged: Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1
 correctness/bench BLOCKED (coordinator GPU slot and 128K trace); Gate 0.5
 BLOCKED; Gate 2/3 BLOCKED. No GPU, service, SSH, or remote action was taken.
+
+### MetaX-KernelWiki / measurement rationale (rounds 0-1, recorded after review)
+
+Rounds 0-1 were CPU-only contract work on top of the unchanged Gate 0 and
+Gate 1 Step-0 evidence. No new MetaX-KernelWiki query was needed: the Gate 0
+KB facts (MCTlass routing, xcore1004 no-`LDS_TRANS`, the 8 MiB L2 note) were
+already recorded in `docs/gap0.md`/`docs/plan_gate1_gate3.md`, and the next
+route-specific query (MCTlassEx/Base inventory) belongs to the Gate 1 route
+confirmation now specified in `docs/gate1_route_inventory.md`. No per-row
+event/wall numbers exist because GPU timing is blocked; the standalone numbers
+cannot be refreshed until the coordinator slot exists. This satisfies the
+per-iteration rule by explicit no-new-query/no-measurement rationale.
+
+## 9. RLCR Round 2 (2026-12-14, CPU-only)
+
+Round-1 Codex review verdict: ADVANCED with required remediation; the review
+required the remaining CPU lane to be completed in this round. Round-2
+contract in the loop directory; BitLesson selector returned
+`BL-20261214-stdlib-fp32-oracle` for the fix, harness, and protocol workstreams.
+
+### A. Reviewed defects fixed
+
+- **L2 formula** (`bench/l2_working_set.py`): independent union is now
+  `pool * (1 - (1 - row_blocks/pool) ** bm)` (rows draw distinct blocks).
+  New checks: BM=1 == `ROW_BYTES` (2,162,688 B), BM=2 = 4,055,040 B, BM=4 =
+  7,159,680 B, BM=8 > 8 MiB. `python3 -I bench/l2_working_set.py --self-test`
+  → **19/19**; `docs/l2_working_set.md` regenerated (independent BM=1 row
+  2,162,688 B).
+- **Safe K ABI**: `solution/contract.py` adds `validate_request_length`
+  (`lc` int, positive, `lc <= k_columns`) and `validate_devices`;
+  `solution/candidate_scores.py` passes `KCOLS` and masks `pos < kcols`, and
+  checks operand/out devices. `bench/test_contract.py` adds
+  `lc > k_columns`, `lc=0`, `lc=True`, and cross-device rejection tests →
+  **9/9**.
+- **K-layout provenance**: `docs/baseline_source.md` now cites
+  `/home/tk/work_new/metax_sglang` at HEAD
+  `15ec9fce0b85d212032e3f543e00a51efec835c7` (clean), with the gather
+  implementation `dsv4_fp4_index_k_cache.py:168-199` and the callers
+  `deepseek_v4_memory_pool.py:954-984`, `fp4_indexer.py:29`. Recorded
+  `sha256sum` output:
+  ```
+  2681a1f806c2f9e6dd28d02e5414c0b6d489357830c43ab504998a229c63f4a7  python/sglang/kernels/ops/kvcache/dsv4_fp4_index_k_cache.py
+  dc0afced38f980ab8816a6cc75f3739e7a34a5add2cf5556ab0fd05b6be96d04  python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py
+  1e48b6df41b3721ad95ac95900ca6567f440b1cb223bbce87f9bdbeb946fb8e6  python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py
+  ```
+- **Route audit**: self-test now covers every forbidden import root
+  (`tilelang`, `tileops`, `tileops_metax`, `cutlass`, `cute`, `cuda`, `cupy`),
+  every CUDA name token, `.cu`/`.cuh`, a comment-only case, a string-literal-
+  only case, and a clean case → **18/18**; `solution/` clean.
+- **Correctness cleanup**: `max_abs_error` now raises on NaN; the model and
+  reference validate `len(k_scale) >= columns`. New tests →
+  `bench/correctness.py` **22/22**.
+
+### B. Harness and evidence chain
+
+- **Official assets** copied from main-repo commit `9d37021`:
+  `bench/benchmark.py` (`887c31e6…`), `bench/metax_gate.py`
+  (`26528ee4…`), `bench/metax_bench_common/{README.md,metax_gate.py,
+  summarize_results.py}`. `platforms/metax.py` remains a main-worktree
+  untracked file (`293c71a6…`) used only for environment setup.
+- **`bench/adapter.py`**: `make_case`, `call_baseline`, `call_candidate`,
+  `compare_outputs`, `dispatch_table`; the deployed API's allocation+copy is
+  documented; the candidate timed path is allocation-free; the fallback arm
+  gathers the baseline columns.
+- **`bench/compare_selected.py`**: stdlib mask/ULP/selected-score-multiset
+  comparator → **7/7** self-test.
+- **CPU dry-run**: `python3 -I bench/benchmark.py --dry-run --out
+  bench/results.jsonl` runs in a stdlib preflight before any torch import →
+  exit 0, one `cpu_only`/`BLOCKED` record, 13 workloads, no timing keys.
+- **Non-dry blocked path**: `python3 -I bench/benchmark.py --out
+  /tmp/blocked_idx01.jsonl` → exit 2 and a `blocked` record (`torch
+  unavailable` on this host); the linter accepts it.
+- **`scripts/check_results.py`**: **14/14** self-test; accepts the dry-run and
+  blocked records.
+- **Workload contract**: added `blocks`/`lens` dtypes and
+  `weights`/`k_scale`/`lens` strides; fixed the `edge_padded_blocks` note to
+  the request-level gate; added the per-id `EXPECTED_ROWS` table and four
+  mutation tests → **15/15**. Controlled re-freeze:
+  `python3 -I bench/validate_workloads.py --refreeze` →
+  old `9bef7966…d471` → new
+  `38b1960ef829168749883e9e9492e92e43639d84aadca962ad03443a94ab4b31`.
+- **Evidence**: `docs/results.md` (gate ledger, dry-run, dispatch table,
+  hashes, no timing claim); `docs/benchmark_method.md` updated (asset
+  provenance, dry-run, re-freeze protocol, non-bitwise comparator policy,
+  aggregate-row limitation); `docs/baseline_source.md` completed with known
+  container fields and explicit `BLOCKED: coordinator container window` /
+  `BLOCKED: coordinator GPU slot` probes; `config.toml`
+  `workloads_json = "bench/workloads.json"`.
+
+### C. CPU analysis protocols
+
+- `docs/codex_semantics_review.md` (task6): claim/evidence table with header
+  locations, confidence, and proven-vs-assumption status; pair/quad orders
+  marked as assumptions; required-change list with integration status.
+- `docs/gate0p5_protocol.md` (task8): single `long1` 128K run, counter fields,
+  `Σ rows×lc` vs `Σ rows×16,384`, 0.5 % stop, invalid 8×128K/mixed-batch
+  cases; not executed.
+- `docs/gate1_route_inventory.md` (task9): category decision table,
+  MCTlassEx/Base inventory commands and five-point proof, mcTriton Step-0
+  evidence, forbidden-route audit, NO-CANDIDATE outcomes; not executed.
+
+### D. Verification (this round)
+
+```
+py_compile (all bench/solution/scripts modules) -> PY_COMPILE_OK
+bench/correctness.py                            -> 22/22 checks passed
+bench/test_contract.py                          ->  9/9 checks passed
+bench/test_candidate_index.py                   -> 10/10 checks passed
+bench/l2_working_set.py --self-test             -> 19/19 model checks passed
+bench/validate_workloads.py --self-test         -> 15/15 rejection checks passed
+bench/compare_selected.py --self-test           ->  7/7 comparator checks passed
+scripts/candidate_route_audit.py --self-test    -> 18/18 audit checks passed
+scripts/candidate_route_audit.py --path solution -> PASS no forbidden routes
+bench/benchmark.py --dry-run                    -> exit 0; cpu_only/BLOCKED record
+scripts/check_results.py --self-test            -> 14/14 lint checks passed
+scripts/check_results.py bench/results.jsonl    -> PASS
+bench/benchmark.py (non-dry, no slot)           -> exit 2; blocked record
+```
+
+No GPU, service, SSH, or remote action was taken. Gate ledger unchanged:
+Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1 correctness/bench BLOCKED
+(coordinator GPU slot + 128K trace); Gate 0.5 BLOCKED; Gate 2/3 BLOCKED.
+MetaX-KernelWiki rationale for this round: the protocol documents record the
+route-specific query plan (MCTlass inventory) but the actual inventory and any
+new wiki query depend on the coordinator container window; the CPU work used
+the already-captured Gate 0 KB facts, so no new query or per-row measurement
+was available to refresh.

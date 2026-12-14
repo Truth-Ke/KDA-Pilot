@@ -25,6 +25,74 @@ import re
 import sys
 from pathlib import Path
 
+EXPECTED_ROWS = {
+    "tail_lc131k_m1024_b512m": {
+        "rows": 1024, "lc_min": 131072, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": True, "reduction": 8.0,
+    },
+    "tail_lc131k_m4096_b2g": {
+        "rows": 4096, "lc_min": 131072, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 8.0,
+    },
+    "chunk_late_ramp_m1024": {
+        "rows": 1024, "lc_min": 122705, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": True, "reduction": 7.83,
+    },
+    "chunk_first_elig_ramp_m1024": {
+        "rows": 1024, "lc_min": 25105, "lc_max": 33472,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": True, "reduction": 1.79,
+    },
+    "chunk_aggregate_8k": {
+        "rows": 131072, "lc_min": 1, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": True, "reduction": 4.19,
+    },
+    "boundary_lc32768_m4096": {
+        "rows": 4096, "lc_min": 32768, "lc_max": 32768,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 2.0,
+    },
+    "boundary_below_lc32767": {
+        "rows": 4096, "lc_min": 32767, "lc_max": 32767,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": True, "headline": False, "reduction": 1.0,
+    },
+    "fallback_lc15360": {
+        "rows": 15360, "lc_min": 15360, "lc_max": 15360,
+        "n_blocks": 1920, "candidate_width": 15360,
+        "fallback": True, "headline": False, "reduction": 1.0,
+    },
+    "fallback_8k_tail_lc8384": {
+        "rows": 2539, "lc_min": 8384, "lc_max": 8384,
+        "n_blocks": 1048, "candidate_width": 8384,
+        "fallback": True, "headline": False, "reduction": 1.0,
+    },
+    "edge_m1_lc131k": {
+        "rows": 1, "lc_min": 131072, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 8.0,
+    },
+    "edge_short_rows_lc131k": {
+        "rows": 8368, "lc_min": 1, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 8.0,
+    },
+    "edge_partial_newest_block": {
+        "rows": 64, "lc_min": 131069, "lc_max": 131069,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 8.0,
+    },
+    "edge_padded_blocks": {
+        "rows": 64, "lc_min": 4096, "lc_max": 131072,
+        "n_blocks": 2048, "candidate_width": 16384,
+        "fallback": False, "headline": False, "reduction": 1.0,
+    },
+}
+
 EXPECTED_IDS = [
     "tail_lc131k_m1024_b512m",
     "tail_lc131k_m4096_b2g",
@@ -50,8 +118,12 @@ REQUIRED_SHAPE_KEYS = {
     "rows", "lc_min", "lc_max", "heads", "dim", "topk_blocks", "block_size",
     "n_blocks", "candidate_width",
 }
-REQUIRED_DTYPE_KEYS = {"q", "k", "k_scale", "weights", "logits"}
-REQUIRED_STRIDE_KEYS = {"q", "k", "blocks", "out"}
+REQUIRED_DTYPE_KEYS = {
+    "q", "k", "k_scale", "weights", "logits", "blocks", "lens",
+}
+REQUIRED_STRIDE_KEYS = {
+    "q", "k", "k_scale", "lens", "weights", "blocks", "out",
+}
 REQUIRED_SCALAR_KEYS = {
     "lc", "block_size", "candidate_width", "reduction",
 }
@@ -143,6 +215,7 @@ def _check_row_dtypes(row: dict, where: str) -> None:
     expected = {
         "q": "int8", "k": "int8", "k_scale": "float32",
         "weights": "float32", "logits": "float32",
+        "blocks": "int32", "lens": "int32",
     }
     for key, value in expected.items():
         _require(
@@ -160,6 +233,9 @@ def _check_row_strides(row: dict, where: str) -> None:
     expected = {
         "q": [EXPECTED_HEADS * EXPECTED_DIM, EXPECTED_DIM, 1],
         "k": [EXPECTED_DIM, 1],
+        "k_scale": [1],
+        "lens": [1],
+        "weights": [EXPECTED_HEADS, 1],
         "blocks": [shapes["n_blocks"], 1],
         "out": [shapes["candidate_width"], 1],
     }
@@ -211,6 +287,31 @@ def _check_row_gate(row: dict, where: str) -> None:
         )
 
 
+def _check_expected_values(row: dict, where: str) -> None:
+    """Pin per-id shape, flag, and reduction values independently of the hash."""
+    expected = EXPECTED_ROWS.get(row["id"])
+    _require(
+        expected is not None,
+        f"{where}: id {row['id']!r} is not in the frozen row table",
+    )
+    shapes = row["shapes"]
+    for key in ("rows", "lc_min", "lc_max", "n_blocks", "candidate_width"):
+        _require(
+            shapes[key] == expected[key],
+            f"{where}: shapes.{key}={shapes[key]} != frozen {expected[key]}",
+        )
+    for key in ("fallback", "headline"):
+        _require(
+            row[key] is expected[key],
+            f"{where}: {key}={row[key]} != frozen {expected[key]}",
+        )
+    actual = float(row["scalars"]["reduction"])
+    _require(
+        abs(actual - float(expected["reduction"])) < 1e-9,
+        f"{where}: reduction={actual} != frozen {expected['reduction']}",
+    )
+
+
 def _check_row(row: dict, where: str) -> None:
     _require(isinstance(row, dict), f"{where}: row must be an object")
     missing = REQUIRED_ROW_KEYS - set(row)
@@ -244,6 +345,7 @@ def _check_row(row: dict, where: str) -> None:
     _check_row_strides(row, where)
     _check_row_scalars(row, where)
     _check_row_gate(row, where)
+    _check_expected_values(row, where)
 
     atol = row["atol"]
     rtol = row["rtol"]
@@ -375,6 +477,26 @@ def _mutations(rows):
         "two_gib_not_conditional",
         lambda r: r[1].__setitem__("headline", True),
     )
+    add(
+        "rows_mutation",
+        lambda r: r[0]["shapes"].__setitem__(
+            "rows", r[0]["shapes"]["rows"] + 1
+        ),
+    )
+    add(
+        "lc_max_mutation",
+        lambda r: r[0]["shapes"].__setitem__(
+            "lc_max", r[0]["shapes"]["lc_max"] + 8
+        ),
+    )
+    add(
+        "reduction_mutation",
+        lambda r: r[0]["scalars"].__setitem__("reduction", 9.0),
+    )
+    add(
+        "headline_mutation",
+        lambda r: r[2].__setitem__("headline", not r[2]["headline"]),
+    )
     return clones
 
 
@@ -418,6 +540,10 @@ def main(argv=None) -> int:
         "--self-test", action="store_true",
         help="apply deliberate mutations and require rejection",
     )
+    parser.add_argument(
+        "--refreeze", action="store_true",
+        help="validate the schema and rewrite the frozen hash line in --doc",
+    )
     args = parser.parse_args(argv)
 
     if not args.workloads.is_file():
@@ -425,6 +551,33 @@ def main(argv=None) -> int:
         return 2
     rows = json.loads(args.workloads.read_text(encoding="utf-8"))
     actual_sha = sha256_file(args.workloads)
+
+    if args.refreeze:
+        try:
+            validate_workloads(rows)
+        except WorkloadError as exc:
+            print(f"FAIL refreeze refused: {exc}", file=sys.stderr)
+            return 1
+        if not args.doc.is_file():
+            print(f"FAIL refreeze doc not found: {args.doc}", file=sys.stderr)
+            return 1
+        text = args.doc.read_text(encoding="utf-8")
+        old_sha = expected_sha_from_doc(args.doc)
+        pattern = r"(Frozen workload sha256:\s*`)[0-9a-f]{64}(`)"
+        new_text, count = re.subn(
+            pattern,
+            lambda match: match.group(1) + actual_sha + match.group(2),
+            text,
+        )
+        if count != 1:
+            print(
+                "FAIL refreeze expected exactly one frozen hash line",
+                file=sys.stderr,
+            )
+            return 1
+        args.doc.write_text(new_text, encoding="utf-8")
+        print(f"REFROZEN old={old_sha} new={actual_sha}")
+        return 0
 
     try:
         expected_sha = args.expected_sha

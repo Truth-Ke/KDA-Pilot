@@ -117,12 +117,28 @@ def _self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="route-audit-") as tmp:
         root = Path(tmp)
         samples = {
+            # One sample per forbidden import root.
             "import_tilelang.py": "import tilelang\n",
             "import_tileops.py": "from tileops import kernel\n",
-            "import_cutlass.py": "from cutlass import cute\n",
+            "import_tileops_metax.py": "import tileops_metax\n",
+            "import_cutlass.py": "from cutlass import gemm\n",
+            "import_cute.py": "import cute\n",
+            "import_cuda.py": "import cuda\n",
+            "import_cupy.py": "import cupy\n",
+            # torch.compile attribute call.
             "torch_compile.py": "import torch\nf = torch.compile(lambda x: x)\n",
+            # One valid-Python sample per forbidden CUDA name token.
+            "cuda_global_name.py": "__global__ = 1\n",
+            "cuda_device_name.py": "__device__ = 1\n",
+            "cuda_malloc_name.py": "cudaMalloc = lambda size: size\n",
+            "cuda_memcpy_name.py": "cudaMemcpy = lambda dst, src, n: n\n",
+            "cuda_runtime_name.py": "cuda_runtime = 'forbidden'\n",
+            # Hand-written CUDA source by extension.
             "cuda_source.cu": "__global__ void k() {}\n",
+            "cuda_header.cuh": "__device__ int f();\n",
+            # Allowed: forbidden words in comments or strings are not usage.
             "comment_only.py": "# tilelang and torch.compile are not used here\nimport triton\n",
+            "string_only.py": "NOTE = 'tilelang, cute and torch.compile are forbidden'\n",
             "clean.py": (
                 "import torch\n"
                 "import triton\n"
@@ -136,9 +152,19 @@ def _self_test() -> int:
         expected_flagged = {
             "import_tilelang.py",
             "import_tileops.py",
+            "import_tileops_metax.py",
             "import_cutlass.py",
+            "import_cute.py",
+            "import_cuda.py",
+            "import_cupy.py",
             "torch_compile.py",
+            "cuda_global_name.py",
+            "cuda_device_name.py",
+            "cuda_malloc_name.py",
+            "cuda_memcpy_name.py",
+            "cuda_runtime_name.py",
             "cuda_source.cu",
+            "cuda_header.cuh",
         }
         for name in sorted(expected_flagged):
             checks += 1
@@ -147,7 +173,7 @@ def _self_test() -> int:
             else:
                 failures += 1
                 print(f"FAIL {name} was not flagged")
-        for name in ("comment_only.py", "clean.py"):
+        for name in ("comment_only.py", "string_only.py", "clean.py"):
             checks += 1
             if name not in flagged_files:
                 print(f"PASS allow {name}")

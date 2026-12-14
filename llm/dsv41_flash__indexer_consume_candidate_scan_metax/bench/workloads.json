@@ -23,7 +23,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -33,6 +35,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -80,7 +92,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -90,6 +104,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -138,7 +162,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -148,6 +174,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -195,7 +231,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -205,6 +243,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -252,7 +300,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -262,6 +312,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -310,7 +370,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -320,6 +382,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -367,7 +439,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -377,6 +451,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -423,7 +507,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -433,6 +519,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -479,7 +575,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -489,6 +587,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -535,7 +643,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -545,6 +655,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -591,7 +711,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -601,6 +723,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -647,7 +779,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -657,6 +791,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -703,7 +847,9 @@
    "k": "int8",
    "k_scale": "float32",
    "weights": "float32",
-   "logits": "float32"
+   "logits": "float32",
+   "blocks": "int32",
+   "lens": "int32"
   },
   "strides": {
    "q": [
@@ -713,6 +859,16 @@
    ],
    "k": [
     128,
+    1
+   ],
+   "k_scale": [
+    1
+   ],
+   "lens": [
+    1
+   ],
+   "weights": [
+    32,
     1
    ],
    "blocks": [
@@ -734,6 +890,6 @@
   "rtol": 0.001,
   "seed": 0,
   "tolerance_note": "provisional candidate-vs-baseline TF32 envelope; freeze after E_baseline_oracle (rules \u00a79). Selection equality is checked separately as exact score-multiset.",
-  "note": "exercises b<0 / pos>=lens / pos>=lc masking; only rows with lc>=32768 take the candidate path"
+  "note": "exercises b<0 / pos>=lens / pos>=lc masking; the gate is request-level on lc_max, so every row of an eligible request takes the candidate path and short rows are masked by pos < lens"
  }
 ]
