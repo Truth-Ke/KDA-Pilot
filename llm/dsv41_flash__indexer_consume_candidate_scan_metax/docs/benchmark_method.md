@@ -19,6 +19,29 @@ provenance below; a row without it is invalid.
 | output policy | the candidate writes into a preallocated `[rows, 8n]` fp32 buffer with no allocation in the timed path; the deployed API returns its own full-width output, so `call_baseline` copies it into the preallocated baseline buffer. That allocation+copy is part of the baseline call and is reported as an allocation/copy cost; it is not hidden. The fallback arm runs the deployed call into a preallocated scratch and gathers the candidate columns |
 | wrapper symmetry | the same task-local adapter shape for both sides; a pre-bound launcher is used in the timed region; a Python-dispatch-heavy candidate that wins on event but loses on wall is reported as such |
 
+## Deployed window and width contract
+
+`bench/adapter.py` mirrors the deployed `flat_index_logits_tiles` call
+(MX `python/sglang/kernels/ops/attention/dsv4/index_logits.py:152-160,218-243`):
+
+- **Per-row varlen window**: `starts` is an int32 `[rows]` vector (all zero for
+  the single-request `long1` case) and `ends = lens` per row. The deployed
+  caller passes `starts[tile]` and `starts[tile] + lengths[tile]`, never a
+  scalar.
+- **Score width**: `ceil_align(max(lens), 64)`
+  (`FLAT_LOGITS_WIDTH_ALIGN = 64`); `k_payload`, `k_scale`, and the baseline
+  output are built at that width. The 64-column alignment covers the
+  block-wise reads past a row's end.
+- **`max_seqlen_k`**: passed as `width` only when the installed DeepGEMM
+  exposes the parameter (mirrors `_max_seqlen_k_kwargs`); the live 0.6.0 wheel
+  has no `max_seqlen_k`, so the adapter omits it there.
+- **Output shape**: the returned tensor must be `(rows, width)`; the adapter
+  raises with both shapes on a mismatch instead of a silent `copy_` error.
+
+The stdlib dry-run records an `adapter_window_contract` block for all 13
+workloads (`window_vectors`, aligned width, per-row lengths), so the window
+logic is exercised without torch.
+
 ## Timing policy (MACA)
 
 - **Wall latency judges the standalone operator call cost; event latency
@@ -104,18 +127,50 @@ must run its per-chunk rows and aggregate outside the harness. The dry-run
 records it as `aggregate: true`; a real run selecting it raises a clear
 `NotImplementedError` rather than silently measuring one 131,072-row call.
 
+## Aggregate driver (8,368-token chunks)
+
+```bash
+python3 -I bench/aggregate_consume.py --self-test
+python3 -I bench/aggregate_consume.py --operator-speedup 2.0
+```
+
+The driver splits the 131,072-row ramp into 8,368-row chunks (the last chunk
+is partial), applies the request-level gate per chunk (13 of 16 chunks are
+eligible; the first three keep the full-width score), and reports the
+full-width work `Σ rows×lc_row`, the candidate work, the aggregate work
+reduction (4.1876 in the model), the work-weighted aggregate speedup at a
+given per-call `S`, and the minimum `S` for the 1.5x aggregate gate (1.5291).
+It is a model, not a measurement; the Gate 1 A/B feeds measured per-chunk
+times through `aggregate_from_times`.
+
+## Fallback dispatch counter
+
+`bench/adapter.py` counts `call_candidate` dispatches and resets the counts per
+case. An eligible row with zero eligible calls, or a fallback row with any
+eligible call, fails `compare_outputs`. The fallback arm runs the deployed path
+and gathers its candidate columns into the candidate buffer; it proves the
+fill/mask behavior and the zero-candidate-dispatch guard, not an independent
+candidate execution. The bit-identity of that arm is therefore by
+construction and is reported as such.
+
 ## Bench assets (resolved)
 
 The official MetaX assets are resolved from the main KDA-Pilot repository
-commit `9d37021` and copied into this task:
+commit `9d37021` and copied into this task. The **source** hash is the
+upstream file at `9d37021`; the **local copy** hash is the committed task
+file (the benchmark copy also contains the stdlib preflight):
 
-| task file | source | sha256 |
-|---|---|---|
-| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` |
-| `bench/metax_gate.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
-| `bench/metax_bench_common/README.md` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/README.md` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` |
-| `bench/metax_bench_common/metax_gate.py` | same as `bench/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
-| `bench/metax_bench_common/summarize_results.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/summarize_results.py` | `6fdb10952b183d68c246cb90a06831076f8b3ffe72f890e83232dbad1a90a9cc` |
+| task file | source | source sha256 | local copy sha256 |
+|---|---|---|---|
+| `bench/benchmark.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/standalone_metax_benchmark_template.py` | `887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4` | `dc885a779e437677d800cb1ffc6aa4e9b9fa518df697ccf25efa5a01dadd9ac2` |
+| `bench/metax_gate.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
+| `bench/metax_bench_common/README.md` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/README.md` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` | `61c963bbcdbb41db5ab88f4249dfa9ad0da205c4535ebd9d10d1eea2cfe002c0` |
+| `bench/metax_bench_common/metax_gate.py` | same as `bench/metax_gate.py` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` | `26528ee4a1a279a5048e51560101f8f4ba8b04ac71b6885ad1e46f10c0a443fc` |
+| `bench/metax_bench_common/summarize_results.py` | `/home/tk/work_new/data/KDA-Pilot/llm/docs/metax_bench_common/summarize_results.py` | `6fdb10952b183d68c246cb90a06831076f8b3ffe72f890e83232dbad1a90a9cc` | `6fdb10952b183d68c246cb90a06831076f8b3ffe72f890e83232dbad1a90a9cc` |
+
+Gate 1 promotion additionally requires **production block tables** from the
+coordinator capture; the adapter's synthetic tables (random with replacement
+plus the newest block) are a scaffold-only deviation and cannot be promoted.
 
 `platforms/metax.py` remains a main-worktree untracked file
 (`/home/tk/work_new/data/KDA-Pilot/platforms/metax.py`, sha256
@@ -152,6 +207,22 @@ item, versions (torch/triton marked not imported), and artifact hashes. It
 contains no timing or speedup field. A non-dry-run invocation without
 `KDA_GPU_SLOT_ASSIGNED=1` and `KDA_GPU_ID` writes a `blocked` record and exits
 nonzero instead of producing timing rows.
+
+The Gate 1 environment must export the same identity contract that
+`bench/metax_gate.assert_device_identity()` enforces, and the stdlib preflight
+checks it **before** importing torch:
+
+```bash
+export KDA_GPU_SLOT_ASSIGNED=1
+export KDA_GPU_ID=<physical id>
+export REMOTE_GPU_ID=<same id>
+export CUDA_VISIBLE_DEVICES=<same id>
+export MACA_VISIBLE_DEVICES=<same id, or unset>
+```
+
+Any mismatch (missing `REMOTE_GPU_ID`, a different id, an ambiguous visible
+device, or an unexpected `MACA_VISIBLE_DEVICES`) writes a `blocked` record
+naming the exact error and exits 2 before allocation.
 
 All CPU commands are stdlib-only and run without a GPU, SGLang, or network
 access.

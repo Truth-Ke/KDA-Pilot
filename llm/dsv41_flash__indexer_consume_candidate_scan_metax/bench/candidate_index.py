@@ -14,6 +14,30 @@ from __future__ import annotations
 BLOCK_SIZE = 8
 
 
+def align_up(value: int, align: int) -> int:
+    """Round ``value`` up to a multiple of ``align`` (production width align)."""
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"value must be a non-negative int, got {value!r}")
+    if not isinstance(align, int) or isinstance(align, bool) or align <= 0:
+        raise ValueError(f"align must be a positive int, got {align!r}")
+    return ((value + align - 1) // align) * align
+
+
+def window_vectors(lens: list[int]) -> tuple[list[int], list[int]]:
+    """Per-row varlen window for the deployed call: starts 0, ends = lens.
+
+    The deployed ``flat_index_logits_tiles`` passes ``starts[tile]`` and
+    ``starts[tile] + lengths[tile]`` per row, not a single scalar. A
+    single-request ``long1`` has all starts zero.
+    """
+    if not isinstance(lens, (list, tuple)):
+        raise ValueError("lens must be a list of non-negative ints")
+    for value in lens:
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"lens entries must be non-negative ints, got {value!r}")
+    return [0] * len(lens), list(lens)
+
+
 def slot_position(block: int, slot: int, block_size: int = BLOCK_SIZE) -> int:
     """Position of candidate slot ``slot`` inside block ``block``."""
     return block * block_size + (slot % block_size)

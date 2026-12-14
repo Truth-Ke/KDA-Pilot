@@ -117,6 +117,45 @@ def _pre_dispatch_table(rows):
     return table
 
 
+def _pre_lens_ramp(rows: int, lc_min: int, lc_max: int) -> list[int]:
+    if rows <= 0:
+        return []
+    if lc_max <= lc_min:
+        return [lc_max] * rows
+    if rows == 1:
+        return [lc_max]
+    return [
+        lc_min + round((lc_max - lc_min) * row / (rows - 1))
+        for row in range(rows)
+    ]
+
+
+def _pre_window_contract(rows):
+    index = _pre_load_module(
+        "bench_candidate_index", _PRE_BENCH_DIR / "candidate_index.py"
+    )
+    table = []
+    for row in rows:
+        shapes = row["shapes"]
+        lens = _pre_lens_ramp(
+            int(shapes["rows"]), int(shapes["lc_min"]), int(shapes["lc_max"])
+        )
+        starts, ends = index.window_vectors(lens)
+        table.append(
+            {
+                "id": row["id"],
+                "rows": len(lens),
+                "len_starts": len(starts),
+                "len_ends": len(ends),
+                "starts_all_zero": all(value == 0 for value in starts),
+                "ends_min": min(ends) if ends else 0,
+                "ends_max": max(ends) if ends else 0,
+                "width": index.align_up(int(shapes["lc_max"]), 64),
+            }
+        )
+    return table
+
+
 def _pre_args():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--workloads", type=Path, default=_PRE_DEFAULT_WORKLOADS)
@@ -147,6 +186,12 @@ def _pre_record(args, *, measurement_status, missing_item, error=None):
         "artifact_hashes": {
             "bench/correctness.py": _pre_sha256(_PRE_BENCH_DIR / "correctness.py"),
             "bench/adapter.py": _pre_sha256(_PRE_BENCH_DIR / "adapter.py"),
+            "bench/candidate_index.py": _pre_sha256(
+                _PRE_BENCH_DIR / "candidate_index.py"
+            ),
+            "bench/aggregate_consume.py": _pre_sha256(
+                _PRE_BENCH_DIR / "aggregate_consume.py"
+            ),
             "bench/compare_selected.py": _pre_sha256(
                 _PRE_BENCH_DIR / "compare_selected.py"
             ),
@@ -186,6 +231,7 @@ def _pre_record(args, *, measurement_status, missing_item, error=None):
         record["workload_count"] = len(rows)
         record["workloads_expected_sha256"] = expected
         record["dispatch_table"] = _pre_dispatch_table(rows)
+        record["adapter_window_contract"] = _pre_window_contract(rows)
         record["ok"] = True
     except Exception as exc:  # noqa: BLE001 - record the failure
         record["ok"] = False
@@ -197,6 +243,16 @@ def _pre_record(args, *, measurement_status, missing_item, error=None):
     with args.out.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record) + "\n")
     return record
+
+
+def _pre_block(args, missing_item: str, error: str) -> int:
+    _pre_record(
+        args,
+        measurement_status="blocked",
+        missing_item=missing_item,
+        error=error,
+    )
+    return 2
 
 
 def _preflight():
@@ -211,28 +267,63 @@ def _preflight():
             ),
         )
         return 0 if record["ok"] else 1
+
+    kda_id = os.environ.get("KDA_GPU_ID")
+    if os.environ.get("KDA_GPU_SLOT_ASSIGNED") != "1" or not kda_id:
+        return _pre_block(
+            args,
+            "coordinator GPU slot not assigned "
+            "(KDA_GPU_SLOT_ASSIGNED/KDA_GPU_ID)",
+            "GPU slot not assigned",
+        )
+
+    # Enforce the same identity contract as metax_gate.assert_device_identity
+    # before importing torch or allocating any benchmark tensor.
+    remote = os.environ.get("REMOTE_GPU_ID")
+    if not remote:
+        return _pre_block(
+            args,
+            "REMOTE_GPU_ID must equal KDA_GPU_ID and the single visible device",
+            "REMOTE_GPU_ID missing",
+        )
+    if remote != kda_id:
+        return _pre_block(
+            args,
+            f"REMOTE_GPU_ID={remote} must equal KDA_GPU_ID={kda_id}",
+            "REMOTE_GPU_ID mismatch",
+        )
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if visible != remote:
+        return _pre_block(
+            args,
+            "CUDA_VISIBLE_DEVICES must be the single id equal to REMOTE_GPU_ID",
+            f"CUDA_VISIBLE_DEVICES={visible!r} does not match REMOTE_GPU_ID={remote}",
+        )
+    maca_visible = os.environ.get("MACA_VISIBLE_DEVICES", "").strip()
+    if maca_visible and maca_visible != remote:
+        return _pre_block(
+            args,
+            "MACA_VISIBLE_DEVICES, when set, must equal REMOTE_GPU_ID",
+            f"MACA_VISIBLE_DEVICES={maca_visible!r} does not match "
+            f"REMOTE_GPU_ID={remote}",
+        )
+
     if importlib.util.find_spec("torch") is None:
-        _pre_record(
+        return _pre_block(
             args,
-            measurement_status="blocked",
-            missing_item="torch is unavailable on this host; GPU timing blocked",
-            error="torch unavailable",
+            "torch is unavailable on this host; GPU timing blocked",
+            "torch unavailable",
         )
-        return 2
-    if (
-        os.environ.get("KDA_GPU_SLOT_ASSIGNED") != "1"
-        or not os.environ.get("KDA_GPU_ID")
-    ):
-        _pre_record(
+
+    gate = _pre_load_module("bench_metax_gate", _PRE_BENCH_DIR / "metax_gate.py")
+    try:
+        gate.assert_device_identity()
+    except SystemExit as exc:
+        return _pre_block(
             args,
-            measurement_status="blocked",
-            missing_item=(
-                "coordinator GPU slot not assigned "
-                "(KDA_GPU_SLOT_ASSIGNED/KDA_GPU_ID)"
-            ),
-            error="GPU slot not assigned",
+            "device identity rejected by metax_gate",
+            f"metax_gate: {exc}",
         )
-        return 2
     return None
 
 

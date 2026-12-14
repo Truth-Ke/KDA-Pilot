@@ -92,6 +92,14 @@ The audit flags TileLang-MACA, TileOPs-Metax, CuTe-DSL, `torch.compile`, CUDA
 name tokens, and `.cu`/`.cuh` files. The current `solution/` tree passes; the
 self-test covers every rule (18/18).
 
+## Promotion prerequisite (production block tables)
+
+Gate 1 cannot be promoted on the adapter's synthetic block tables (random
+with replacement plus the newest block). The assigned-card correctness/A-B run
+must substitute the production top-2048-by-block-max tables from the
+coordinator capture, or record the run as a non-promotable scaffold result.
+This is a hard Gate 1 checklist item.
+
 ## Route decision outcomes
 
 | outcome | action |

@@ -364,3 +364,91 @@ route-specific query plan (MCTlass inventory) but the actual inventory and any
 new wiki query depend on the coordinator container window; the CPU work used
 the already-captured Gate 0 KB facts, so no new query or per-row measurement
 was available to refresh.
+
+## 10. RLCR Round 3 (2026-12-14, CPU-only, Gate 1 harness readiness)
+
+Round-2 Codex review verdict: ADVANCED with two blocking side issues for the
+GPU arm (BS-1 adapter window/shape, BS-2 device-identity environment) and
+queued QS-1..QS-4. Round-3 contract in the loop directory; BitLesson selector
+returned `BL-20261214-stdlib-bench-preflight` for both workstreams.
+
+### BS-1: deployed per-row window and width contract
+
+- `bench/candidate_index.py` adds `align_up(value, 64)` and
+  `window_vectors(lens)` (starts all zero, ends = lens). Tests cover rows=1,
+  an 8,368-row ramp, `len(ends) == rows`, negative/float/bool rejection, and
+  the width alignment → `bench/test_candidate_index.py` **14/14**.
+- `bench/adapter.py` now builds int32 `starts = zeros(rows)` and
+  `ends = lens`, uses `width = ceil_align(lc_max, 64)` for
+  `k_payload`/`k_scale`/outputs, passes `max_seqlen_k=width` iff the installed
+  wheel exposes it (mirrors `_max_seqlen_k_kwargs` in MX
+  `index_logits.py:74-86`), asserts the returned shape is `(rows, width)`, and
+  gathers with the same rule as `candidate_index.valid_slot`.
+- The dry-run record adds `adapter_window_contract` for all 13 workloads
+  (per-row vector lengths, starts-all-zero, ends min/max, aligned width); no
+  timing fields.
+
+### BS-2: device-identity environment contract
+
+The stdlib preflight now enforces the full `metax_gate.assert_device_identity`
+contract before importing torch: `KDA_GPU_SLOT_ASSIGNED=1`, `KDA_GPU_ID`,
+`REMOTE_GPU_ID == KDA_GPU_ID`, a single `CUDA_VISIBLE_DEVICES` token equal to
+the id, and `MACA_VISIBLE_DEVICES` equal when set; it then calls the gate in
+`try/except SystemExit`. Two negative invocations were recorded:
+
+```
+KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=3 python3 -I bench/benchmark.py --out /tmp/neg1.jsonl
+  -> exit 2; blocked; "REMOTE_GPU_ID must equal KDA_GPU_ID and the single visible device"
+KDA_GPU_SLOT_ASSIGNED=1 KDA_GPU_ID=3 REMOTE_GPU_ID=3 CUDA_VISIBLE_DEVICES=3 \
+  python3 -I bench/benchmark.py --out /tmp/neg2.jsonl
+  -> exit 2; blocked; "torch unavailable"
+```
+
+Both blocked records pass `scripts/check_results.py`.
+
+### Queued harness items
+
+- **QS-2**: `bench/adapter.py` counts eligible/fallback `call_candidate`
+  dispatches per case; an eligible row with zero eligible calls or a fallback
+  row with a candidate call fails `compare_outputs`. The fallback arm's
+  bit-identity is stated as by-construction (fill/mask proof, not an
+  independent execution).
+- **QS-3**: `bench/aggregate_consume.py` splits the 131,072-row ramp into
+  8,368-row chunks (16 chunks; 13 eligible; 105,968 eligible rows), applies
+  the request-level gate per chunk, and reports full work
+  `8,590,000,128`, candidate work `2,051,297,672`, aggregate reduction
+  `4.1876`, aggregate speedup `1.9292` at `S=2`, and the required
+  `S = 1.5291` for the 1.5x gate. Self-test **15/15**.
+- **QS-1**: the asset table now separates source and local-copy hashes
+  (template source `887c31e6…`, local `bench/benchmark.py` `dc885a77…`).
+- **QS-4**: `docs/gate1_route_inventory.md` and `docs/benchmark_method.md`
+  require production block tables for Gate 1 promotion; the synthetic tables
+  are a scaffold-only deviation.
+
+### Verification (this round)
+
+```
+py_compile (all bench/solution/scripts modules) -> PY_COMPILE_OK
+bench/correctness.py                            -> 22/22 checks passed
+bench/test_contract.py                          ->  9/9 checks passed
+bench/test_candidate_index.py                   -> 14/14 checks passed
+bench/l2_working_set.py --self-test             -> 19/19 model checks passed
+bench/validate_workloads.py --self-test         -> 15/15 rejection checks passed
+bench/compare_selected.py --self-test           ->  7/7 comparator checks passed
+bench/aggregate_consume.py --self-test          -> 15/15 aggregate checks passed
+scripts/candidate_route_audit.py --self-test    -> 18/18 audit checks passed
+scripts/candidate_route_audit.py --path solution -> PASS no forbidden routes
+bench/benchmark.py --dry-run                    -> exit 0; 13 window rows; no timing
+scripts/check_results.py --self-test            -> 14/14 lint checks passed
+scripts/check_results.py bench/results.jsonl    -> PASS
+preflight negatives                             -> exit 2 both; blocked; lint PASS
+```
+
+Gate ledger unchanged: Gate 0 PASS; Gate 1 Step 0 PARTIAL; Gate 1
+correctness/bench BLOCKED (coordinator GPU slot + 128K trace); Gate 0.5
+BLOCKED; Gate 2/3 BLOCKED. No GPU, service, SSH, or remote action was taken.
+MetaX-KernelWiki rationale: the round used the already-captured Gate 0 KB facts
+and the deployed `index_logits.py` source for the window/width contract; no new
+wiki query was needed because the remaining route-specific inventory (MCTlass
+on MACA 3.10.0.10) still requires the coordinator container window, and no
+per-row event/wall measurement exists while the GPU is blocked.

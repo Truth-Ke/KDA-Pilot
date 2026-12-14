@@ -18,6 +18,7 @@ exists; the mask and multiset tests are independent of the distribution.
 """
 from __future__ import annotations
 
+import inspect
 import math
 import sys
 from pathlib import Path
@@ -29,12 +30,25 @@ TASK_DIR = BENCH_DIR.parent
 sys.path.insert(0, str(BENCH_DIR))
 sys.path.insert(0, str(TASK_DIR / "solution"))
 
+import candidate_index  # noqa: E402
 import compare_selected  # noqa: E402
 from contract import candidate_eligible  # noqa: E402
 from candidate_scores import candidate_scores_int8  # noqa: E402
 
 GENERATED_KEY = "_generated_case"
 CHUNK_ROWS = 256
+WIDTH_ALIGN = 64  # FLAT_LOGITS_WIDTH_ALIGN in the deployed index_logits.py
+
+_CALL_COUNTS = {"eligible": 0, "fallback": 0}
+
+
+def reset_call_counts() -> None:
+    _CALL_COUNTS["eligible"] = 0
+    _CALL_COUNTS["fallback"] = 0
+
+
+def call_counts() -> dict:
+    return dict(_CALL_COUNTS)
 
 
 def _ramp_lens(rows: int, lc_min: int, lc_max: int) -> list[int]:
@@ -90,32 +104,36 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     if candidate_width != n_blocks * block_size:
         raise ValueError("candidate_width must equal n_blocks * block_size")
 
-    columns = ((lc_max + block_size - 1) // block_size) * block_size
+    width = candidate_index.align_up(lc_max, WIDTH_ALIGN)
     q = torch.randint(-128, 128, (rows, heads, dim), device=device).to(torch.int8)
     w = torch.rand((rows, heads), dtype=torch.float32, device=device) * 2.0 - 1.0
     k_payload = torch.randint(
-        -128, 128, (columns, dim), device=device
+        -128, 128, (width, dim), device=device
     ).to(torch.int8)
-    k_scale = torch.rand((columns,), dtype=torch.float32, device=device) * 1.95 + 0.05
-    lens = torch.tensor(_ramp_lens(rows, lc_min, lc_max), dtype=torch.int32)
+    k_scale = torch.rand((width,), dtype=torch.float32, device=device) * 1.95 + 0.05
+    lens_list = _ramp_lens(rows, lc_min, lc_max)
+    starts_list, ends_list = candidate_index.window_vectors(lens_list)
+    lens = torch.tensor(lens_list, dtype=torch.int32)
     blocks = _make_blocks(lens, n_blocks, block_size, lc_max, seed).to(device)
     lens = lens.to(device)
 
     eligible = candidate_eligible(lc_max, block_size, n_blocks, 1)
-    baseline_outputs = torch.empty((rows, columns), dtype=torch.float32, device=device)
+    baseline_outputs = torch.empty((rows, width), dtype=torch.float32, device=device)
     candidate_outputs = torch.empty(
         (rows, candidate_width), dtype=torch.float32, device=device
     )
-    scratch_full = torch.empty((rows, columns), dtype=torch.float32, device=device)
+    scratch_full = torch.empty((rows, width), dtype=torch.float32, device=device)
 
     workload[GENERATED_KEY] = {
         "blocks": blocks.detach().cpu(),
         "lens": lens.detach().cpu(),
         "lc_max": lc_max,
-        "columns": columns,
+        "columns": width,
+        "width": width,
         "block_size": block_size,
         "eligible": eligible,
     }
+    reset_call_counts()
     inputs = {
         "q": q,
         "w": w,
@@ -124,8 +142,8 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
         "blocks": blocks,
         "lens": lens,
         "lc": lc_max,
-        "starts": torch.zeros(1, dtype=torch.int32, device=device),
-        "ends": torch.tensor([lc_max], dtype=torch.int32, device=device),
+        "starts": torch.tensor(starts_list, dtype=torch.int32, device=device),
+        "ends": torch.tensor(ends_list, dtype=torch.int32, device=device),
         "scratch_full": scratch_full,
         "eligible": eligible,
     }
@@ -140,21 +158,36 @@ def make_case(workload: dict, *, device: torch.device, seed: int):
     }
 
 
-def _deployed_call(inputs):
+def _deployed_call(inputs, width: int):
     import deep_gemm
 
-    return deep_gemm.int8_mqa_logits(
+    kwargs = {"clean_logits": False}
+    try:
+        params = inspect.signature(deep_gemm.int8_mqa_logits).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "max_seqlen_k" in params:
+        kwargs["max_seqlen_k"] = width
+    output = deep_gemm.int8_mqa_logits(
         inputs["q"],
         (inputs["k_payload"], inputs["k_scale"]),
         inputs["w"],
         inputs["starts"],
         inputs["ends"],
-        clean_logits=False,
+        **kwargs,
     )
+    expected = (inputs["q"].shape[0], width)
+    if tuple(output.shape) != expected:
+        raise RuntimeError(
+            f"deployed output shape {tuple(output.shape)} != expected {expected}; "
+            "the installed wheel's compact-output width does not match "
+            "ceil_align(lc_max, 64)"
+        )
+    return output
 
 
 def call_baseline(workload: dict, inputs, outputs) -> None:
-    outputs.copy_(_deployed_call(inputs))
+    outputs.copy_(_deployed_call(inputs, outputs.shape[1]))
 
 
 def _gather_reference_chunk(meta, baseline, row_start: int, row_end: int):
@@ -162,11 +195,13 @@ def _gather_reference_chunk(meta, baseline, row_start: int, row_end: int):
     lens = meta["lens"][row_start:row_end].to(baseline.device)
     block_size = int(meta["block_size"])
     lc = int(meta["lc_max"])
-    columns = baseline.shape[1]
+    columns = int(meta["columns"])
     width = blocks.shape[1] * block_size
     idx = torch.arange(width, device=baseline.device)
     block_ids = blocks[:, idx // block_size]
     pos = block_ids * block_size + (idx % block_size)
+    # Same validity rule as candidate_index.valid_slot:
+    # block >= 0, pos < lens, pos < lc, pos < columns.
     valid = (
         (block_ids >= 0)
         & (pos < lens[:, None])
@@ -192,6 +227,7 @@ def _fill_candidate_from_baseline(meta, baseline, out) -> None:
 def call_candidate(workload: dict, inputs, outputs) -> None:
     meta = workload[GENERATED_KEY]
     if inputs["eligible"]:
+        _CALL_COUNTS["eligible"] += 1
         candidate_scores_int8(
             inputs["q"],
             inputs["w"],
@@ -204,8 +240,11 @@ def call_candidate(workload: dict, inputs, outputs) -> None:
         )
         return
     # Fallback arm: run the deployed path and gather the candidate columns.
+    # This proves the fill/mask behavior; it is not an independent candidate
+    # execution, and the eligible-call counter must stay zero for this row.
+    _CALL_COUNTS["fallback"] += 1
     scratch = inputs["scratch_full"]
-    scratch.copy_(_deployed_call(inputs))
+    scratch.copy_(_deployed_call(inputs, scratch.shape[1]))
     _fill_candidate_from_baseline(meta, scratch, outputs)
 
 
@@ -235,6 +274,7 @@ def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, toleran
             "message": "make_case did not record the generated block/lens metadata",
         }
     rows = baseline_outputs.shape[0]
+    counts = call_counts()
     aggregate = {
         "ok": True,
         "max_abs": 0.0,
@@ -244,8 +284,17 @@ def compare_outputs(workload: dict, baseline_outputs, candidate_outputs, toleran
         "multiset_mismatches": 0,
         "tolerance_failures": 0,
         "cells": 0,
+        "candidate_calls": counts,
         "message": "OK",
     }
+    if meta["eligible"] and counts["eligible"] == 0:
+        aggregate["ok"] = False
+        aggregate["message"] = "eligible row dispatched zero candidate calls"
+        return aggregate
+    if (not meta["eligible"]) and counts["eligible"] != 0:
+        aggregate["ok"] = False
+        aggregate["message"] = "fallback row dispatched the candidate path"
+        return aggregate
     atol = float(tolerance.get("atol", 0.15))
     rtol = float(tolerance.get("rtol", 1e-3))
     for start in range(0, rows, CHUNK_ROWS):

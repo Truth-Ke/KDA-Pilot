@@ -152,6 +152,50 @@ def test_duplicate_blocks_are_valid() -> None:
     )
 
 
+def test_align_up() -> None:
+    cases = [
+        (64, 64, 64),
+        (32767, 64, 32768),
+        (131069, 64, 131072),
+        (33472, 64, 33472),
+        (0, 64, 0),
+    ]
+    for value, align, expected in cases:
+        got = index.align_up(value, align)
+        _require(got == expected, f"align_up({value}, {align}) = {got}")
+    for value, align in ((-1, 64), (1, 0), (True, 64), (1, -64)):
+        try:
+            index.align_up(value, align)
+        except ValueError:
+            continue
+        raise AssertionError(f"align_up accepted value={value!r} align={align!r}")
+
+
+def test_window_vectors_single_row() -> None:
+    starts, ends = index.window_vectors([131072])
+    _require(starts == [0], f"single-row starts {starts}")
+    _require(ends == [131072], f"single-row ends {ends}")
+
+
+def test_window_vectors_ramp() -> None:
+    rows = 8368
+    lens = [1 + round((131072 - 1) * row / (rows - 1)) for row in range(rows)]
+    starts, ends = index.window_vectors(lens)
+    _require(len(starts) == rows == len(ends), "window vector length mismatch")
+    _require(all(value == 0 for value in starts), "starts must all be zero")
+    _require(ends == lens, "ends must equal lens")
+    _require(ends[0] == 1 and ends[-1] == 131072, "ramp endpoints wrong")
+
+
+def test_window_vectors_rejections() -> None:
+    for bad in ([-1], [1.5], [True], "abc"):
+        try:
+            index.window_vectors(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"window_vectors accepted {bad!r}")
+
+
 TESTS = [
     test_slot_mapping,
     test_unsorted_blocks_preserve_slot_order,
@@ -163,6 +207,10 @@ TESTS = [
     test_sorted_order_is_bijection_and_sorted,
     test_sorted_order_stores_back_to_original_slots,
     test_duplicate_blocks_are_valid,
+    test_align_up,
+    test_window_vectors_single_row,
+    test_window_vectors_ramp,
+    test_window_vectors_rejections,
 ]
 
 
