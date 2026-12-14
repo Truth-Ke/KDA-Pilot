@@ -728,3 +728,22 @@ Two P3 review findings; both fixed.
   matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
   pattern, MX/NV typo) all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 16 review reconciliation (2026-12-14, append-only)
+
+One P2 review finding; fixed.
+
+- **P2 — Triton-GEMM speed attribution.** The GAP-MOE-01 dossier §5 route
+  item 3 claimed the Triton GEMM fallback "is slower than the mctlass auto
+  kernel at every measured prefill shape (`moe-gemm-c550` Gate 2)". Gate 2
+  swept only mctlassEx `GEMM_W4A8_*` keys against mctlassEx auto (nine valid
+  keys 0.26–0.93x; `STATUS.md`, `stopwindow_results.md` §8–11) and never
+  benchmarked the Triton `invoke_fused_moe_kernel` path; §8 item 4 already
+  treats that speed as unmeasured. Retagged: the fallback speed is **not
+  measured** in this audit, with a pointer to §8 item 4 and the Gate 2
+  scope. The flag-off recommendation still rests on the §2.1 unsupported
+  output layout.
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
+  pattern, MX/NV typo) all exit 1.
+- No GPU, service action, remote write, or benchmark.

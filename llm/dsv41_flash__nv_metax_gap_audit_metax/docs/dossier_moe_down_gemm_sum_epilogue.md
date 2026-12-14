@@ -192,9 +192,9 @@ Two routes; pick after the CPU-side API check in §7.
    (bf16 A) and needs model QA — do not silently substitute it.
 3. **Do not** enable `--enable-fused-moe-sum-all-reduce` on C550 as a
    candidate: it takes the mctlass branch with an unsupported output layout
-   (§2.1) and would need a fallback to the Triton GEMM, which is slower than
-   the mctlass auto kernel at every measured prefill shape
-   (`moe-gemm-c550` Gate 2).
+   (§2.1) and would need a fallback to the Triton GEMM, whose speed relative
+   to the mctlass auto kernel is **not measured** in this audit (§8 item 4;
+   the `moe-gemm-c550` Gate 2 window swept only mctlassEx keys against auto).
 
 If the mctlassEx epilogue does not exist and cannot be added, the honest
 verdict is **BLOCKED → vendor integration request** (moe-gemm Option D: ship a
