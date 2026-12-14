@@ -151,6 +151,16 @@ class WorkloadValidatorTests(unittest.TestCase):
             self.assertIn("grid source missing", completed.stdout)
             self.assertNotIn("Traceback", completed.stderr)
 
+    def test_non_integer_m_fails_with_a_structured_error(self) -> None:
+        for bad_m in ("176", None, True):
+            payload = load()
+            payload["rows"][0]["m"] = bad_m
+            with tempfile.TemporaryDirectory() as tmp:
+                completed = run_validator(write(payload, Path(tmp), "bad_m.json"))
+                self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
+                self.assertIn("m must be a positive integer", completed.stdout)
+                self.assertNotIn("Traceback", completed.stderr)
+
     def test_custom_validation_json_is_used_for_the_hash_check(self) -> None:
         payload = load()
         with tempfile.TemporaryDirectory() as tmp:

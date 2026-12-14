@@ -343,7 +343,7 @@ def combine_token_major(
             ]
             if contract == "B":
                 weights = [topk_weights[token * topk + k] for k in range(topk)]
-                result.append(combine_contract_b(contributions, scale, weights, "fast"))
+                result.append(combine_contract_b(contributions, scale, weights, mode))
             else:
                 result.append(combine_contract_a(contributions, scale, None, mode))
     return result
@@ -450,7 +450,7 @@ def combine_sorted_rows(
             values = [values[column] for _, values in contributions]
             if contract == "B":
                 weights = [topk_weights[token * expected_topk + k] for k in range(expected_topk)]
-                output[token * width + column] = combine_contract_b(values, scale, weights, "fast")
+                output[token * width + column] = combine_contract_b(values, scale, weights, mode)
             else:
                 output[token * width + column] = combine_contract_a(values, scale, None, mode)
     return output

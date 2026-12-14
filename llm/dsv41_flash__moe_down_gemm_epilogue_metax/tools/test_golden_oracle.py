@@ -380,6 +380,21 @@ class ReducerTests(unittest.TestCase):
                 [1.0] * 6, 1, 6, 1, 1.5, "fast", contract="B", topk_weights=[0.5] * 5
             )
 
+    def test_token_major_contract_b_rejects_non_fast_modes(self) -> None:
+        for mode in ("exact", "bogus"):
+            with self.assertRaises(oracle.ContractError):
+                oracle.combine_token_major(
+                    [1.0] * 6, 1, 6, 1, 1.5, mode, contract="B", topk_weights=[1.0] * 6
+                )
+
+    def test_sorted_rows_contract_b_rejects_non_fast_modes(self) -> None:
+        rows = [{"token": 0, "k": k, "values": [1.0]} for k in range(2)]
+        for mode in ("exact", "bogus"):
+            with self.assertRaises(oracle.ContractError):
+                oracle.combine_sorted_rows(
+                    rows, 1.5, mode, topk=2, contract="B", topk_weights=[1.0, 1.0]
+                )
+
 
 class GoldenVectorTests(unittest.TestCase):
     def test_vector_file_hashes_and_recomputation(self) -> None:

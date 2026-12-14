@@ -1,8 +1,10 @@
 {
   "errors": [],
   "overall": "PASS",
+  "validation_json": "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__mhc_pre_metax-20261211-231603-1989036/llm/dsv41_flash__mhc_pre_metax/runs/run_f02/validate_full.json",
+  "validation_json_sha256": "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4",
   "workload_doc": "docs/workloads.md",
-  "workload_doc_sha256": "d9aaf635ef3489946d6d0cf83aed630f86194d85279bff967b06661e4301d4e5",
+  "workload_doc_sha256": "c2d972f6a07f78222d4a0ea4cac8e8d5dd7ec8753c4510fcb220db541fd8b1d1",
   "workloads": "bench/workloads.json",
   "workloads_sha256": "51ddb90f13478c457d58b7c40099ac52877a35ac2cafccd84207ed56384b1a31"
 }

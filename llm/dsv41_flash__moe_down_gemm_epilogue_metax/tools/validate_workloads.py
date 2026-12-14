@@ -92,7 +92,17 @@ def validate(
         return errors
     if len(rows) != 39:
         errors.append(f"rows must declare 39 entries, got {len(rows)}")
-    unique_m = sorted({row.get("m") for row in rows if isinstance(row, dict)})
+    valid_rows = []
+    for row in rows:
+        if not isinstance(row, dict):
+            errors.append(f"row is not an object: {row!r}")
+            continue
+        m = row.get("m")
+        if not isinstance(m, int) or isinstance(m, bool) or m < 1:
+            errors.append(f"{row.get('id')}: m must be a positive integer")
+            continue
+        valid_rows.append(row)
+    unique_m = sorted({row.get("m") for row in valid_rows})
     if len(unique_m) != 36:
         errors.append(f"rows must have 36 unique M values, got {len(unique_m)}")
     if payload.get("declared_row_count") != len(rows):
@@ -102,8 +112,8 @@ def validate(
     if payload.get("unique_m") != unique_m:
         errors.append("unique_m must list the sorted unique M values")
 
-    grid_rows = [row for row in rows if row.get("role") == "regression"]
-    production_rows = [row for row in rows if row.get("production") is True]
+    grid_rows = [row for row in valid_rows if row.get("role") == "regression"]
+    production_rows = [row for row in valid_rows if row.get("production") is True]
     if sorted(row.get("m") for row in grid_rows) != sorted(GRID_35):
         errors.append("regression rows must exactly match the 35-row grid")
     if sorted(row.get("m") for row in production_rows) != sorted(PRIMARY_M):
@@ -112,26 +122,20 @@ def validate(
         errors.append(f"regression row count must be 35, got {len(grid_rows)}")
     if len(production_rows) != 4:
         errors.append(f"production row count must be 4, got {len(production_rows)}")
-    headline = [row for row in rows if row.get("headline") is True]
+    headline = [row for row in valid_rows if row.get("headline") is True]
     if len(headline) != 4:
         errors.append(f"headline row count must be 4, got {len(headline)}")
 
-    ids = [row.get("id") for row in rows]
+    ids = [row.get("id") for row in valid_rows]
     if len(set(ids)) != len(ids):
         errors.append("row ids must be unique")
 
-    for row in rows:
-        if not isinstance(row, dict):
-            errors.append(f"row is not an object: {row!r}")
-            continue
+    for row in valid_rows:
         row_id = row.get("id")
         for key, expected in (("topk", TOP_K), ("n", N), ("k", K), ("experts_local", EXPERTS)):
             if row.get(key) != expected:
                 errors.append(f"{row_id}: {key} must be {expected}, got {row.get(key)}")
         m = row.get("m")
-        if not isinstance(m, int) or m < 1:
-            errors.append(f"{row_id}: m must be a positive integer")
-            continue
         expected_bytes = m * (TOP_K + 1) * N * 2
         if row.get("reduce_traffic_bytes") != expected_bytes:
             errors.append(f"{row_id}: reduce_traffic_bytes must be {expected_bytes}, got {row.get('reduce_traffic_bytes')}")
@@ -147,10 +151,17 @@ def validate(
 
     expected_overlaps = [m for m in PRIMARY_M if m in GRID_35]
     overlaps = payload.get("overlaps", [])
-    overlap_m = sorted(item.get("m") for item in overlaps)
+    overlap_items = [
+        item
+        for item in overlaps
+        if isinstance(item, dict) and isinstance(item.get("m"), int) and not isinstance(item.get("m"), bool)
+    ]
+    if len(overlap_items) != len(overlaps):
+        errors.append("overlaps entries must be objects with an integer m")
+    overlap_m = sorted(item.get("m") for item in overlap_items)
     if overlap_m != sorted(expected_overlaps):
         errors.append(f"overlaps must declare M={expected_overlaps}, got {overlap_m}")
-    for item in overlaps:
+    for item in overlap_items:
         if item.get("grid_row") != f"grid_m_{item.get('m')}" or item.get("production_row") != f"production_m_{item.get('m')}":
             errors.append(f"overlap row names are wrong for M={item.get('m')}")
     if payload.get("missing_from_grid") != [m for m in PRIMARY_M if m not in GRID_35]:

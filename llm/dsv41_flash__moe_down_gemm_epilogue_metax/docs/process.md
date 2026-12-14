@@ -631,3 +631,35 @@ PASS with zero attempted actions; consistency PASS.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-116 — Round 6 review fixes
+
+Three code-review findings were fixed:
+
+- Contract-B wrappers: `combine_token_major` and `combine_sorted_rows` now
+  forward the caller's `mode` to `combine_contract_b` instead of hard-coding
+  `fast`, so `contract="B"` with `exact` or an unknown mode raises
+  `ContractError`. Tests: `test_token_major_contract_b_rejects_non_fast_modes`
+  and `test_sorted_rows_contract_b_rejects_non_fast_modes`; valid fast-mode
+  contract-B paths keep passing.
+- Workload-validation evidence: regenerated
+  `docs/evidence/workloads_validation_20261214.json` with
+  `python3 tools/validate_workloads.py --json-out ...`. It now records the
+  committed `docs/workloads.md` hash `c2d972f6...` and the workload manifest
+  hash `51ddb90f...`; the validator result is PASS.
+- Validator schema robustness: rows are checked for an integer positive `m`
+  before any `sorted()`/`set()` use, and overlap entries require an integer
+  `m`, so a manifest with `"176"`, `null`, or boolean M reports
+  `m must be a positive integer` with exit 2 instead of a traceback. Test:
+  `test_non_integer_m_fails_with_a_structured_error`.
+
+Checks: 123 tests OK; verifier PASS; workload validator PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+The artifact bytes changed (oracle, its tests, validator, its tests, workload
+evidence), so the stable manifest aggregate moves from `a03ecd62...` to
+`af53561b5648ef415d78ba2a2cbce6dec00f9f1b1910e6e9e4a641df552db1e5`;
+its generation HEAD and first manifest commit are recorded after that commit.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
