@@ -75,8 +75,9 @@ claim.
   work; Gate 2 must capture the actual serving rows before any activation
   claim.
 - It does not contain a row-level measured latency, speedup, or utilization
-  number. The only measured fields are the four external scalar
-  `fixed.measured_*` provenance values, which are reported, not re-verified;
+  number. The only measured fields are the three external scalar
+  `fixed.measured_*` provenance values (plus the descriptive
+  `fixed.measurement_provenance` string), which are reported, not re-verified;
   the validator rejects a row-level `latency_us`/`measured_latency_us` without
   a provenance field, and rejects top-level latency fields.
 - It does not assert that a C550/per-channel combine exists. See

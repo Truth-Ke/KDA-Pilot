@@ -48,6 +48,7 @@ def validate(
     config_path: Path = DEFAULT_CONFIG,
     grid_source: Path = DEFAULT_GRID_SOURCE,
     doc_path: Path = DEFAULT_DOC,
+    validation_json: Path = DEFAULT_VALIDATION_JSON,
 ) -> list[str]:
     errors: list[str] = []
 
@@ -156,14 +157,16 @@ def validate(
         errors.append(f"missing_from_grid must be {[m for m in PRIMARY_M if m not in GRID_35]}, got {payload.get('missing_from_grid')}")
 
     provenance = payload.get("provenance", {})
-    if provenance.get("grid_source_sha256") != sha256_file(grid_source):
+    if not grid_source.is_file():
+        errors.append(f"grid source missing: {grid_source}")
+    elif provenance.get("grid_source_sha256") != sha256_file(grid_source):
         errors.append("grid_source_sha256 does not match the mhc_pre source")
     if provenance.get("grid_source_lines") != [72, 75]:
         errors.append("grid_source_lines must be [72, 75]")
-    if not DEFAULT_VALIDATION_JSON.is_file():
-        errors.append(f"validation JSON missing: {DEFAULT_VALIDATION_JSON}")
-    elif provenance.get("validation_json_sha256") != sha256_file(DEFAULT_VALIDATION_JSON):
-        errors.append("validation_json_sha256 does not match runs/run_f02/validate_full.json")
+    if not validation_json.is_file():
+        errors.append(f"validation JSON missing: {validation_json}")
+    elif provenance.get("validation_json_sha256") != sha256_file(validation_json):
+        errors.append("validation_json_sha256 does not match the validation JSON")
 
     if config_path.is_file():
         config = config_path.read_text(encoding="utf-8")
@@ -212,17 +215,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workloads", type=Path, default=Path("bench/workloads.json"))
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--grid-source", type=Path, default=DEFAULT_GRID_SOURCE)
+    parser.add_argument("--validation-json", type=Path, default=DEFAULT_VALIDATION_JSON)
     parser.add_argument("--doc", type=Path, default=DEFAULT_DOC)
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
 
     payload = json.loads(args.workloads.read_text(encoding="utf-8"))
-    errors = validate(payload, args.config, args.grid_source, args.doc)
+    errors = validate(payload, args.config, args.grid_source, args.doc, args.validation_json)
     result = {
         "workloads": str(args.workloads),
         "workloads_sha256": sha256_file(args.workloads),
         "workload_doc": str(args.doc),
         "workload_doc_sha256": sha256_file(args.doc) if args.doc.is_file() else None,
+        "validation_json": str(args.validation_json),
+        "validation_json_sha256": sha256_file(args.validation_json) if args.validation_json.is_file() else None,
         "overall": "PASS" if not errors else "FAIL",
         "errors": errors,
     }

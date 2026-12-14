@@ -82,8 +82,8 @@ combine with a standalone repro lands.
 | Deployable today? | **NO — conditional NO-GO.** Only `GemmMaskedGroupedCombine<mctlassExArch3>` (C600U) FP4/FP8-blockwise kernels are instantiated; no xcore1000/C550 combine kernel, no per-channel int8×int4 combine, and the deployed SGLang 0.5.22 does not import the module. |
 | Task verdict | **BLOCKED-VENDOR** (Gate 1A); the Gate 0 route is re-opened as a vendor-extension feasibility, and the request is narrowed to extending the existing combine to C500/C550 + per-channel (or a `FusedMoeGEMM` combine output mode). |
 | Deliverable | `docs/vendor_request_moe_down_gemm_epilogue.md` |
-| Next gate | Gate 1A vendor feasibility (CPU only) — `docs/plan_gate1_gate3.md` |
 | Gate 1A (2026-12-14) | **complete — BLOCKED-VENDOR**; the CPU-only package checks pass (unit tests, citation verifier, workload validator, no-GPU scope audit, consistency checker); GPU benchmark, NCU, and model QA are not run or verified; no usable C550/xcore1000 per-channel int8xint4 combine surface is currently available; no GPU slot requested |
+| Next gate | Gate 2 — only after the vendor supplies a C500/C550 (`xcore1000`) per-channel int8×int4 combine or a `FusedMoeGEMM` combine output mode with a standalone repro, and the coordinator assigns a deployment-class GPU slot — `docs/plan_gate1_gate3.md` |
 | Deployed path | unchanged; fusion flag OFF; `--enable-fused-moe-sum-all-reduce` must stay OFF on C550 |
 
 The measured prize is unchanged and is **reported external provenance

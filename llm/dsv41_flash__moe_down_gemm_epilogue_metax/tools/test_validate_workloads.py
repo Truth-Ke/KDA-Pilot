@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -17,12 +18,22 @@ VALIDATOR = TOOLS_DIR / "validate_workloads.py"
 WORKLOADS = TASK_ROOT / "bench" / "workloads.json"
 
 
-def run_validator(workloads: Path, config: Path | None = None, doc: Path | None = None) -> subprocess.CompletedProcess:
+def run_validator(
+    workloads: Path,
+    config: Path | None = None,
+    doc: Path | None = None,
+    grid: Path | None = None,
+    validation_json: Path | None = None,
+) -> subprocess.CompletedProcess:
     command = [sys.executable, str(VALIDATOR), "--workloads", str(workloads)]
     if config is not None:
         command.extend(["--config", str(config)])
     if doc is not None:
         command.extend(["--doc", str(doc)])
+    if grid is not None:
+        command.extend(["--grid-source", str(grid)])
+    if validation_json is not None:
+        command.extend(["--validation-json", str(validation_json)])
     return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
@@ -130,6 +141,30 @@ class WorkloadValidatorTests(unittest.TestCase):
             completed = run_validator(write(payload, Path(tmp), "bad_note.json"))
             self.assertEqual(completed.returncode, 2)
             self.assertIn("no raw trace is packaged", completed.stdout)
+
+    def test_missing_grid_source_fails_with_a_structured_error(self) -> None:
+        payload = load()
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "official_api_compare.py"
+            completed = run_validator(write(payload, Path(tmp), "missing_grid.json"), grid=missing)
+            self.assertEqual(completed.returncode, 2, completed.stdout + completed.stderr)
+            self.assertIn("grid source missing", completed.stdout)
+            self.assertNotIn("Traceback", completed.stderr)
+
+    def test_custom_validation_json_is_used_for_the_hash_check(self) -> None:
+        payload = load()
+        with tempfile.TemporaryDirectory() as tmp:
+            validation_json = Path(tmp) / "validate_full.json"
+            validation_json.write_text('{"custom": true}\n', encoding="utf-8")
+            payload["provenance"]["validation_json_sha256"] = hashlib.sha256(
+                validation_json.read_bytes()
+            ).hexdigest()
+            completed = run_validator(
+                write(payload, Path(tmp), "custom_validation.json"),
+                validation_json=validation_json,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn('"overall": "PASS"', completed.stdout)
 
 
 if __name__ == "__main__":

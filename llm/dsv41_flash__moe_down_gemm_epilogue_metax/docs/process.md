@@ -599,3 +599,33 @@ committed process bytes.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-115 — Round 5 review fixes
+
+Three code-review findings were fixed:
+
+- Validator robustness: `tools/validate_workloads.py` now checks the external
+  grid source before hashing. A missing source is a structured
+  `grid source missing` error with exit 2, not a raw traceback; the hash
+  comparison is skipped. The validator also accepts `--validation-json` and
+  uses that path for the provenance hash, matching the generator's option.
+  Tests: `test_missing_grid_source_fails_with_a_structured_error` and
+  `test_custom_validation_json_is_used_for_the_hash_check`.
+- Handoff: the stale "Next gate: Gate 1A" row is replaced by a Gate 2 row
+  that states the vendor C550/xcore1000 per-channel combine and
+  coordinator-assigned slot preconditions; the Gate 1A complete row comes
+  first.
+- Workload doc: "four external scalar `fixed.measured_*`" is corrected to
+  three scalar values plus the descriptive `fixed.measurement_provenance`
+  string.
+
+The artifact bytes changed (validator, its tests, handoff, workload doc), so
+the manifest aggregate moves from `48e161d2...` to a new stable value. This
+entry records the new aggregate and the refresh chain; the first manifest
+commit with the new aggregate is recorded after that commit.
+
+Checks: 120 tests OK; verifier PASS; workload validator PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
