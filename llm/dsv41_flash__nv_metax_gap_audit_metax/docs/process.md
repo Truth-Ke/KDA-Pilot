@@ -692,3 +692,19 @@ One P3 review finding; fixed.
   matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
   pattern, MX/NV typo) all exit 1.
 - No GPU, service action, remote write, or benchmark.
+
+### Round 14 review reconciliation (2026-12-14, append-only)
+
+One P3 review finding; fixed.
+
+- **P3 — atomic-contention token count.** The GAP-MOE-01 dossier §7 bullet
+  said `2520-token × 5120-wide`; the same sentence and every other reference
+  (`grid=(10, 2539)`, `M=2539`, the IDX dossier, and
+  `kda-tasks/kda-router2/docs/gate0.md`) use 2539. Changed to
+  `2539-token × 5120-wide`; the width is unchanged. No other artifact token
+  count changes (the `2520` substring in an `evidence_index.md` hash is
+  unrelated).
+- **Gates:** `PROVENANCE_CHECK_OK`; 167/0; coverage 71/71; handoff 14x5;
+  matrix 8x5. Four standing negative tests (MISSING, mutated hash, mutated
+  pattern, MX/NV typo) all exit 1.
+- No GPU, service action, remote write, or benchmark.

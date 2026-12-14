@@ -238,7 +238,7 @@ kernel can close it from the public tree.
   any expert contribution, so the epilogue must match it (no sanitization
   unless the baseline has it) and the model-QA grid must include a
   non-finite case.
-- **Atomic contention**: topk=6 contributions per token into a 2520-token ×
+- **Atomic contention**: topk=6 contributions per token into a 2539-token ×
   5120-wide output; hash-conflict contention is plausible at M=2539.
 - **Determinism**: the deployed `moe_sum_reduce` order is token-major and
   deterministic; atomics are not. Model QA gates (report §11.4) apply.
