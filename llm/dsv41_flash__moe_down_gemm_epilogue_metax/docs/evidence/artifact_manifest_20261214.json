@@ -34,7 +34,7 @@
   ],
   "content_sha256": "48e161d2955d9cc9ef44840ef53069f8ddefaca62ae948466a99b700f40329ee",
   "content_sha256_note": "content_sha256 covers this payload excluding generated_at, content_sha256, current_head, worktree_status, and the docs/process.md entry in files. Every file, including docs/process.md, remains individually hashed in files. The exclusions let the process log record the final aggregate and the generation state without changing it.",
-  "current_head": "bd1f93d2a39e7485ce2832cd1859446c6cc7dfc3",
+  "current_head": "c44dced3c46d7490d66412d4002e88fd244a8789",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -129,8 +129,8 @@
     },
     {
       "path": "docs/process.md",
-      "sha256": "9f128e126b856d6167a5dd67d21568ffb3b8e98da2993f94c17c7be912b91666",
-      "size": 29246
+      "sha256": "2d8fe8e9d058d0a79fe6f574d1d532624e22aa74b1eddac55bad2dfbf33e9c0b",
+      "size": 29307
     },
     {
       "path": "docs/reentry_checklist.md",
@@ -283,7 +283,7 @@
       "size": 37509
     }
   ],
-  "generated_at": "2026-12-14T10:54:21.560627+00:00",
+  "generated_at": "2026-12-14T10:55:03.418706+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
