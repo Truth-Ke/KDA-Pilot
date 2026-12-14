@@ -1786,3 +1786,26 @@ window closure               2303.5 us
 
 Evidence `runs/c500_smoke/calibration_r11/` (JSON sha256
 `a8d5f784…f304bb`, log, manifest `b25080f7…5c90d`).
+
+## Round-11 final verification
+
+Final code is task hash
+`9809affc081040cd175bdc8285a77baa788335aebdd55f5ac63acfd1c74fe0f7`
+(unchanged). Local suites on the final worktree:
+
+```
+correctness 22/22; contract 9/9; index 36/36; window 36/36;
+dispatch policy 6/6; block-major 70/70; L2 19/19; workloads 15/15;
+comparator 7/7; aggregate 38/38; result_schema 36/36; timed_path 41/41;
+epilogue 16/16; aggregate_run 22/22; kernel_fold 16/16;
+route audit 18/18; dispatch analysis 5/5; linter 82/82;
+dry-run exit 0 + lint PASS.
+```
+
+`bench/results.jsonl` was regenerated after the final code change:
+sha256 `1761b2079de25f36217b43fb007b5dc0e18505e1e877f5b18638c4315634759b`,
+lints clean. Round-11 evidence manifests: dispatch
+`4ac0321e…d5cb1`, window `b5b47e7b…d11dec`, identity grid
+`5e27e55d…d163e`, winner `b1de88b1…8106`, calibration
+`b25080f7…5c90d`, screens `21e03578…4cd15` (NOTE `5828e515…6544d`). Both GPU aggregates ended with
+idle 0%, no compute processes, and GPU 5 only; no service/container action.
