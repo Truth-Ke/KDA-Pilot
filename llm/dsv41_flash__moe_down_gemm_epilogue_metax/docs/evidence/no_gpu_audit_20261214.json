@@ -166,6 +166,7 @@
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_build_artifact_manifest.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_check_consistency.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_classify_vendor_surface.py",
+    "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_generate_workloads.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_golden_oracle.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_validate_workloads.py",
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/tools/test_verify_gate0_evidence.py",

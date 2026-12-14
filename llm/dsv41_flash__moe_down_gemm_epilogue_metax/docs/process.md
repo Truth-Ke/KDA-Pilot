@@ -800,3 +800,55 @@ fields are excluded.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-121 — Round 11 review fix (classifier repro typing and 1-D layouts)
+
+The Round 11 review found two fail-open/false-fail issues in
+`tools/classify_vendor_surface.py`:
+
+- `repro_present = bool(repro.get("standalone_repro_path"))` accepted a
+  wrong-typed JSON value (`true`, `1`, `["x"]`, `{...}`) as a recorded repro
+  path and could return `GO_PENDING_REPRO` with exit 0.
+- A redundant substring pre-check (`"per_token"` or `"1d"` in the lowercased
+  layout) ran in addition to the documented whole-token layout matcher and
+  false-FAILed `per-token`, `per token`, and `1-D` layouts with
+  `SURFACE_INCOMPLETE`.
+
+Fix committed as `3e20965`:
+
+- `repro_present` is now `is_string(repro.get("standalone_repro_path"))`, so
+  only a non-empty string counts; a missing, null, wrong-typed, or empty path
+  is `INSUFFICIENT_EVIDENCE` with `repro.standalone_repro_path` in
+  `missing_evidence` and exit 2.
+- The redundant pre-check is deleted; `is_combine_layout` is the single
+  decision point. It now also accepts the documented `1-D` spelling
+  (tokens `["1", "d"]`) while its negation guard still rejects `not_1d` and
+  `not_1-D`.
+- `tools/test_classify_vendor_surface.py` gained
+  `test_wrong_typed_repro_path_fails_closed` (values `True`, `1`, `["x"]`,
+  `{"path": "x"}`, `""`) and `test_positive_1d_scale_layout_spellings_pass`
+  (`per-token`, `per token`, `1-D`, `1d`, `per_token_1d`); the negated-layout
+  test now also covers `not_1-D`.
+- `docs/reentry_checklist.md` and `docs/evidence/classifier_dispatch_audit.md`
+  now state that a missing, null, or wrong-typed repro path is insufficient
+  evidence.
+
+Checks (CPU only):
+
+```text
+python3 -m unittest discover -s tools -p 'test_*.py'
+  -> Ran 129 tests ... OK
+python3 tools/verify_gate0_evidence.py --task-root . --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0
+python3 tools/validate_workloads.py --json-out docs/evidence/workloads_validation_20261214.json
+  -> PASS
+python3 tools/audit_no_gpu.py --root . --json-out docs/evidence/no_gpu_audit_20261214.json
+  -> PASS, attempted 0
+python3 tools/check_consistency.py --root . --json-out docs/evidence/consistency_check_20261214.json
+  -> PASS
+```
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
