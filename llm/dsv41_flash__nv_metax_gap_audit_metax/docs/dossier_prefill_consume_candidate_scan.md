@@ -218,3 +218,26 @@ GPU slot (coordinator-scheduled, single instance, 128K `long1` only — **never
 7. Integration proof: trace marker/counter showing candidate calls > 0 at
    128K and 0 at 8K, plus model QA (≥100 prompts / GSM8K / logprob) if the
    logits are not bitwise.
+
+## 8. AC-5 checklist (line references)
+
+- 2.8 % labeled **extrapolated** (grade 0.6), from the 15,360-token 5.6 %
+  score-path proxy — §3 table and the matrix §1 row 2; verification log
+  check #46/#47 area.
+- Gate `candidate_width * 2 <= lc` — §1 and §2.2; verification log check #46.
+- 8K / 15,360-token **ineligible** — §3 bullets.
+- 128K / 64K / 32K / 1K ratio mapping — §3 bullets.
+- First evidence = single-request `long1` 128K trace/counter (never 8×128K) —
+  §7 item 4.
+- Standalone A/B at `lc = 32,768 / 65,536 / 131,072` — §7 item 5.
+- Full-shape guard test (8K/15,360 fall back bit-identically; 128K
+  ratio-1/2/4 hit the candidate path; ratio-128 falls back) — §7 item 6.
+- Integration marker/counter (candidate calls > 0 at 128K, 0 at 8K) — §7
+  item 7.
+- Model QA (≥100 prompts / GSM8K / logprob) if the logits are not bitwise —
+  §7 item 7.
+- Score-only contract; `topk_among_blocks`/selection stays P1-owned
+  (`prefill_sparse_attn`) — §4 item 3.
+- Negative tests not triggered: no measured/e2e claim for 2.8 % or the 1.4 %
+  delta; selection is not folded into the candidate; no 8×128K workload is
+  requested anywhere.

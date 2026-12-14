@@ -202,3 +202,80 @@ Command (Skill tool `humanize:gen-plan`):
   ACs (ownership cross-check, dossier state, ranking consistency, handoff,
   process/evidence closure, no-op integrity) are deferred to later rounds by
   the round contract.
+
+### Round 1 (RLCR) — review closure (G1–G9 / B1–B3)
+
+- Codex Round-0 review verdict: ADVANCED but INCOMPLETE. Findings: G1 (unhashed
+  cited files), G2 (GAP-SCHED-01 one-sided), G3 (partial/false-positive
+  verification), G4 (ownership evidence missing), G5 (HYG-01 priority),
+  G6/G9 (NV drift, process closure), G7 (mctlassEx hashes/label), G8
+  (handoff "or" choices); B1–B3. The round-1 contract targets all ACs; no
+  deferral.
+- **NV tree drift (correction to the Round-0 statement):** the Round-0 hash
+  reproducibility held at the 15:43 +0800 state. The shared NV tree was then
+  externally fast-forwarded to `900b5d7b0` at `2026-12-14 15:46:13 +0800`
+  (`git reflog`: `900b5d7b0 HEAD@{2026-12-14 15:46:13 +0800}: pull:
+  Fast-forward`). Re-running the old script after that pull drifts 9/61
+  working-tree hashes. This task made no NV write.
+- **Re-pin:** `docs/collect_provenance.sh` now resolves
+  `NV_PIN=$(git rev-parse 03f956ea)` and hashes/greps NV content with
+  `git show 03f956ea:<path>`; it fails if the MX HEAD is not `a5817cbe`.
+  Regenerated `docs/evidence_index.md`: 54 NV + 48 MX + 1 mcoplib = 103 hash
+  rows, 0 MISSING, exact per-row command, current NV HEAD/reflog recorded, and
+  a `--check` mode (`PROVENANCE_CHECK_OK`).
+- **Verification harness v2:** `docs/verify_claims.sh` re-checks 165 claims
+  (0 failures) against the pinned NV commit and the MX working tree; every
+  check names an exact symbol/import/call (no catch-all `def` patterns), and
+  the log records the command, observed line, and verdict per row. Coverage
+  now includes GAP-MOE-01 dossier claims, GAP-IDX-01 dossier ranges, §3 prior
+  evidence (9 `kda-tasks` artifacts + verdict lines), §4 checked-equivalent
+  rows (8 `diff -q` SAME + symbols), GAP-SCHED-01 both-side scheduler files,
+  and the OWNED directions' both sides.
+- **Coverage gate:** `docs/check_citation_coverage.py` extracts every
+  `NV:`/`MX:` source citation from the matrix/handoff/dossiers and matches it
+  to a verification row by tree+basename: 69 cited keys, 69 covered,
+  `CITATION_COVERAGE_OK`. Pathless `NV: ...:line` citations were expanded to
+  full paths; the compressor_v2 path was corrected to
+  `srt/layers/attention/dsv4/compressor_v2.py` (+ the `compress_v2.cuh`
+  header).
+- **Ownership:** `docs/ownership_map.md` records each of the eight owners'
+  sibling folder path and a verbatim quoted line; matrix §2 and handoff §1
+  carry the compact list and the `indexer_score_stream` vs GAP-IDX-01
+  coordination note.
+- **GAP-MOE-01 provenance:** dossier §0.1 and handoff §0 list the four
+  mctlassEx artifacts with the recorded 10-hex prefixes, sizes, and
+  `gap0.md` source lines, plus the explicit sentence "This audit run did not
+  re-probe the deployment or the mctlassEx surface; these are prior evidence
+  from the 49477 follow-up". State remains RE-OPENED / vendor-pending /
+  conditional NO-GO; AR stays C7.
+- **GAP-IDX-01:** dossier §8 adds the AC-5 checklist with line references; no
+  substantive rewrite and no measured/e2e claim for the 2.8 % extrapolation.
+- **Ranking:** `docs/rank_recompute.md` shows every row's arithmetic;
+  GAP-HYG-01's unexplained `≈0.01` is replaced by `0 (no steady share)`; §1
+  is stated as six rows (2 kernel gaps + 4 hygiene/observation rows).
+- **Handoff closure:** §1 gains a `type` column and one definitive
+  owner/action per row (GAP-MOE-02 no-action with a 0.1 % trace trigger;
+  HYG-01a → `indexer_mask_topk`, HYG-01b → `prefill_sparse_attn`; GAP-SCHED-01
+  observe with a 0.5 % non-overlapped-sync trigger); no "or" choices remain.
+- **Process/no-op:** `docs/noop_integrity.md` records the NV/MX before/after
+  status, the external NV pull, the negative
+  `ssh|mx-smi|systemctl|docker|curl|rsync` scan (`NO_MATCHES`), and the
+  task-worktree status (docs-only). Tracked round notes:
+  `docs/rlcr_round0_notes.md` (the loop hook forbids a second `*-summary.md`
+  outside `.humanize/`).
+- **Round-1 conclusion:** AC-1…AC-9 each have a passing, committed check; no
+  item is deferred. The audit remains CPU-only with no GPU/service/remote
+  writes.
+
+### Round 1 final gates (2026-12-14)
+
+- `collect_provenance.sh` twice → identical rows excluding the timestamp;
+  `--check` → `PROVENANCE_CHECK_OK`; 106 rows (55 NV pinned + 50 MX + 1
+  mcoplib), 0 MISSING.
+- `verify_claims.sh` → 165 checks, 0 failures.
+- `check_citation_coverage.py` → 69/69 cited keys covered, 69/69 hashed,
+  `CITATION_COVERAGE_OK`.
+- Revisions: NV pin `03f956ead`, MX `a5817cbe`, wiki `738a126`; eight §4
+  identical files 8/8 `diff -q` SAME; rank deltas ≤ 0.004.
+- `git status --short`: only `docs/`; `.humanize/` gitignored. No GPU,
+  service, remote write, or benchmark was performed.

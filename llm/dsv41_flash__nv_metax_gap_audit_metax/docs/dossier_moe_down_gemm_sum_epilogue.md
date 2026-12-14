@@ -20,6 +20,24 @@ the follow-up `vendor_request_moe_down_gemm_epilogue.md`. The
 traffic/roofline analysis and correctness envelope below are unchanged; the
 fused all-reduce remains comm C7.
 
+## 0.1 Prior mctlassEx surface evidence (not re-probed in this audit run)
+
+Deployment provenance from the follow-up Gate 0: `ssh -p 49477
+root@10.140.158.130` — SGLang 0.5.22, `sgl_kernel` 0.4.9, MACA
+3.10.0.10.dsv41, mcoplib 0.4.15. Artifacts hashed on that deployment:
+
+| artifact | sha256 (recorded prefix) | size / lines | prior-evidence source |
+|---|---|---|---|
+| `libmctlassEx.so` | `35bb2c9725...` | 554,477,760 B | `dsv41_flash__moe_down_gemm_epilogue_metax/docs/gap0.md:60,197,377` |
+| `mctlassEx.h` | `6809b894...` | 473 lines | same `gap0.md:61,155,379` |
+| `mctlassEx/FusedMoeGEMM.py` | `55043afb...` | 8,652 B / 175 lines | same `gap0.md:64,142,379` |
+| `mctlassEx/MaskedGroupedGEMMCombine.py` | `772bb7e5...` | 8,847 B / 199 lines | same `gap0.md:65,173,380` |
+
+Only 10-hex-character prefixes were recorded in the prior evidence; full
+sha256 values are not available in this audit. **This audit run did not
+re-probe the deployment or the mctlassEx surface; these hashes are prior
+evidence from the 49477 follow-up, recorded for provenance only.**
+
 Tree / evidence tags follow `docs/gap_matrix.md` §0. `NV` =
 `/home/tk/work_new/data/nv_sglang` @`03f956ea`; `MX` =
 `/home/tk/work_new/metax_sglang` @`a5817cbe` + staged KDA patches; mcoplib
@@ -111,9 +129,9 @@ Citations:
 | what | NV file:line |
 |---|---|
 | `FUSE_SUM_ALL_REDUCE` compile-time switch in the Triton GEMM | `NV: kernels/ops/moe/fused_moe_triton_kernels.py:372` |
-| epilogue: token-major atomic add of the per-expert accumulator | `NV: ...:715-728` (`offs_token_out = offs_token // ROUTER_TOPK`, `tl.atomic_add(c_ptrs, accumulator, mask=c_mask)`) |
-| launcher pass-through | `NV: ...:1127` |
-| standalone reduce fallback (bitwise reference form) | `NV: ...:1263-1345` (`moe_sum_reduce_triton`) |
+| epilogue: token-major atomic add of the per-expert accumulator | `NV: kernels/ops/moe/fused_moe_triton_kernels.py:715-728` (`offs_token_out = offs_token // ROUTER_TOPK`, `tl.atomic_add(c_ptrs, accumulator, mask=c_mask)`) |
+| launcher pass-through | `NV: kernels/ops/moe/fused_moe_triton_kernels.py:1127` |
+| standalone reduce fallback (bitwise reference form) | `NV: kernels/ops/moe/fused_moe_triton_kernels.py:1263-1345` (`moe_sum_reduce_triton`) |
 | fused finalize + shared expert (separate kernel form) | `NV: kernels/ops/moe/moe_finalize_fuse_shared.py:33-83` |
 | flag default (must be disclosed: NV default is also off) | `NV: srt/arg_groups/fields/exec_.py:981-983` |
 

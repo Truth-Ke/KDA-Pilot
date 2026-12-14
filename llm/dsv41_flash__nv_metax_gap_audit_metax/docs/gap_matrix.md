@@ -50,8 +50,13 @@ Reproducibility (2026-12-14 re-verification): the tree revisions and per-file
 sha256 of every cited source are pinned in `docs/evidence_index.md` (generated
 by `docs/collect_provenance.sh`). Each symbol cited below was re-checked in
 this run against those hashes and recorded in `docs/verification_log.md`
-(86 checks, 0 failures after one citation correction: the MX score-budget
-symbol is `_DEEP_GEMM_SCORE_BUDGET_BYTES`, not `_prefill_score_budget_bytes`).
+(165 checks, 0 failures; exact-symbol checks, with the citation coverage gate
+`docs/check_citation_coverage.py` at 69/69). Four reconciliations are
+recorded: the MX score-budget symbol is `_DEEP_GEMM_SCORE_BUDGET_BYTES` (not
+`_prefill_score_budget_bytes`); `compressor_v2.py` lives under
+`srt/layers/attention/dsv4/`; NV evidence is re-pinned to `03f956ea` after the
+shared tree was externally pulled to `900b5d7b0`; the NV/MX tied-max contrast
+uses `vals == top1` vs `vals >= top1`.
 The MX tree is shared and edited by other sessions; line numbers are quoted
 "as of the recorded hash" and function names are authoritative. The three
 `MM` working-tree files (`candidate_blocks.py`, `environ.py`,
@@ -67,9 +72,15 @@ hygiene/N-A. Ranks 1–2 get Gate 0 dossiers in `docs/dossier_*.md`.
 | 1 | GAP-MOE-01 | Fuse the weighted top-k sum into the down-GEMM epilogue (remove `moe_sum_reduce`) | `NV: kernels/ops/moe/fused_moe_triton_kernels.py:372` (`FUSE_SUM_ALL_REDUCE` constexpr), `:715-728` (epilogue `tl.atomic_add` into `offs_token // ROUTER_TOPK` row), `:1127` (launcher), `:1263-1345` (`moe_sum_reduce_triton` fallback); `NV: kernels/ops/moe/moe_finalize_fuse_shared.py:33-83` | Deployed path keeps the AOT reduce: `MX: srt/layers/moe/moe_runner/triton_utils/fused_moe.py:697-706` (flag), `:1217` (`moe_sum_reduce`), `kernels/ops/moe/fused_moe_triton_kernels.py:857-866` (`mctlass_output_supported` excludes `fuse_sum_all_reduce`), `:1022-1080` (mctlassEx W4A8 branch ignores it); mcoplib `op/sglang/csrc/moe/moe_sum_reduce.cu:72` | 1.17 % prefill (T4, measured); decode 0.84 % of overlapped busy (T4) | 10 | ≈1.05 % prefill | MCTlass epilogue (0.5); deployment 3.10.0.10 has a combine API but no C550/per-channel kernel yet | measured (1.0) | **0.53** | `dossier_moe_down_gemm_sum_epilogue.md` |
 | 2 | GAP-IDX-01 | Candidate-only scoring for the prefill consume pass (score only `topk_blocks × 8` columns instead of full compressed-KV width) | `NV: kernels/ops/attention/dsv4/candidate_scores.py:12-55` (`_candidate_matmul`), `:59-77` (`_mask_scores`), `:80-90` (gate `candidate_width*2 <= lc`), `:93-132` (`candidate_scores`); call site `NV: srt/layers/attention/dsv4/v41_indexer/scoring.py:473-513` (`_score_chunks`, `candidate_only` at `:489`) | No MX equivalent: `MX: srt/layers/attention/dsv4/v41_indexer/dense_blocks.py:445-465` `_consume_prefill_blocks` always re-scores full width; `scoring.py:301-316` `score_tiles` → `kernels/ops/attention/dsv4/index_logits.py:72/121` `flat_index_logits_tiles`/`int8_mqa_logits`. NV's own int8 DeepGEMM consume is also full-width (`NV: srt/layers/attention/dsv4/v41_indexer/dense_blocks.py:493-518`), so the NV file is a **bf16/torch-only structural reference**, not a deployable int8 delta | ≈2.8 % of 128K prefill (est.: half of the 5.6 % score-path share from T2; **ineligible at 8K/15K** because the gate needs lc ≥ 32768; 128K not traced) | 2 | ≈1.4 % prefill at 128K | new int8 scorer: mcTriton/MCTlass (0.4) | extrapolated (0.6) | **0.34** | `dossier_prefill_consume_candidate_scan.md` |
 | 3 | GAP-MOE-02 | `fill_padded_rows` strided variant (avoid one-program-per-row for wide, mostly-live padded buffers) | `NV: kernels/ops/moe/fill_padded_rows.py:14-58` (`STRIDED` branch), `:60-61` (`_use_strided`: `n_rows >= 2048 && row_bytes <= 2048`), `:104-113` | `MX: kernels/ops/moe/fill_padded_rows.py:14-35` one program per row; used at `MX: srt/layers/moe/topk.py:1753/1766` | not itemized in T1/T4 (launch-bound, est. <0.1 % prefill) | 2 | <0.05 % | mcTriton (0.8) | unmeasured (0.3) | 0.01 | — |
-| 4 | GAP-HYG-01 | Triton shape specialization / fallback hygiene: `do_not_specialize` on selection widths; bound `_arange_cache`; score-budget opt-in | `NV: kernels/ops/attention/dsv4/candidate_blocks.py:245,278,293` (`do_not_specialize=["width","row_stride"]`/`["num_blocks"]`); `NV: srt/layers/attention/dsv4/indexer.py:80-93` (doubling buffer); `NV: srt/environ.py:2390` `SGLANG_OPT_DSV41_LARGE_PREFILL_SCORE_BUDGET` | `MX: srt/layers/attention/dsv4/indexer.py:81,134,296` unbounded `_arange_cache`; MX selection kernels lack `do_not_specialize`; committed budget already 2 GiB (report §12.4) | only torch fallback / first-request compile; no steady TPOT share | — | <0.05 % | mcTriton/1-line (0.8) | unmeasured (0.3) | ≈0.01 | — |
+| 4 | GAP-HYG-01 | Triton shape specialization / fallback hygiene: `do_not_specialize` on selection widths; bound `_arange_cache`; score-budget opt-in | `NV: kernels/ops/attention/dsv4/candidate_blocks.py:245,278,293` (`do_not_specialize=["width","row_stride"]`/`["num_blocks"]`); `NV: srt/layers/attention/dsv4/indexer.py:80-93` (doubling buffer); `NV: srt/environ.py:2390` `SGLANG_OPT_DSV41_LARGE_PREFILL_SCORE_BUDGET` | `MX: srt/layers/attention/dsv4/indexer.py:81,134,296` unbounded `_arange_cache`; MX selection kernels lack `do_not_specialize`; committed budget already 2 GiB (report §12.4) | only torch fallback / first-request compile; no steady TPOT share | — | <0.05 % | mcTriton/1-line (0.8) | unmeasured (0.3) | 0 (no steady share) | — |
 | 5 | GAP-GRAPH-01 | Decoder-tail graph capture + decode-projection overlap | `NV: srt/models/deepseek_v4_replay_tail.py` (absent in MX), `NV: srt/layers/attention/deepseek_v4_backend.py` replay-tail capture; nv commits `82b9b10f`, `eb49b873`, `29e53140` | MX has no `deepseek_v4_replay_tail.py` and no `SGLANG_DSV4_DECODER_TAIL_GRAPH_*`; prefill graph disabled in deploy (report §12.4) | steady-TPOT share not established (capture-memory / first-step benefit, not a kernel) | — | unknown | graph/backend work, not a kernel (0) | unmeasured (0.3) | 0 | handoff only |
-| 6 | GAP-SCHED-01 | HiCache/Gloo scheduler-loop sync (`0.72 ms/call`, 1,210 idle spins) | nv has the same scheduler pattern; no nv kernel delta (report §10.4.4) | `MX: srt` scheduler (report §10.4.4) | overlaps idle; not shown on the critical path | — | unknown | risky cross-rank change (0) | unmeasured (0.3) | 0 | handoff only |
+| 6 | GAP-SCHED-01 | HiCache/Gloo scheduler-loop sync (`0.72 ms/call`, 1,210 idle spins; report §10.4.4) | `NV: srt/managers/scheduler_components/dp_attn.py:268-295` (`use_all_reduce` → gloo `torch.distributed.all_reduce`); `NV: srt/managers/cache_controller.py:525-546` (dedicated gloo group, `_all_reduce`) | `MX: srt/managers/scheduler_components/dp_attn.py:204-234`; `MX: srt/managers/cache_controller.py:439-446`; same scheduler-side pattern, no NV kernel delta | overlaps idle; not shown on the critical path | — | unknown | risky cross-rank change (0) | unmeasured (0.3) | 0 | observation only |
+
+Priority recomputation: `docs/rank_recompute.md` shows every row's arithmetic
+and the recorded-vs-computed delta. §1 lists six rows: two unowned kernel gaps
+(GAP-MOE-01, GAP-IDX-01) and four hygiene/observation rows (GAP-MOE-02,
+GAP-HYG-01, GAP-GRAPH-01, GAP-SCHED-01). GAP-HYG-01 has no steady TPOT share,
+so its priority is 0 (previously shown as an unexplained ≈0.01).
 
 **Status update 2026-12-14 (GAP-MOE-01, corrected provenance):** the follow-up
 task `dsv41_flash__moe_down_gemm_epilogue_metax` re-ran Gate 0 on the actual
@@ -105,7 +116,7 @@ Notes on near-misses that were checked and rejected as candidates:
   NV's `moe_route_radix` requires `sigmoid`, and `moe_route_warp` is gated to
   `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`), so neither
   applies. The only NV delta in the reachable branch is the tied-max top-2 fix
-  (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: ...:245-246`,
+  (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245-246`,
   `vals >= top1` drops all ties) — correctness-only, no e2e gain.
 - **`moe_align` extended args** (`write_inactive_prefix_count`,
   `map_invalid_experts_to_sentinel`, `pad_expert_ids`; `NV: kernels/ops/moe/moe_align.py:14-60`)
@@ -118,7 +129,7 @@ Notes on near-misses that were checked and rejected as candidates:
   is only reached from the trtllm-gen runner (`NV/MX: srt/layers/moe/moe_runner/flashinfer_trtllm.py`),
   not the deployed mctlass/MCCL path.
 - **`wo_a` groups=4** (`NV: kernels/ops/attention/dsv4/wo_a.py:12-18` vs
-  `MX: ...:12-14`, and MX model guard `MX: srt/models/deepseek_v4.py:1350`
+  `MX: kernels/ops/attention/dsv4/wo_a.py:12-14`, and MX model guard `MX: srt/models/deepseek_v4.py:1350`
   `(n_local_groups, o_lora_rank) == (2, 1024)`): the deployed checkpoint uses
   2 groups; **N/A** unless the model config changes.
 - **`V41_NEW` interleaved KV layout** (`NV: kernels/ops/attention/dsv4/kv_layout.py:28-33`)
@@ -133,11 +144,30 @@ Notes on near-misses that were checked and rejected as candidates:
 | `qk_norm_rope` (candidate_006/007) | `NV: kernels/ops/attention/dsv4/norm_rope.py:185` `fused_q_norm_rope`; `NV: kernels/ops/attention/fused_qk_norm_rope_store.py`; `NV: kernels/ops/attention/dsv4/kv_norm_rope_store.py` | `MX: kernels/ops/attention/dsv4/elementwise.py:190`; `MX: kernels/ops/attention/dsv4/kv_norm_rope_store.py` (identical); model call `MX: srt/models/deepseek_v4.py:1418,1478-1503` | QK chain 0.667 ms/step = 2.89 % TPOT (3.76 % with Q-lora quant), report §10.4.5 / §12.4; Q side 0.212+0.165 ms | candidate_007 owns the 1280-wide Q-lora RMSNorm + per-head RoPE + `q_out.copy_`; candidate_006 owns KV norm+RoPE+store |
 | `indexer_mask_topk` (F1) | `NV: kernels/ops/attention/dsv4/candidate_blocks.py:186-207` `select_candidate_block_ids`, `:210-293` radix/reduce/select kernels, `:245,278,293` `do_not_specialize` | `MX: kernels/ops/attention/dsv4/candidate_blocks.py:294-310` `select_candidate_block_mask`, `:311-331` `_mask_candidate_scores_kernel`, `:332-349` `mask_candidate_scores_`, `:409-` `select_candidate_block_ids`; `MX: srt/layers/attention/dsv4/v41_indexer/full_topk.py:132-186` | mask+topk 553.9 µs/step = 2.3 % TPOT (T2); post-fix mask 54 µs/step (T5) | F1 owns decode mask→native top-k and the NV radix-select port |
 | `rmsnorm_quant_prefill` (`_PREFILL`; MoE quant) | `NV: kernels/ops/quantization/int8_kernel.py:64-130`; `NV: kernels/ops/layernorm/fused_rmsnorm.py`; `NV: kernels/ops/moe/dsv4.py:189-213` | `MX: srt/environ.py:795` `MX_ENABLE_FUSE_RMSNORM_QUANT_PREFILL`; `MX: srt/models/deepseek_v4.py:2905-2916`; `MX: kernels/ops/quantization/int8_kernel.py:60-165` (multirow, **ahead of NV**); `MX: kernels/ops/moe/dsv4.py:186-247` (`silu_and_mul_clamp`, contig/masked post-quant, **ahead of NV**) | quant 0.98 ms/step = 4.24 % TPOT (T3); MoE stage-1/2 quant 0.51 %/0.25 % prefill (T4) | owns fused RMSNorm+INT8 prefill and MoE activation/quant |
-| `indexer_score_stream` (indexer_k + index_score_reduce) | `NV: kernels/ops/attention/dsv4/index_score_reduce.py:205` `fused_head_scores` (also `:114` `reduce_head_scores`); `NV: kernels/ops/attention/dsa/indexer_k.py`, `index_k_norm_store.py` | **no MX equivalent**: `grep -rn "index_score_reduce\|fused_head_scores"` over `MX: srt` and `kernels/ops` is empty; MX score path `MX: kernels/ops/attention/dsv4/index_logits.py:72-140` | score GEMM 4.886 ms @2,539 tok; 5.6 % at 15,360 tok; decode score 1.11 % TPOT (T2) | owns indexer_k and the head-score reduce |
+| `indexer_score_stream` (indexer_k + index_score_reduce) | `NV: kernels/ops/attention/dsv4/index_score_reduce.py:205` `fused_head_scores` (also `:114` `reduce_head_scores`); `NV: kernels/ops/attention/dsa/indexer_k.py`, `index_k_norm_store.py` | **no MX equivalent**: `grep -rn "index_score_reduce\|fused_head_scores"` over `metax_sglang/python/sglang/srt` and `metax_sglang/python/sglang/kernels/ops` is empty; MX score path `MX: kernels/ops/attention/dsv4/index_logits.py:72-140` | score GEMM 4.886 ms @2,539 tok; 5.6 % at 15,360 tok; decode score 1.11 % TPOT (T2) | owns indexer_k and the head-score reduce |
 | `prefill_sparse_attn` (P0c + P1 consume) | `NV: srt/layers/attention/dsv4/v41_indexer/dense_blocks.py:520-545` `_consume_tile_blocks` (`topk_op` injection), `NV: kernels/ops/attention/dsv4/candidate_blocks.py:186-207` | `MX: srt/layers/attention/dsv4/v41_indexer/dense_blocks.py:420-443` `_publish_tile_blocks`, `:445-465` `_consume_prefill_blocks`; `MX: kernels/ops/attention/dsv4/candidate_blocks.py:409-` | consume torch top-k 29.0 ms CPU + 13.6 ms GPU (T2); prefill sparse attention 12.1 % EXTEND (T1) | owns P0c AOT publish (`patches/p0c_aot_publish.patch`) and P1 consume |
 | `decode_attn` (union/512) | `NV: kernels/ops/attention/dsv4/decode_attention_sm100.py`, `NV: kernels/ops/attention/dsv4/unified_kv_kernels/paged_decode.py` | `MX: kernels/ops/attention/dsv4/unified_kv_kernels/paged_decode.py:260/412/556` (fused/split/reduce), `MX: srt/layers/attention/dsv4/`; deployed `flash_mla` 1.0.1 binary (report §12.4) | sparse MLA + combine 1.98 ms/step ≈9 % TPOT (T1) | owns the decode attention kernel/config surface |
 | `mhc_pre` (F) | `NV: kernels/ops/layernorm/mhc.py`, `NV: kernels/ops/layernorm/mhc_pre_batch_invariant.py`, `NV: kernels/ops/layernorm/mhc_post_combine_norm_decode.py:121` | `MX: kernels/ops/layernorm/mhc.py:522/1116/1343` (`mhc_pre_big_fuse_tilelang`, `mhc_pre`, `mhc_post_tilelang`), `MX: kernels/ops/layernorm/mhc_pre_candidate.py`, `mhc_post_candidate.py`; model `MX: srt/models/deepseek_v4_mhc.py:445-452` | mHC pre candidate 3.1 ms/step; P_cn 0.61/0.89 ms/step = 2.64/3.85 % TPOT (T1, report §12.4); mhc_post 0.30 ms (1.4 %) | F = bitwise INT8 epilogue; task was re-scoped to pre/post epilogue + combine-input quant (STATUS 2026-12-10) |
 | `comm_overlap` (C7) | `NV: kernels/ops/communication/all_reduce.py:22-37` (`TWO_SHOT_PUSH`), `NV: kernels/ops/communication/fused_all_reduce/` | `MX: kernels/ops/communication/all_reduce.py:21-30` (no two-shot push), `all_reduce_fusion.py` (fused MoE finalize + push AR ± RMSNorm), MCCL runtime | allreduce exposed 2.145 ms/step = 9.29 % TPOT (T1) | C7 owns the TP8 collective/overlap design |
+
+Owner evidence (sibling folder path + verbatim quote) is in
+`docs/ownership_map.md`; the eight owners and their boundaries are the table
+above. Compact quote list: `qk_norm_rope` (`prompt.md:26` "candidate_006 fixes
+both"), `indexer_mask_topk` (`STATUS.md:15` "select_candidate_block_mask"),
+`rmsnorm_quant_prefill` (`STATUS.md:13` "the fused kernel itself is 613.9 us"),
+`indexer_score_stream` (`docs/handover.md:16` "DSV4.1 prefill int8 indexer
+score path ... indexer_k chain"), `prefill_sparse_attn` (`STATUS.md:48` "owns
+the prefill-side indexer selection/writeback"), `decode_attn` (`STATUS.md:18`
+"mcTlass union / 512 port re-verified"), `mhc_pre` (`STATUS.md:4` "bitwise
+INT8 epilogue validated"), `comm_overlap` (`STATUS.md:1` "MCCL AllReduce
+exposure, decode").
+
+**Coordination note (`indexer_score_stream` vs GAP-IDX-01):** the prompt names
+`indexer_score_stream` as owning `indexer_k + index_score_reduce`; GAP-IDX-01
+is the consume-pass **score contraction**. If the coordinator reads
+`indexer_score_stream`'s objective as covering the whole score path, fold
+GAP-IDX-01 into that task instead of creating a new one. The audit does not
+decide this in its own favor. Same note in `docs/handoff.md` §1.
 
 ## 3. Prior evidence attached to unowned hot spots (not new candidates)
 
@@ -160,12 +190,12 @@ escalated; a new task must not re-run them without new evidence.
 |---|---|---|---|
 | DSV4 attention metadata kernels | `NV: kernels/ops/attention/dsv4/attn_metadata_kernels.py:26-` (`ExpandPrefillCausally`, `build_page_table_positions`, `build_causal_swa_page_indices`) | `MX: kernels/ops/attention/dsv4_attn_metadata_kernels.py:47-613` (same three entry points, MACA-adapted) | equivalent under another name |
 | DSV4 MoE helper kernels | `NV: kernels/ops/moe/dsv4.py:92-213` (`mask_topk_ids`, `hash_topk`, `mega_moe_pre_dispatch`, masked post-quant) | `MX: kernels/ops/moe/dsv4.py:110-247` (+ `silu_and_mul_clamp`, `silu_and_mul_contig_post_quant` — MX ahead; `mask_topk_ids_to_int64` NV-only SAIL) | MX ahead / N/A |
-| Online c128 MTP | `NV: kernels/ops/attention/dsv4/online_c128_mtp.py:1-116` (free functions) | `MX: ...:1-320` (`OnlineC128MTPController`, layer runtimes — MX ahead) | MX ahead |
-| INT8 per-token quant | `NV: kernels/ops/quantization/int8_kernel.py:64-130` (simple per-row) | `MX: ...:60-165` (`_per_token_quant_int8_multirow`, 16-row programs — MX ahead, matches report §10.4.1 "multirow in effect") | MX ahead |
+| Online c128 MTP | `NV: kernels/ops/attention/dsv4/online_c128_mtp.py:1-116` (free functions) | `MX: kernels/ops/attention/dsv4/online_c128_mtp.py:1-320` (`OnlineC128MTPController`, layer runtimes — MX ahead) | MX ahead |
+| INT8 per-token quant | `NV: kernels/ops/quantization/int8_kernel.py:64-130` (simple per-row) | `MX: kernels/ops/quantization/int8_kernel.py:60-165` (`_per_token_quant_int8_multirow`, 16-row programs — MX ahead, matches report §10.4.1 "multirow in effect") | MX ahead |
 | Identical files (diff = 0) | `moe/gate_topk.py`, `moe/shared_expert_gate.py`, `moe/shuffle_rows_with_scales.py`, `moe/deepep_waterfill_kernels.py`, `attention/dsv4/low_ratio_compress.py`, `attention/dsv4/kv_norm_rope_store.py`, `layernorm/fused_eh_norm.py`, `communication/all_reduce_mhc_hip.py` | same | no delta |
 | `layernorm/norm.py` schedule/precompile, `qknorm_across_heads` | NV has measured schedule tables + `RMSNormMode` FP8 modes + parallel precompile | MX uses vendor JIT `RMSNormWarp/Half/Kernel` with fixed classes | norm directions on the hot path are owned (qk_norm_rope / mhc_pre); no unowned production hotspot |
-| `quantization/per_token_group_quant*.py` / FP8 / MXFP8 / FP4 files | NV adds many new-model FP8/FP4 variants | MX has its own MACA/ROCm variants | W4A8 deployment uses INT8; MoE quant owned |
-| `attention/dsv4/compress.py`, `compressor_v2.py` | NV `compress_v2.cuh` plan structs | MX has MACA-specific `fused_norm_rope_v2_maca`, pinned-plan lifetime, legacy plan entry points | path is CP/compressed-KV gated (prior task withdrawn); no portable delta |
+| `quantization/per_token_group_quant.py`, `quantization/per_token_group_quant_8bit_v2.py` / FP8 / MXFP8 / FP4 files | NV adds many new-model FP8/FP4 variants | MX has its own MACA/ROCm variants | W4A8 deployment uses INT8; MoE quant owned |
+| `kernels/ops/attention/dsv4/compress.py`, `srt/layers/attention/dsv4/compressor_v2.py`, `kernels/jit/include/sgl_kernel/deepseek_v4/compress_v2.cuh` | NV `compress_v2.cuh` plan structs (path corrected: `compressor_v2.py` lives under `srt/layers/attention/dsv4/`) | MX has MACA-specific `fused_norm_rope_v2_maca`, pinned-plan lifetime, legacy plan entry points | path is CP/compressed-KV gated (prior task withdrawn); no portable delta |
 | `communication` push planes | NV `TWO_SHOT_PUSH`, `default_blocks` | MX one-shot push + `all_reduce_fusion.py` | comm direction OWNED (C7) |
 
 ## 5. Summary

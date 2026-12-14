@@ -24,9 +24,13 @@ absent from 3.10.1.11: `MaskedGroupedGEMMCombine` /
 `mctlassExMaskedGroupGemmCombine` (C API
 `/opt/maca-3.10.0/include/mctlassEx/mctlassEx.h:444-469`; Python wrapper
 `/opt/conda/lib/python3.10/site-packages/mctlassEx/MaskedGroupedGEMMCombine.py`).
-Hashed on 49477: `libmctlassEx.so` `35bb2c9725...`, `mctlassEx.h`
-`6809b894...`, `FusedMoeGEMM.py` `55043afb...`, `MaskedGroupedGEMMCombine.py`
-`772bb7e5...`.
+Hashed on 49477 (10-hex prefixes; full sha256 not captured): `libmctlassEx.so`
+`35bb2c9725...` (554,477,760 B; `gap0.md:60,197`), `mctlassEx.h`
+`6809b894...` (473 lines; `gap0.md:61,155`), `FusedMoeGEMM.py` `55043afb...`
+(8,652 B / 175 lines; `gap0.md:64,142`), `MaskedGroupedGEMMCombine.py`
+`772bb7e5...` (8,847 B / 199 lines; `gap0.md:65,173`). **This audit run did
+not re-probe the deployment or the mctlassEx surface; these are prior
+evidence from the 49477 follow-up, recorded for provenance only.**
 
 **Status: RE-OPENED / vendor feasibility pending (C550 per-channel combine);
 conditional NO-GO for immediate deployment.** The only instantiated combine
@@ -62,21 +66,54 @@ direction.
 
 ## 1. Owner assignments
 
-| gap / direction | status | proposed owner | rationale / boundary |
+| gap / direction | type | status | owner / next action | rationale / boundary |
 |---|---|---|---|
-| GAP-MOE-01: weighted top-k sum fused into the W4A8 down-GEMM epilogue (mctlassEx/MCTlass) | **UNOWNED → follow-up task created; Gate 0 re-run: RE-OPENED / vendor feasibility pending (conditional NO-GO for immediate deployment)** | `dsv41_flash__moe_down_gemm_epilogue_metax` (created; MCTlass/library owner). The 49477 re-probe found a new `MaskedGroupedGEMMCombine` API, but only C600U blockwise kernels are instantiated; narrowed ask = C500/C550 per-channel int8×int4 combine. Coordinate with the `kda-tasks/moe-gemm-c550` escalation owner (one vendor thread); `comm_overlap` C7 owns only the fused all-reduce follow-up. | This is the only measured >1 % unowned prefill item (1.17 %, `moe_sum_reduce` at the copy roofline). It is **not** `moe-gemm-c550` Option B (input-side silu+quant fusion), **not** `mhc_pre` F (mHC combine epilogue), and **not** `rmsnorm_quant_prefill` (MoE quant). Not deployable until a C550 per-channel combine exists; the follow-up docs specify the exact surface. |
-| GAP-IDX-01: candidate-only scoring for the prefill consume pass (new int8 scorer) | **UNOWNED → new task** | `dsv41_flash__indexer_consume_candidate_scan_metax` (new). Must coordinate with `indexer_score_stream` (owns indexer_k + index_score_reduce + the score stream) and `prefill_sparse_attn` (owns P1 consume **selection**). Do not modify `topk_among_blocks`/selection in this task. If the coordinator reads `indexer_score_stream`'s objective ("prefill int8 indexer score path") as covering the whole score path, fold this gap into that task instead of creating one; the audit's ownership reading follows the prompt's parenthetical (indexer_k + index_score_reduce). | Distinct from P1 (selection/gather/top-k) and from indexer_k/index_score_reduce: this gap is the consume-pass **score contraction** (full width → candidate width). NV's `candidate_scores.py` is a bf16/torch-path reference only; the int8 kernel is new work. Gate 0 must first measure the 128K consume share (currently an extrapolation). |
-| GAP-MOE-02: `fill_padded_rows` strided variant | UNOWNED, low priority | Fold into a future MoE dispatch-prep hygiene task, or record as no-action. | <0.05 % estimated; no production trace item. |
-| GAP-HYG-01: `do_not_specialize`, bounded `_arange_cache`, score-budget opt-in | UNOWNED, hygiene | Fold into the owning indexer task when it next touches those files (`indexer_mask_topk`, `prefill_sparse_attn`), or a small hygiene task. | No steady-TPOT share; torch-fallback/first-request only. The committed score budget is already 2 GiB; 512 MiB is only a 128K explicit opt-in. |
-| GAP-GRAPH-01: decoder-tail graph / decode-projection overlap | UNOWNED, graph-level | No existing dsv41 task; propose a CPU Gate 0 owned by the graph/backend session, then ask the coordinator for a service window. | Not a kernel; the report (§12.4 P1) leaves it open. Do not bundle with GAP-MOE-01. |
-| GAP-SCHED-01: HiCache/Gloo scheduler-loop sync | UNOWNED, observation only | No owner proposed. | `0.72 ms/call` happens in idle spins and overlaps GPU work; changing it is a cross-rank consistency risk (report §10.4.4). Record and observe. |
-| `moe_align` extended args (`write_inactive_prefix_count`, `map_invalid_experts_to_sentinel`, `pad_expert_ids`) | **N/A** | — | Deployment is EP1 (384 local experts); the NV args serve EP/DeepEP layouts. |
-| `mask_topk_ids_to_int64` | **N/A** | — | NV SAIL hardware backend only (`NV: srt/hardware_backend/sail/moe/topk_ids.py:38-40`); MACA uses `mask_topk_ids`. |
-| `moe_finalize_fuse_shared` out/PDL args | **N/A** | — | Only reached from the trtllm-gen runner, not the deployed mctlass/MCCL path. |
-| `wo_a` groups=4 | **N/A** | — | Deployed checkpoint uses `n_local_groups=2` (`MX: srt/models/deepseek_v4.py:1350`); re-check only if the model config changes. |
-| `V41_NEW` interleaved KV layout | **N/A** | — | Deployed decode is `flash_mla` 1.0.1 on the union/512 path; `V41_NEW` belongs to the FlashMLA 2026.09.30 kernels. |
-| Router `moe_route_radix` / `moe_route_warp` | **NO GAP** | — | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's radix path needs `sigmoid` and the warp path needs `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`). Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: ...:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
-| All directions in `docs/gap_matrix.md` §2 | **OWNED** | `qk_norm_rope`, `indexer_mask_topk`, `rmsnorm_quant_prefill`, `indexer_score_stream`, `prefill_sparse_attn`, `decode_attn`, `mhc_pre`, `comm_overlap` | No new candidate was produced against these. |
+| GAP-MOE-01: weighted top-k sum fused into the W4A8 down-GEMM epilogue (mctlassEx/MCTlass) | owner | **UNOWNED → follow-up task created; Gate 0 re-run: RE-OPENED / vendor feasibility pending (conditional NO-GO for immediate deployment)** | `dsv41_flash__moe_down_gemm_epilogue_metax` (created; MCTlass/library owner). The 49477 re-probe found a new `MaskedGroupedGEMMCombine` API, but only C600U blockwise kernels are instantiated; narrowed ask = C500/C550 per-channel int8×int4 combine. Coordinate with the `kda-tasks/moe-gemm-c550` escalation owner (one vendor thread); `comm_overlap` C7 owns only the fused all-reduce follow-up. | This is the only measured >1 % unowned prefill item (1.17 %, `moe_sum_reduce` at the copy roofline). It is **not** `moe-gemm-c550` Option B (input-side silu+quant fusion), **not** `mhc_pre` F (mHC combine epilogue), and **not** `rmsnorm_quant_prefill` (MoE quant). Not deployable until a C550 per-channel combine exists; the follow-up docs specify the exact surface. |
+| GAP-IDX-01: candidate-only scoring for the prefill consume pass (new int8 scorer) | new task | **UNOWNED → new task** | `dsv41_flash__indexer_consume_candidate_scan_metax` (new). Must coordinate with `indexer_score_stream` (owns indexer_k + index_score_reduce + the score stream) and `prefill_sparse_attn` (owns P1 consume **selection**). Do not modify `topk_among_blocks`/selection in this task. If the coordinator reads `indexer_score_stream`'s objective ("prefill int8 indexer score path") as covering the whole score path, fold this gap into that task instead of creating one; the audit's ownership reading follows the prompt's parenthetical (indexer_k + index_score_reduce). | Distinct from P1 (selection/gather/top-k) and from indexer_k/index_score_reduce: this gap is the consume-pass **score contraction** (full width → candidate width). NV's `candidate_scores.py` is a bf16/torch-path reference only; the int8 kernel is new work. Gate 0 must first measure the 128K consume share (currently an extrapolation). |
+| GAP-MOE-02: `fill_padded_rows` strided variant | no-action | UNOWNED, low priority | **No action now.** Revisit only if a production trace shows `fill_padded_rows` >0.1 %. | <0.05 % estimated; no production trace item. |
+| GAP-HYG-01a: `do_not_specialize`, bounded `_arange_cache` | owner | UNOWNED, hygiene | **`indexer_mask_topk`** takes it when it next touches `candidate_blocks.py` / `indexer.py`. | No steady-TPOT share; torch-fallback/first-request only. |
+| GAP-HYG-01b: score-budget opt-in | owner | UNOWNED, hygiene | **`prefill_sparse_attn`** takes the 128K opt-in when it next touches `scoring.py`. | The committed score budget is already 2 GiB; 512 MiB is only a 128K explicit opt-in. |
+| GAP-GRAPH-01: decoder-tail graph / decode-projection overlap | new task | UNOWNED, graph-level | **Graph/backend session** owns a CPU Gate 0; coordinator schedules a service window only after that Gate 0. | Not a kernel; the report (§12.4 P1) leaves it open. Do not bundle with GAP-MOE-01. |
+| GAP-SCHED-01: HiCache/Gloo scheduler-loop sync | observe | UNOWNED, observation only | **Observe only.** Coordinator opens a task only if a 128K trace shows non-overlapped sync >0.5 %. | `0.72 ms/call` happens in idle spins and overlaps GPU work; changing it is a cross-rank consistency risk (report §10.4.4). |
+| `moe_align` extended args (`write_inactive_prefix_count`, `map_invalid_experts_to_sentinel`, `pad_expert_ids`) | N/A | **N/A** | — | Deployment is EP1 (384 local experts); the NV args serve EP/DeepEP layouts. |
+| `mask_topk_ids_to_int64` | N/A | **N/A** | — | NV SAIL hardware backend only (`NV: srt/hardware_backend/sail/moe/topk_ids.py:38-40`); MACA uses `mask_topk_ids`. |
+| `moe_finalize_fuse_shared` out/PDL args | N/A | **N/A** | — | Only reached from the trtllm-gen runner, not the deployed mctlass/MCCL path. |
+| `wo_a` groups=4 | N/A | **N/A** | — | Deployed checkpoint uses `n_local_groups=2` (`MX: srt/models/deepseek_v4.py:1350`); re-check only if the model config changes. |
+| `V41_NEW` interleaved KV layout | N/A | **N/A** | — | Deployed decode is `flash_mla` 1.0.1 on the union/512 path; `V41_NEW` belongs to the FlashMLA 2026.09.30 kernels. |
+| Router `moe_route_radix` / `moe_route_warp` | no-action | **NO GAP** | — | DSV4.1 overrides grouped routing off and uses ungrouped `sqrtsoftplus` (`MX: srt/models/deepseek_v2.py:801-807`, `MX: srt/configs/deepseek_v4.py:90-95`), then `biased_topk_jit_kernel_impl` → `moe_fused_gate` (`MX: srt/layers/moe/topk.py:1475-1498,1541-1569`); NV's radix path needs `sigmoid` and the warp path needs `num_expert_group > 1` (`NV: srt/layers/moe/topk.py:2121-2136`). Both trees use the same Triton router for this model. The only reachable NV delta is the tied-max top-2 correction (`NV: kernels/ops/moe/moe_fused_gate.py:179-181` vs `MX: kernels/ops/moe/moe_fused_gate.py:245`) — correctness-only; report it to the router owner if the grouped branch is ever enabled. |
+| All directions in `docs/gap_matrix.md` §2 | owner | **OWNED** | `qk_norm_rope`, `indexer_mask_topk`, `rmsnorm_quant_prefill`, `indexer_score_stream`, `prefill_sparse_attn`, `decode_attn`, `mhc_pre`, `comm_overlap` | No new candidate was produced against these. |
+
+
+Owner evidence (folder + verbatim quote) is recorded in
+`docs/ownership_map.md`. Compact list:
+
+- `qk_norm_rope` — `.../dsv41_flash__qk_norm_rope_metax` — `prompt.md:26`
+  "candidate_006 fixes both: int32/int64"; `docs/gate3_request.md:190`
+  "candidate_007 improvement if needed; candidate_006 is frozen".
+- `indexer_mask_topk` — `.../dsv41_flash__indexer_mask_topk_metax` —
+  `STATUS.md:15` "Call sites: `candidate_blocks.select_candidate_block_mask`".
+- `rmsnorm_quant_prefill` — `.../dsv41_flash__rmsnorm_quant_prefill_metax` —
+  `STATUS.md:13` "the fused kernel itself is 613.9 us vs the 808 us".
+- `indexer_score_stream` — `.../dsv41_flash__indexer_score_stream_metax` —
+  `docs/handover.md:16-18` "DSV4.1 prefill int8 indexer score path ...
+  indexer_k chain".
+- `prefill_sparse_attn` — `.../dsv41_flash__prefill_sparse_attn_metax` —
+  `STATUS.md:48` "now this task owns the **prefill-side indexer
+  selection/writeback**".
+- `decode_attn` — `.../dsv41_flash__decode_attn_metax` — `STATUS.md:18`
+  "mcTlass union / 512 port re-verified".
+- `mhc_pre` — `.../dsv41_flash__mhc_pre_metax` — `STATUS.md:4` "bitwise INT8
+  epilogue validated; Gate 3 requested".
+- `comm_overlap` — `.../dsv41_flash__comm_overlap_metax` — `STATUS.md:1`
+  "comm-overlap-c550 (MCCL AllReduce exposure, decode)".
+
+**Coordination note (`indexer_score_stream` vs GAP-IDX-01):** the prompt names
+`indexer_score_stream` as owning `indexer_k + index_score_reduce`; GAP-IDX-01
+is the consume-pass score contraction. If the coordinator reads
+`indexer_score_stream` as covering the whole score path, fold GAP-IDX-01 into
+that task instead of creating a new one. Recorded in `docs/gap_matrix.md` §2
+and `docs/ownership_map.md`.
+
 
 ## 2. Coordinator actions requested
 
