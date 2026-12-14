@@ -101,6 +101,11 @@ not assume that a `topk_weights` argument is harmless.
   and that buffer must be zeroed, while `accumulate=False` models an
   overwriting combine. Both high-level wrappers reject an unknown contract
   value instead of silently treating it as contract A.
+- **Route permutations.** `combine_sorted_rows` sorts each token's rows by `k`,
+  so permuting the input route rows leaves the per-token output unchanged.
+  `test_route_row_permutation_is_invariant` verifies this on a non-commuting
+  cancellation vector and includes a negative control showing that an
+  input-order accumulator would produce a different result.
 - **Weight application.** Contract A is the deployed C with the weight already
   inside each contribution; non-unit or wrong-length weights are rejected,
   including a supplied flattened `topk_weights` at the wrapper level. Contract

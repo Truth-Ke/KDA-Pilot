@@ -186,21 +186,25 @@ flattened `(M*topk,)` tensor used by the Triton kernel
 
 ### 5.3 Acceptance
 
-1. Standalone A/B vs deployed `FusedMoeGEMM + moe_sum_reduce` on the same
-   inputs: `max_abs_diff`, ULP histogram, mismatch count; prefer 0, else
-   ≤1 ULP.
-2. Graph capture + 10 replays: bitwise stable (or reject for graph capture).
-3. `-1`/filtered experts no-op; per-channel scales; `combine_scale` exactly
-   once; shared add / no-combine / LoRA untouched.
-4. Model QA if not bitwise: ≥100 prompts byte compare, GSM8K noise band,
-   logprob drift (report §11.4).
+Acceptance is mode-specific; a single blanket ULP rule is not acceptable.
+
+- **Exact contract A:** `max_abs_diff == 0` and mismatch count 0 on every
+  production row; no ULP tolerance. This is the only bitwise target.
+- **Fast-staged:** at most one bf16 ULP plus the model-QA gate; deterministic
+  k-ascending fp32 accumulation; graph capture + 10 replays bitwise identical.
+- **Fast-atomic:** at most one bf16 ULP under a measured replay distribution;
+  never a bitwise or graph-replay bitwise claim; model QA is required.
+- **Shared acceptance:** `-1`/filtered experts no-op; per-channel scales;
+  `combine_scale` exactly once; shared add / no-combine / LoRA untouched.
+- **Model QA if not bitwise:** ≥100 prompts byte compare, GSM8K noise band,
+  logprob drift (report §11.4).
 
 ## 6. Shape grid
 
 | M (tokens) | C rows (`M*6`) | reduce traffic |
 |---:|---:|---:|
 | 176 | 1,056 | 12.6 MB |
-| 2,539 | 15,234 | 182.0 MB (measured 1.17 %) |
+| 2,539 | 15,234 | 182.0 MB (reported external 1.17 %, unverified) |
 | 8,368 | 50,208 | 599.8 MB |
 | 16,384 | 98,304 | 1,174.4 MB |
 

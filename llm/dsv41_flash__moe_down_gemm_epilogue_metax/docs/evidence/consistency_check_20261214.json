@@ -1,5 +1,8 @@
 {
   "documents_checked": [
+    "docs/evidence/classifier_dispatch_audit.md",
+    "docs/evidence/final_blocked_vendor_audit.md",
+    "docs/evidence/oracle_contract_audit.md",
     "docs/evidence/probe_summary_49477_20261214.md",
     "docs/gap0.md",
     "docs/gate2_harness_spec.md",

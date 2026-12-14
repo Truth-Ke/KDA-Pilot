@@ -246,6 +246,21 @@ def check_source_entry(
         row["current_worktree_matches_deployment"] = False
         row["current_worktree_drift"] = True
         row["current_worktree_missing"] = True
+        if entry.get("allow_missing_worktree"):
+            reason = entry.get("worktree_missing_reason")
+            if not isinstance(reason, str) or not reason.strip():
+                add_error(
+                    row,
+                    "worktree_missing_reason_missing",
+                    "allow_missing_worktree requires a non-empty worktree_missing_reason",
+                    EXIT_MISSING,
+                )
+            else:
+                row["worktree_missing_allowed"] = True
+                row["worktree_missing_reason"] = reason.strip()
+                row["worktree_missing_justification"] = entry.get("worktree_missing_justification")
+        else:
+            add_error(row, "worktree_missing", f"worktree file is absent: {path}", EXIT_MISSING)
 
     pinned_code, pinned_bytes, pinned_err = run_git(repo, ["show", f"{pinned_commit}:{entry['path']}"])
     if pinned_code != 0:
@@ -619,15 +634,23 @@ def render_markdown(result: dict[str, Any]) -> str:
         "",
         "The deployment source is reproduced from the pinned commit plus the recorded staged diff. The shared metax_sglang checkout is not task-owned and may drift; the current-worktree column records that drift separately from the deployment reproduction.",
         "",
-        "| id | status | pinned blob | reconstructed | current worktree | reproduced from pinned commit | current drift |",
-        "|---|---|---|---|---|---|---|",
+        "| id | status | expected worktree | expected pinned | actual pinned | reconstructed | actual worktree | reproduced | drift |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in result["rows"]:
         lines.append(
-            f"| {row['id']} | {row['status']} | `{row.get('pinned_blob_sha256', '-')}` | "
+            f"| {row['id']} | {row['status']} | `{row.get('expected_worktree_sha256', '-')}` | "
+            f"`{row.get('expected_pinned_blob_sha256', '-')}` | "
+            f"`{row.get('pinned_blob_sha256', '-')}` | "
             f"`{row.get('reconstructed_sha256', row.get('pinned_blob_sha256', '-'))}` | "
             f"`{row.get('current_worktree_sha256', '-')}` | "
             f"{row.get('deployment_reproduced_from_pinned_commit', '-')} | {row.get('current_worktree_drift', '-')} |"
+        )
+    allowed = [row for row in result["rows"] if row.get("worktree_missing_allowed")]
+    if allowed:
+        lines.extend(["", "Worktree-missing exceptions:"])
+        lines.extend(
+            f"- `{row['id']}`: {row.get('worktree_missing_reason', '-')}" for row in allowed
         )
     lines.extend(["", "## Anchors", "", "| entry | anchor | status | expected line | found line | snippet sha256 |", "|---|---|---|---|---|---|"])
     for row in result["rows"]:
@@ -645,15 +668,20 @@ def render_markdown(result: dict[str, Any]) -> str:
             "",
             "## Recorded deployment artifacts",
             "",
-            "| id | status | recorded match | recorded in | line/span | expected sha256 | snippet sha256 |",
-            "|---|---|---|---|---|---|---|",
+            "| id | status | recorded match | path | recorded in | line/span | expected sha256 | snippet sha256 |",
+            "|---|---|---|---|---|---|---|---|",
         ]
     )
     for row in result["recorded_artifacts"]:
         span = row.get("recorded_line") or row.get("recorded_span") or "-"
         lines.append(
-            f"| {row['id']} | {row['status']} | {row.get('recorded_match', '-')} | `{row['recorded_in']}` | "
-            f"{span} | `{row.get('expected_sha256', '-')}` | `{row.get('snippet_sha256', '-')}` |"
+            f"| {row['id']} | {row['status']} | {row.get('recorded_match', '-')} | `{row.get('path', '-')}` | "
+            f"`{row['recorded_in']}` | {span} | `{row.get('expected_sha256', '-')}` | `{row.get('snippet_sha256', '-')}` |"
+        )
+    lines.extend(["", "### Recorded artifact commands", ""])
+    for row in result["recorded_artifacts"]:
+        lines.append(
+            f"- `{row['id']}`: path `{row.get('path', '-')}`, command `{row.get('reproduction_command', '-')}`"
         )
     lines.extend(["", "## Recorded evidence", "", "| id | status | sha256 | missing items |", "|---|---|---|---|"])
     for row in result["recorded_evidence"]:

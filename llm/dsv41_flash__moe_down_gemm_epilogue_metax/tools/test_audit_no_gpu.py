@@ -33,6 +33,9 @@ class NoGpuAuditTests(unittest.TestCase):
         self.assertIn("No GPU command", result["statement"])
         self.assertIn("docs/status_resume_20261214.md", " ".join(result["scanned_historical_files"]))
         self.assertGreaterEqual(result["historical_count"], 1)
+        self.assertIn("config.toml", result["excluded_metadata_files"])
+        self.assertIn("prompt.md", result["excluded_metadata_files"])
+        self.assertIn("scope check", result["scope_note"])
 
     def test_attempted_command_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

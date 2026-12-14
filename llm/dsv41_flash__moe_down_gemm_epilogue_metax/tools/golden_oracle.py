@@ -372,6 +372,22 @@ def deployed_reducer_contiguous(
     return result
 
 
+def infer_uniform_topk(grouped: dict[int, list[tuple[int, Sequence[float]]]]) -> Optional[int]:
+    """Infer a uniform contiguous 0..k_max-1 topk from the grouped rows."""
+    if not grouped:
+        return None
+    expected: Optional[list[int]] = None
+    for contributions in grouped.values():
+        k_values = sorted(k for k, _ in contributions)
+        if k_values != list(range(len(k_values))):
+            return None
+        if expected is None:
+            expected = k_values
+        elif k_values != expected:
+            return None
+    return len(expected) if expected is not None else None
+
+
 def combine_sorted_rows(
     rows: Iterable[dict],
     scale: float,
@@ -409,6 +425,11 @@ def combine_sorted_rows(
         return []
     if contract == "B" and topk is None:
         raise ContractError("contract B requires an explicit topk for the flattened weights")
+    if contract == "A" and topk is None and topk_weights is not None:
+        inferred = infer_uniform_topk(grouped)
+        if inferred is None:
+            raise ContractError("contract A with topk_weights requires an explicit topk")
+        topk = inferred
     num_tokens = max(grouped) + 1 if grouped else 0
     if contract == "B":
         if topk_weights is None or len(topk_weights) != num_tokens * topk:

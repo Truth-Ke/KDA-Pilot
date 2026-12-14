@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -36,6 +37,53 @@ def write_spec(spec: dict, directory: Path, name: str) -> Path:
     path = directory / name
     path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
+
+
+def make_temp_git_repo(directory: Path) -> tuple[Path, str, str]:
+    repo = directory / "repo"
+    (repo / "python").mkdir(parents=True)
+    content = b"def f():\n    return 1\n"
+    (repo / "python" / "x.py").write_bytes(content)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Verifier Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "python/x.py"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+    commit = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.strip()
+    return repo, commit, hashlib.sha256(content).hexdigest()
+
+
+def single_source_spec(repo: Path, commit: str, digest: str) -> dict:
+    return {
+        "schema": "kda-gate0-citations-v2",
+        "purpose": "verifier missing-worktree regression",
+        "repos": {"mx": str(repo), "pinned_commit": commit, "task": "."},
+        "normalization": "raw bytes",
+        "entries": [
+            {
+                "id": "mx_x",
+                "kind": "source",
+                "repo": "mx",
+                "path": "python/x.py",
+                "pinned_commit": commit,
+                "expected_worktree_sha256": digest,
+                "expected_head_sha256": digest,
+                "expected_pinned_blob_sha256": digest,
+                "recorded_deployment_hash": digest,
+                "recorded_in": [],
+                "reproduction_command": "sha256sum {path}",
+                "anchors": [],
+            }
+        ],
+        "recorded_artifacts": [],
+        "recorded_evidence": [],
+        "provenance_facts": [],
+    }
 
 
 def entry_by_id(spec: dict, entry_id: str) -> dict:
@@ -97,6 +145,23 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             self.assertIsNotNone(dist["found_line"])
             self.assertEqual(dist["classification"], "source-consistent-binary-unverified")
 
+    def test_markdown_records_commands_paths_and_expected_hashes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "manifest.json"
+            md = Path(tmp) / "manifest.md"
+            completed = run_verifier(SPEC, ["--json-out", str(out), "--md-out", str(md)])
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            result = json.loads(out.read_text(encoding="utf-8"))
+            text = md.read_text(encoding="utf-8")
+            self.assertIn("Overall: **PASS**", text)
+            for row in result["rows"]:
+                self.assertIn(row["reproduction_command"], text, row["id"])
+                self.assertIn(row["expected_worktree_sha256"], text, row["id"])
+                self.assertIn(row["expected_pinned_blob_sha256"], text, row["id"])
+            for row in result["recorded_artifacts"]:
+                self.assertIn(row["path"], text, row["id"])
+                self.assertIn(row["reproduction_command"], text, row["id"])
+
     def test_flipped_hash_fails_with_named_entry(self) -> None:
         spec = load_spec()
         entry_by_id(spec, "mx_fused_moe_py")["expected_worktree_sha256"] = "0" * 64
@@ -133,6 +198,51 @@ class Gate0EvidenceVerifierTests(unittest.TestCase):
             completed = run_verifier(write_spec(spec, Path(tmp), "missing_file.json"))
             self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
             self.assertIn("pinned_blob_missing", completed.stdout)
+
+    def test_missing_worktree_file_fails_even_when_pinned_blob_reconstructs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, commit, digest = make_temp_git_repo(Path(tmp))
+            (repo / "python" / "x.py").unlink()
+            spec = single_source_spec(repo, commit, digest)
+            spec_path = write_spec(spec, Path(tmp), "worktree_missing.json")
+            out = Path(tmp) / "result.json"
+            completed = run_verifier(spec_path, ["--json-out", str(out)])
+            self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
+            self.assertNotIn("Traceback", completed.stderr)
+            result = json.loads(out.read_text(encoding="utf-8"))
+            self.assertNotEqual(result["overall"], "PASS")
+            row = result["rows"][0]
+            self.assertTrue(row["current_worktree_missing"])
+            self.assertTrue(row["deployment_reproduced_from_pinned_commit"])
+            self.assertEqual(row["failure_kind"], "worktree_missing")
+            self.assertTrue(any(error.startswith("[worktree_missing]") for error in row["errors"]))
+
+    def test_missing_worktree_file_can_be_allowed_with_a_recorded_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, commit, digest = make_temp_git_repo(Path(tmp))
+            (repo / "python" / "x.py").unlink()
+            spec = single_source_spec(repo, commit, digest)
+            spec["entries"][0]["allow_missing_worktree"] = True
+            spec["entries"][0]["worktree_missing_reason"] = "worktree copy is not task-owned"
+            spec_path = write_spec(spec, Path(tmp), "worktree_missing_allowed.json")
+            out = Path(tmp) / "result.json"
+            completed = run_verifier(spec_path, ["--json-out", str(out)])
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            result = json.loads(out.read_text(encoding="utf-8"))
+            row = result["rows"][0]
+            self.assertTrue(row["worktree_missing_allowed"])
+            self.assertEqual(row["worktree_missing_reason"], "worktree copy is not task-owned")
+
+    def test_allow_missing_worktree_without_reason_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, commit, digest = make_temp_git_repo(Path(tmp))
+            (repo / "python" / "x.py").unlink()
+            spec = single_source_spec(repo, commit, digest)
+            spec["entries"][0]["allow_missing_worktree"] = True
+            spec_path = write_spec(spec, Path(tmp), "worktree_missing_no_reason.json")
+            completed = run_verifier(spec_path)
+            self.assertEqual(completed.returncode, 3, completed.stdout + completed.stderr)
+            self.assertIn("worktree_missing_reason_missing", completed.stdout)
 
     def test_combined_hash_and_anchor_failure_does_not_traceback(self) -> None:
         spec = load_spec()

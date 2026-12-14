@@ -30,8 +30,14 @@ found fail-open paths and dispatch gaps, fixed below.
   booleans); hashes are 64-hex; kernel/export collections are non-empty
   string lists. Null, wrong-typed, or empty required values are `UNKNOWN`.
 - Independent wheel pin: `--expected-wheel-sha256` is required; the record's
-  `expected_wheel_sha256` is advisory. Header, wrapper, and fatbin hashes can
-  be pinned with optional flags.
+  `expected_wheel_sha256` is advisory. The header, wrapper, and fatbin hashes
+  must also be pinned with the corresponding `--expected-*-sha256` flags; a
+  missing pin is `INSUFFICIENT_EVIDENCE`.
+- Scale layouts are matched on whole tokens (a negated `not_per_channel` or
+  `not_1d` fails), and pybind exports must be identifier-shaped combine entry
+  points (`no_combine`/`not_combine` fails). Synthetic/placeholder provenance
+  is rejected unless the explicit test-only `--allow-test-fixtures` flag is
+  passed; a missing `repro.standalone_repro_path` is `INSUFFICIENT_EVIDENCE`.
 - Arch: require a non-empty `instantiated_arches` list with
   `xcore1000`/`c550`; unknown arch tokens are `UNKNOWN`; kernels must match a
   strict `Mck_*combine*` pattern and must not be header symbols or
@@ -63,6 +69,28 @@ found fail-open paths and dispatch gaps, fixed below.
 - the verified shape set (`N=5120`, `K=288`, `E=384`, `topk=6`);
 - workspace size/alignment/lifetime sufficiency;
 - header/wrapper/fatbin hash skew.
+
+## Current-fixture recipe (test-only schema evidence)
+
+The current deployment fixture is a schema record compiled from the Gate 0
+probe, not an independent current-wheel confirmation. The exact recipe is:
+
+```bash
+python3 tools/classify_vendor_surface.py \
+  --fixture tools/fixtures/vendor_surface_current.json \
+  --allow-test-fixtures \
+  --expected-wheel-sha256 35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf \
+  --expected-header-sha256 6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce \
+  --expected-wrapper-sha256 772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847 \
+  --expected-fatbin-sha256 1111111111111111111111111111111111111111111111111111111111111111
+```
+
+This returns `overall: SURFACE_INCOMPLETE` and exit 2 with all five reasons.
+The same command without `--allow-test-fixtures` returns
+`INSUFFICIENT_EVIDENCE` with the synthetic-provenance reason, which is the
+fail-closed default for a non-real record. The `111...` fatbin pin is a
+fixture-derived placeholder, not a recorded fatbin hash; a GO under
+`--allow-test-fixtures` is not evidence.
 
 ## Residual limitations
 

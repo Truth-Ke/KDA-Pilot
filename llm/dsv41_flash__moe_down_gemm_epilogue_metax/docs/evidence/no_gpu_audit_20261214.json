@@ -1,5 +1,11 @@
 {
   "attempted_count": 0,
+  "excluded_metadata_files": [
+    "config.toml",
+    "task.yaml",
+    "prompt.md",
+    "launch.sh"
+  ],
   "historical_count": 5,
   "hits": [
     {
@@ -174,6 +180,7 @@
     "/home/tk/work_new/data/KDA-Pilot-worktrees/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677/llm/dsv41_flash__moe_down_gemm_epilogue_metax/docs/workloads.md"
   ],
   "schema": "kda-no-gpu-audit-v2",
+  "scope_note": "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: the listed docs, split into quoted, statement, and historical hits. config.toml, task.yaml, prompt.md, and launch scripts (none exists) are task metadata, not artifacts executed in this run; they are excluded and listed in excluded_metadata_files. prompt.md states the CPU-only policy, which is a constraint, not an action. This is a scope check, not a package-wide proof.",
   "statement": "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). No GPU slot was requested or used in Gate 1A. Prose mentions that are not quotations are counted as statements; the pre-Gate-1A status log is counted as historical context. This is a scope check, not a package-wide proof.",
   "statement_count": 7
 }

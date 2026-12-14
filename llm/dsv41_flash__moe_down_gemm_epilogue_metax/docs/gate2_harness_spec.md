@@ -67,6 +67,7 @@ the coordinator assigns a single-GPU operator slot.
 | NaN/Inf policy | out-of-contract inputs are documented; no silent NaN propagation into the deployed path |
 | Sentinel rows | for Arm B (candidate combine), `token_id == -1` / padded rows contribute nothing and changing sentinel values leaves the output unchanged; for Arm A (deployed reducer), filtered slots must be zero in `C` because the reducer sums all `topk` slots |
 | Route order | ascending `k` accumulation for exact mode; a descending or tile-order result is rejected |
+| Route permutations | for the same per-token contribution set, permuting the input route rows (and the sorted row order) must produce bit-identical per-token outputs; the oracle `combine_sorted_rows` is the reference. A tile-order-dependent result is rejected |
 | Scale point | `routed_scaling_factor=1.5` applied once, after the k-sum, before the single bf16 cast |
 | Weight point | contract A rejects non-unit `topk_weights`; contract B applies them exactly once; a double weight is rejected |
 | Per-channel scales | the vendor's B-scale layout matches the deployed per-channel int4 checkpoint (`group_size=null`) |

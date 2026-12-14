@@ -274,6 +274,25 @@ class ReducerTests(unittest.TestCase):
             oracle.combine_sorted_rows(shuffled, 1.5, "exact", topk=3),
         )
 
+    def test_route_row_permutation_is_invariant(self) -> None:
+        rows = [
+            {"token": 0, "k": 0, "values": [2.0 ** 24]},
+            {"token": 0, "k": 1, "values": [-(2.0 ** 24)]},
+            {"token": 0, "k": 2, "values": [1.0]},
+        ]
+        ascending = oracle.combine_sorted_rows(rows, 1.0, "exact", topk=3)
+        shuffled = [rows[0], rows[2], rows[1]]
+        self.assertEqual(ascending, oracle.combine_sorted_rows(shuffled, 1.0, "exact", topk=3))
+
+        # Negative control: an implementation that accumulates in input order
+        # (instead of sorting by k) loses the 1.0 before the cancellation.
+        accumulator = 0.0
+        for row in shuffled:
+            contribution = oracle.bf16_bits_to_float(oracle.bf16_rne_bits(row["values"][0]))
+            accumulator = oracle.f32_add(accumulator, contribution)
+        input_order = [oracle.bf16_rne_bits(oracle.f32_mul(accumulator, 1.0))]
+        self.assertNotEqual(ascending, input_order)
+
     def test_strided_buffer_matches_contiguous(self) -> None:
         width, topk, num_tokens = 2, 3, 2
         contiguous = [1.0, 2.0, 0.5, 0.25, 0.25, 0.5, 2.0, 1.0, 0.5, 0.5, 0.25, 0.25]
@@ -319,6 +338,23 @@ class ReducerTests(unittest.TestCase):
         rows = [{"token": 0, "k": k, "values": [1.0]} for k in range(2)]
         with self.assertRaises(oracle.ContractError):
             oracle.combine_sorted_rows(rows, 1.5, "exact", topk=2, topk_weights=[1.0, 0.5])
+
+    def test_sorted_rows_contract_a_infers_contiguous_topk_with_weights(self) -> None:
+        rows = [
+            {"token": 0, "k": 0, "values": [1.0]},
+            {"token": 0, "k": 1, "values": [2.0]},
+        ]
+        explicit = oracle.combine_sorted_rows(rows, 1.5, "exact", topk=2, topk_weights=[1.0, 1.0])
+        inferred = oracle.combine_sorted_rows(rows, 1.5, "exact", topk_weights=[1.0, 1.0])
+        self.assertEqual(explicit, inferred)
+
+    def test_sorted_rows_contract_a_ambiguous_topk_with_weights_raises_contract_error(self) -> None:
+        rows = [
+            {"token": 0, "k": 0, "values": [1.0]},
+            {"token": 0, "k": 2, "values": [2.0]},
+        ]
+        with self.assertRaises(oracle.ContractError):
+            oracle.combine_sorted_rows(rows, 1.5, "exact", topk_weights=[1.0, 1.0, 1.0])
 
     def test_sorted_rows_contract_b_requires_exact_flattened_length(self) -> None:
         rows = [{"token": 0, "k": k, "values": [1.0]} for k in range(2)]

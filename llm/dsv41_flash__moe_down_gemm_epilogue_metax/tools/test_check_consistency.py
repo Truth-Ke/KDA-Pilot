@@ -72,6 +72,32 @@ class ConsistencyCheckerTests(unittest.TestCase):
         errors = checker.check_docs(docs, TASK_ROOT)
         self.assertTrue(any("M*topk*N*4" in error for error in errors), errors)
 
+    def test_stale_vendor_graph_capture_sentence_fails(self) -> None:
+        docs = copy.deepcopy(self.docs)
+        docs["docs/vendor_request_moe_down_gemm_epilogue.md"] += (
+            "\n2. Graph capture + 10 replays: bitwise stable (or reject for graph capture).\n"
+        )
+        errors = checker.check_docs(docs, TASK_ROOT)
+        self.assertTrue(any("blanket bitwise" in error for error in errors), errors)
+
+    def test_unqualified_measured_vendor_claim_fails(self) -> None:
+        docs = copy.deepcopy(self.docs)
+        docs["docs/vendor_request_moe_down_gemm_epilogue.md"] += "\n| 2,539 | 15,234 | 182.0 MB (measured 1.17 %) |\n"
+        errors = checker.check_docs(docs, TASK_ROOT)
+        self.assertTrue(any("(measured" in error for error in errors), errors)
+
+    def test_clause_level_negation_does_not_mask_a_false_claim(self) -> None:
+        docs = copy.deepcopy(self.docs)
+        docs["docs/gap0.md"] += "\nNo C550 combine exists; however a C550 per-channel combine is available.\n"
+        errors = checker.check_docs(docs, TASK_ROOT)
+        self.assertTrue(any("false or unqualified claim" in error for error in errors), errors)
+
+    def test_evidence_audit_docs_are_placeholder_scanned(self) -> None:
+        docs = copy.deepcopy(self.docs)
+        docs["docs/evidence/final_blocked_vendor_audit.md"] += "\nTBD\n"
+        errors = checker.check_docs(docs, TASK_ROOT)
+        self.assertTrue(any("placeholder" in error for error in errors), errors)
+
     def test_missing_artifact_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -4,8 +4,11 @@
 The audit scans the executable artifacts created in this run and the documents
 that may quote historical commands. A hit in an executable artifact is an
 attempted action and fails the audit. A hit in a document is classified as a
-quotation (the task's process and status logs quote historical commands and
-procedures). This is a scope check, not a security sandbox.
+quotation (fenced or backticked), a statement (prose), or historical context
+(an explicitly listed pre-Gate-1A log). Task metadata files (config.toml,
+task.yaml, prompt.md, launch scripts) are excluded and recorded in
+excluded_metadata_files; they are constraints, not run artifacts. This is a
+scope check, not a security sandbox.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ COMPILED = [(pattern, re.compile(pattern)) for pattern in PATTERNS]
 
 DEFAULT_EXEC_GLOBS = ["tools/*.py", "bench/*.json", "tools/fixtures/*.json"]
 EXCLUDED_EXEC = {"tools/audit_no_gpu.py", "tools/test_audit_no_gpu.py"}
+EXCLUDED_METADATA_FILES = ["config.toml", "task.yaml", "prompt.md", "launch.sh"]
 DEFAULT_DOC_FILES = [
     "docs/process.md",
     "docs/gap0.md",
@@ -125,6 +129,15 @@ def main(argv: list[str] | None = None) -> int:
         "statement_count": len(statements),
         "historical_count": len(historical),
         "overall": "PASS" if not attempted else "FAIL",
+        "excluded_metadata_files": EXCLUDED_METADATA_FILES,
+        "scope_note": (
+            "Executable scan: tools/*.py, bench/*.json, tools/fixtures/*.json. Document scan: the "
+            "listed docs, split into quoted, statement, and historical hits. config.toml, task.yaml, "
+            "prompt.md, and launch scripts (none exists) are task metadata, not artifacts executed "
+            "in this run; they are excluded and listed in excluded_metadata_files. prompt.md states "
+            "the CPU-only policy, which is a constraint, not an action. This is a scope check, not a "
+            "package-wide proof."
+        ),
         "statement": (
             "No GPU command, service action, docker exec, or signal action was attempted in Gate 1A (this run). "
             "No GPU slot was requested or used in Gate 1A. Prose mentions that are not quotations are counted as "

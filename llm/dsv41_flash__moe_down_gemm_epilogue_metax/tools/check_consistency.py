@@ -28,6 +28,9 @@ DOC_FILES = [
     "docs/process.md",
     "docs/status_resume_20261214.md",
     "docs/evidence/probe_summary_49477_20261214.md",
+    "docs/evidence/final_blocked_vendor_audit.md",
+    "docs/evidence/classifier_dispatch_audit.md",
+    "docs/evidence/oracle_contract_audit.md",
 ]
 
 REQUIRED_ARTIFACTS = [
@@ -65,6 +68,7 @@ FALSE_CLAIM_PATTERNS = [
     r"(?i)write\s+a\s+hand-written\s+cuda",
 ]
 NEGATION = re.compile(r"(?i)\b(no|not|never|absent|blocked|reject|forbidden|cannot|does not|isn't|without|stop)\b")
+CLAUSE_SPLIT = re.compile(r";\s*|(?<=[.!?])\s+")
 # The process log quotes the placeholder and false-claim patterns it checks, so
 # its own occurrence of a pattern is a record, not an unfilled placeholder.
 PLACEHOLDER_QUOTING_DOCS = {"docs/process.md"}
@@ -100,11 +104,19 @@ def check_docs(docs: dict[str, str], root: Path) -> list[str]:
                 errors.append(f"{relative}: the exact 'no usable C500/C550 ...' wording is missing")
 
     vendor = normalized.get("docs/vendor_request_moe_down_gemm_epilogue.md", "")
+    vendor_raw = docs.get("docs/vendor_request_moe_down_gemm_epilogue.md", "")
     for value in ("176", "2539", "8368", "16384", "topk=6", "n=5120", "k=288", "bf16_rne", "topk_weights", "comm_overlap c7"):
         if value not in vendor:
             errors.append(f"vendor request: missing {value!r}")
     if "mul_routed_weight=true" not in vendor:
         errors.append("vendor request: contract A weight point is missing")
+    for value in ("fast-staged", "fast-atomic", "max_abs_diff == 0", "at-most-one-ULP", "reported external"):
+        if value not in vendor_raw:
+            errors.append(f"vendor request: missing mode-specific acceptance or qualification {value!r}")
+    if "bitwise stable (or reject for graph capture)" in re.sub(r"\s+", " ", vendor_raw):
+        errors.append("vendor request: the stale blanket bitwise graph-capture sentence is present")
+    if "(measured" in vendor_raw:
+        errors.append("vendor request: an unqualified '(measured' claim is present")
 
     gate2 = docs.get("docs/gate2_harness_spec.md", "")
     for value in ("M*topk*N*4", "312.0 MB", "at least 0.9", "at least 0.5", "1.012x", "887c31e6276f68a1e3af45a97959aadeb84ed0e9172fad959a986cc2278976c4"):
@@ -162,10 +174,13 @@ def check_docs(docs: dict[str, str], root: Path) -> list[str]:
         errors.append("gap0: the fast-atomic graph-capture rule is missing")
 
     for relative, text in docs.items():
-        for line in text.splitlines():
-            for pattern in FALSE_CLAIM_PATTERNS:
-                if re.search(pattern, line) and not NEGATION.search(line):
-                    errors.append(f"{relative}: false or unqualified claim: {line.strip()[:160]}")
+        for line_number, line in enumerate(text.splitlines(), start=1):
+            for clause in CLAUSE_SPLIT.split(line):
+                if not clause.strip():
+                    continue
+                for pattern in FALSE_CLAIM_PATTERNS:
+                    if re.search(pattern, clause) and not NEGATION.search(clause):
+                        errors.append(f"{relative}:{line_number}: false or unqualified claim: {clause.strip()[:160]}")
 
     for relative in REQUIRED_ARTIFACTS:
         if not (root / relative).is_file():
