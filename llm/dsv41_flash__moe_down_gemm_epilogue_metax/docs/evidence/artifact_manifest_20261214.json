@@ -4,36 +4,36 @@
   "branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
   "cited_audit_logs": [
     {
-      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "note": "raw Codex log retained for provenance; untracked by policy, hashed here",
       "path": ".humanize/kernel-agent/codex_analysis_v1.log",
       "sha256": "a4350c0d0010105530adb6f32e3b9d4007bcbcde68feec32b84b228098370e3a",
       "size": 23429,
       "tracked": false
     },
     {
-      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "note": "raw Codex log retained for provenance; untracked by policy, hashed here",
       "path": ".humanize/kernel-agent/codex_classifier_audit.log",
       "sha256": "f36295db1359a0890b9ec46c94d9e6c0fff0d60eb9bc3ec1dfebe3fef7aafd7d",
       "size": 15234,
       "tracked": false
     },
     {
-      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "note": "raw Codex log retained for provenance; untracked by policy, hashed here",
       "path": ".humanize/kernel-agent/codex_final_audit.log",
       "sha256": "891d1ed2dcb74286534fdf973379556fa81959f770d2fdb7eea43db40d36e04b",
       "size": 11322,
       "tracked": false
     },
     {
-      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "note": "raw Codex log retained for provenance; untracked by policy, hashed here",
       "path": ".humanize/kernel-agent/codex_oracle_audit.log",
       "sha256": "ad3c9b3043018a1a0b745bcb297d41ebe016c6140ddc67014b2b160de596769e",
       "size": 18652,
       "tracked": false
     }
   ],
-  "content_sha256": "a5cf6fe97c2f9ddad807c7a0afd0e81bea7d0c3256429112c628ca2d76d83356",
-  "current_head": "1a6f9e20770d6d5a4adee754b9b9acb3994dd582",
+  "content_sha256": "014f467d7384f140831ae90df1e7a02c19e7b0e52391390b39f246fa6b1f787d",
+  "current_head": "dd5a93b33cd5814d50b8c557e272baa33c789cfd",
   "files": [
     {
       "path": "bench/workloads.json",
@@ -167,8 +167,8 @@
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "485d43c3bbdbaa1ed324f044f39e5450965e6c7308f2e690f6a08335e91f1fa7",
-      "size": 5830
+      "sha256": "3368d3d48d539a38fa7e354738191e3a7aa1f52d2022e61136132fca5d671cbd",
+      "size": 5801
     },
     {
       "path": "tools/check_consistency.py",
@@ -276,7 +276,7 @@
       "size": 35623
     }
   ],
-  "generated_at": "2026-12-14T09:33:08.589353+00:00",
+  "generated_at": "2026-12-14T09:33:30.326575+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -302,7 +302,7 @@
   },
   "mode": "cpu_only_gate1a",
   "schema": "kda-artifact-manifest-v1",
-  "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex audit logs cited by the evidence docs. .humanize/ round state and ephemeral caches are excluded.",
+  "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex logs retained for provenance. .humanize/ round state and ephemeral caches are excluded.",
   "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* values are reported external provenance, not Gate 1A measurements.",
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
   "worktree_status": []
