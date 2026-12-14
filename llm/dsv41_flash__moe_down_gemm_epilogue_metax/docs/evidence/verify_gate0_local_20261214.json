@@ -1,0 +1,401 @@
+{
+  "errors": [],
+  "exit_code": 0,
+  "generated_at": "2026-12-14T07:58:25.434608+00:00",
+  "limitations": [
+    "CPU-only local check; no GPU, service, or vendor contact.",
+    "The deployment binary is not present locally; its claims are checked only against the recorded probe summary.",
+    "A hash match does not prove that a callable kernel exists in the deployment wheel."
+  ],
+  "normalization": "Per line: strip trailing whitespace. Drop leading and trailing blank lines. Join with a single newline. Hash the UTF-8 bytes with SHA-256.",
+  "overall": "PASS",
+  "provenance": [
+    {
+      "actual_head": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+      "expected_head": "a5817cbea75f11e59446c912f2d70145ad81a9af",
+      "id": "mx_head",
+      "status": "match"
+    },
+    {
+      "absent_commit": "28d5782",
+      "absent_commit_present": false,
+      "actual_head": "e83f730a158a5432000488d19d77b23d22df6803",
+      "expected_head": "e83f730a158a5432000488d19d77b23d22df6803",
+      "id": "mcoplib_head",
+      "status": "match"
+    },
+    {
+      "actual_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
+      "actual_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+      "expected_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
+      "expected_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+      "id": "task_branch",
+      "status": "match"
+    }
+  ],
+  "recorded": [
+    {
+      "expect_contains": [
+        "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+        "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+        "55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4",
+        "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
+        "mctlassExMaskedGroupGemmCombine",
+        "GemmMaskedGroupedCombine",
+        "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
+        "Mck_int8_masked_group_gemm_"
+      ],
+      "id": "deploy_probe_49477",
+      "kind": "recorded",
+      "locally_verifiable": false,
+      "missing_items": [],
+      "path": "docs/evidence/probe_summary_49477_20261214.md",
+      "sha256": "8c4c3e67429912efdc1e4ad3c8da9831163176ad246f1bcc0c1210817ea6945e",
+      "status": "recorded_match"
+    },
+    {
+      "expect_contains": [
+        "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+        "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+        "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+        "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+        "no xcore1000/C550 combine kernel",
+        "per-channel"
+      ],
+      "id": "gap0_deployment_claims",
+      "kind": "recorded",
+      "locally_verifiable": false,
+      "missing_items": [],
+      "path": "docs/gap0.md",
+      "sha256": "37cc21c3df55bf6215071ec7f98e15f509a24952b6489f6804a6335c74bf8ae6",
+      "status": "recorded_match"
+    },
+    {
+      "expect_contains": [
+        "RE-OPENED",
+        "conditional NO-GO",
+        "C500/C550",
+        "comm C7"
+      ],
+      "id": "handoff_status",
+      "kind": "recorded",
+      "locally_verifiable": false,
+      "missing_items": [],
+      "path": "docs/handoff.md",
+      "sha256": "b2dded5efdd57cdb34cd19b8f992d1f1f4d6a3b4a44684933923dbcb4536accc",
+      "status": "recorded_match"
+    }
+  ],
+  "rows": [
+    {
+      "actual_head_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "actual_worktree_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "anchors": [
+        {
+          "found": true,
+          "id": "fusion_flag",
+          "line": 697,
+          "snippet": "    use_fused_moe_sum_all_reduce = (",
+          "snippet_sha256": "c9b63863012cebadfaadaf11baff0250a077b67a46d5e7910142640db9fcab80",
+          "text": "use_fused_moe_sum_all_reduce = ("
+        },
+        {
+          "found": true,
+          "id": "flag_gate",
+          "line": 698,
+          "snippet": "        get_exec().moe.enable_fused_moe_sum_all_reduce",
+          "snippet_sha256": "453d9fe7f8c14f0c08bb784f9f39320d015d58f9cdbdb0f3b5045e8ec2dd1baa",
+          "text": "get_exec().moe.enable_fused_moe_sum_all_reduce"
+        },
+        {
+          "found": true,
+          "id": "mul_routed_weight",
+          "line": 1154,
+          "snippet": "        not apply_router_weight_on_input and not no_combine,",
+          "snippet_sha256": "3bdddcee686240a674e4933b8e3073b1536e8d01bec9e1a3da27ae1a3e02416c",
+          "text": "not apply_router_weight_on_input and not no_combine"
+        },
+        {
+          "found": true,
+          "id": "reduce_call",
+          "line": 1217,
+          "snippet": "                moe_sum_reduce(",
+          "snippet_sha256": "a24d34adcbfb8e18ca4a1b9b01ae160518546b8d8b08f20ea000ec75cb52b2da",
+          "text": "moe_sum_reduce("
+        }
+      ],
+      "expected_head_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "expected_worktree_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_fused_moe_py",
+      "kind": "source",
+      "path": "python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
+      "actual_worktree_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "anchors": [
+        {
+          "found": true,
+          "id": "dead_guard",
+          "line": 857,
+          "snippet": "    mctlass_output_supported = (",
+          "snippet_sha256": "4d22c5032178c9440fd32b35278aa7dd9e39ea53d0a177c0f70f981a17379f53",
+          "text": "mctlass_output_supported = ("
+        },
+        {
+          "found": true,
+          "id": "w4a8_branch",
+          "line": 1022,
+          "snippet": "        elif use_int4_w4a8:",
+          "snippet_sha256": "d8ea726fe0d2e4305859f228eeae7468c582c57fdfe14e240c15da1ea24d8a83",
+          "text": "elif use_int4_w4a8:"
+        },
+        {
+          "found": true,
+          "id": "kernel_key_param",
+          "line": 853,
+          "snippet": "    kernel_key: str = \"\",",
+          "snippet_sha256": "f8fb3b674ddde08a4a9c08fe480b2850cbbaa19fb3b9372c36d8f027f2fbe21b",
+          "text": "kernel_key: str = \"\""
+        },
+        {
+          "found": true,
+          "id": "kernel_key_pass",
+          "line": 1044,
+          "snippet": "                kernel_key=kernel_key,",
+          "snippet_sha256": "1268af53160e14a499c9d7c7091f4edbde9c35062520b09c11ee8306735adc68",
+          "text": "kernel_key=kernel_key"
+        }
+      ],
+      "expected_head_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
+      "expected_worktree_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "git_status_exit": 0,
+      "git_status_short": [
+        "M  python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py"
+      ],
+      "head_skew": true,
+      "id": "mx_fused_moe_triton_kernels_py",
+      "kind": "source",
+      "path": "python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py",
+      "provenance_exception": "The deployment hash matches the dirty worktree, which carries a staged two-line kernel_key patch; HEAD at a5817cbe differs.",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "actual_worktree_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "anchors": [
+        {
+          "found": true,
+          "id": "flag_field",
+          "line": 774,
+          "snippet": "    enable_fused_moe_sum_all_reduce: A[",
+          "snippet_sha256": "dcc23810cff68804dd4f429cc3fb78d204ab26719e173bd0648d45019e660833",
+          "text": "enable_fused_moe_sum_all_reduce: A["
+        },
+        {
+          "found": true,
+          "id": "flag_default",
+          "line": 777,
+          "snippet": "    ] = False",
+          "snippet_sha256": "b9a51a4d2dcacb35ed6237e284edfb74bcb6fadda429b82570e908bdefb8e4f7",
+          "text": "] = False"
+        }
+      ],
+      "expected_head_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "expected_worktree_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_exec_fields_py",
+      "kind": "source",
+      "path": "python/sglang/srt/arg_groups/fields/exec_.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "actual_worktree_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "anchors": [
+        {
+          "found": true,
+          "id": "finalize_helper",
+          "line": 146,
+          "snippet": "    maybe_fuse_routed_scale_and_shared_add,",
+          "snippet_sha256": "cfddf3558ff809b43257f788aba7d5aba5cbbfd94bf6c6236d980577246b00c5",
+          "text": "maybe_fuse_routed_scale_and_shared_add"
+        },
+        {
+          "found": true,
+          "id": "scaling_factor",
+          "line": 756,
+          "snippet": "            routed_scaling_factor=self.routed_scaling_factor,",
+          "snippet_sha256": "7f9e35f8c20175a3b82b396f69ff30eba512357e9899303419ebb7f1679988ab",
+          "text": "routed_scaling_factor=self.routed_scaling_factor"
+        }
+      ],
+      "expected_head_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "expected_worktree_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_deepseek_v2_py",
+      "kind": "source",
+      "path": "python/sglang/srt/models/deepseek_v2.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "actual_worktree_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "anchors": [
+        {
+          "found": true,
+          "id": "runner_config",
+          "line": 38,
+          "snippet": "class MoeRunnerConfig:",
+          "snippet_sha256": "1638d8204fbbe9de06fc0f153723e9a07df95ee32817e527542b9b9828cfc214",
+          "text": "class MoeRunnerConfig"
+        }
+      ],
+      "expected_head_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "expected_worktree_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_moe_runner_base_py",
+      "kind": "source",
+      "path": "python/sglang/srt/layers/moe/moe_runner/base.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "actual_worktree_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "anchors": [
+        {
+          "found": true,
+          "id": "fused_moe_class",
+          "line": 294,
+          "snippet": "class FusedMoE(torch.nn.Module):",
+          "snippet_sha256": "fa1500b0ae4c872b1a2c5a10fd0763c916f2d2cf7ff019e1f95b704974709f46",
+          "text": "class FusedMoE(torch.nn.Module)"
+        },
+        {
+          "found": true,
+          "id": "runner_config",
+          "line": 164,
+          "snippet": "    moe_runner_config: MoeRunnerConfig,",
+          "snippet_sha256": "2c41befbaad4349f3e9f60fe9f077e97d7a1f9dbf3d873da0e368958734f8bd2",
+          "text": "moe_runner_config: MoeRunnerConfig"
+        }
+      ],
+      "expected_head_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "expected_worktree_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_fused_moe_layer_py",
+      "kind": "source",
+      "path": "python/sglang/srt/layers/moe/fused_moe_triton/layer.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "actual_worktree_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "anchors": [
+        {
+          "found": true,
+          "id": "moe_backend_choices",
+          "line": 131,
+          "snippet": "    add_moe_runner_backend_choices,",
+          "snippet_sha256": "6cd9fd406bddbbd822c9340f5252ac65b62ef80c8a3785b478595ecf3431fb84",
+          "text": "add_moe_runner_backend_choices"
+        }
+      ],
+      "expected_head_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "expected_worktree_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_server_args_py",
+      "kind": "source",
+      "path": "python/sglang/srt/server_args.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "actual_worktree_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "anchors": [
+        {
+          "found": true,
+          "id": "scaling_factor_default",
+          "line": 89,
+          "snippet": "    routed_scaling_factor: float = 1.5",
+          "snippet_sha256": "d70bb50b2eb65dd10ebc5b0b04a02e9b62d1756ecb61e3cc26e0c85cb5ac29c5",
+          "text": "routed_scaling_factor: float = 1.5"
+        }
+      ],
+      "expected_head_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "expected_worktree_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mx_deepseek_v4_config_py",
+      "kind": "source",
+      "path": "python/sglang/srt/configs/deepseek_v4.py",
+      "repo": "/home/tk/work_new/metax_sglang",
+      "status": "match"
+    },
+    {
+      "actual_head_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "actual_worktree_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "anchors": [
+        {
+          "found": true,
+          "id": "kernel_symbol",
+          "line": 72,
+          "snippet": "__global__ void moe_sum_reduce_kernel(",
+          "snippet_sha256": "61e5a5fc99df26ce77e4081fa8c88ea4540c41de54d292e3288484d0b5fd415b",
+          "text": "moe_sum_reduce_kernel("
+        },
+        {
+          "found": true,
+          "id": "scale_after_sum",
+          "line": 117,
+          "snippet": "    a0 *= scale; a1 *= scale; a2 *= scale; a3 *= scale;",
+          "snippet_sha256": "b992f43f482c833a895df873bd16699bb5add834094b37a04a756a22c2512a44",
+          "text": "a0 *= scale;"
+        },
+        {
+          "found": true,
+          "id": "single_cast",
+          "line": 123,
+          "snippet": "    out0.nv_bf16[0] = __float2bfloat16_rn(a0);",
+          "snippet_sha256": "e571e12d78a214ec029b4ac754cd5022dc8c5d41ea46c33b75f2805a2590310a",
+          "text": "__float2bfloat16_rn"
+        }
+      ],
+      "expected_head_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "expected_worktree_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "git_status_exit": 0,
+      "git_status_short": [],
+      "head_skew": false,
+      "id": "mcoplib_moe_sum_reduce_cu",
+      "kind": "source",
+      "path": "op/sglang/csrc/moe/moe_sum_reduce.cu",
+      "provenance_exception": "The local source is release mcoplib_0.4.15 at commit e83f730; the deployment dist-info is 0.4.15+g28d5782 and commit 28d5782 is absent from the local repository, so the source is source-consistent but binary-unverified.",
+      "repo": "/home/tk/work_new/mcoplib-0.4.15",
+      "status": "match"
+    }
+  ],
+  "schema": "kda-gate0-verification-v1",
+  "spec": "tools/gate0_citations.json"
+}

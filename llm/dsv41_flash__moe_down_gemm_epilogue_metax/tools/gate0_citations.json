@@ -1,0 +1,185 @@
+{
+  "schema": "kda-gate0-citations-v1",
+  "purpose": "Re-verify the Gate 0 deployment citations against the local MetaX source trees and the recorded deployment evidence. This spec is CPU-only and never touches a GPU or a service.",
+  "repos": {
+    "mx": "/home/tk/work_new/metax_sglang",
+    "mcoplib": "/home/tk/work_new/mcoplib-0.4.15",
+    "task": "."
+  },
+  "normalization": "Per line: strip trailing whitespace. Drop leading and trailing blank lines. Join with a single newline. Hash the UTF-8 bytes with SHA-256.",
+  "entries": [
+    {
+      "id": "mx_fused_moe_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/layers/moe/moe_runner/triton_utils/fused_moe.py",
+      "expected_worktree_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "expected_head_sha256": "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+      "anchors": [
+        {"id": "fusion_flag", "text": "use_fused_moe_sum_all_reduce = ("},
+        {"id": "flag_gate", "text": "get_exec().moe.enable_fused_moe_sum_all_reduce"},
+        {"id": "mul_routed_weight", "text": "not apply_router_weight_on_input and not no_combine"},
+        {"id": "reduce_call", "text": "moe_sum_reduce("}
+      ]
+    },
+    {
+      "id": "mx_fused_moe_triton_kernels_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/kernels/ops/moe/fused_moe_triton_kernels.py",
+      "expected_worktree_sha256": "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+      "expected_head_sha256": "e10aa7a44b6e9e561dfd8d023826e2d901cb98dbc47c0ca7cb0e103b6b0c5e65",
+      "provenance_exception": "The deployment hash matches the dirty worktree, which carries a staged two-line kernel_key patch; HEAD at a5817cbe differs.",
+      "anchors": [
+        {"id": "dead_guard", "text": "mctlass_output_supported = ("},
+        {"id": "w4a8_branch", "text": "elif use_int4_w4a8:"},
+        {"id": "kernel_key_param", "text": "kernel_key: str = \"\""},
+        {"id": "kernel_key_pass", "text": "kernel_key=kernel_key"}
+      ]
+    },
+    {
+      "id": "mx_exec_fields_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/arg_groups/fields/exec_.py",
+      "expected_worktree_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "expected_head_sha256": "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+      "anchors": [
+        {"id": "flag_field", "text": "enable_fused_moe_sum_all_reduce: A["},
+        {"id": "flag_default", "text": "] = False", "after": "enable_fused_moe_sum_all_reduce: A[", "max_distance": 5}
+      ]
+    },
+    {
+      "id": "mx_deepseek_v2_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/models/deepseek_v2.py",
+      "expected_worktree_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "expected_head_sha256": "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+      "anchors": [
+        {"id": "finalize_helper", "text": "maybe_fuse_routed_scale_and_shared_add"},
+        {"id": "scaling_factor", "text": "routed_scaling_factor=self.routed_scaling_factor"}
+      ]
+    },
+    {
+      "id": "mx_moe_runner_base_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/layers/moe/moe_runner/base.py",
+      "expected_worktree_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "expected_head_sha256": "200a97cb92dff7853dd4befb954e57fdde0c78313892a6473cccb420b366d3b7",
+      "anchors": [
+        {"id": "runner_config", "text": "class MoeRunnerConfig"}
+      ]
+    },
+    {
+      "id": "mx_fused_moe_layer_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/layers/moe/fused_moe_triton/layer.py",
+      "expected_worktree_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "expected_head_sha256": "bd993c4f9c6c808cbfaa4f49aac8c5c6e82bae441d09ffa58f9347f287d2e54b",
+      "anchors": [
+        {"id": "fused_moe_class", "text": "class FusedMoE(torch.nn.Module)"},
+        {"id": "runner_config", "text": "moe_runner_config: MoeRunnerConfig"}
+      ]
+    },
+    {
+      "id": "mx_server_args_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/server_args.py",
+      "expected_worktree_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "expected_head_sha256": "96a1a494f05da505cf0109c32c0f03dddd43f350e1e034e6741751d3a5a97ce8",
+      "anchors": [
+        {"id": "moe_backend_choices", "text": "add_moe_runner_backend_choices"}
+      ]
+    },
+    {
+      "id": "mx_deepseek_v4_config_py",
+      "kind": "source",
+      "repo": "mx",
+      "path": "python/sglang/srt/configs/deepseek_v4.py",
+      "expected_worktree_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "expected_head_sha256": "d512c0f2499c082db5466b7ac47786d74213303871824b32e06e52599a0859d1",
+      "anchors": [
+        {"id": "scaling_factor_default", "text": "routed_scaling_factor: float = 1.5"}
+      ]
+    },
+    {
+      "id": "mcoplib_moe_sum_reduce_cu",
+      "kind": "source",
+      "repo": "mcoplib",
+      "path": "op/sglang/csrc/moe/moe_sum_reduce.cu",
+      "expected_worktree_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "expected_head_sha256": "7abcb8092924e90735dd9743ca279f95baa26506cc72baedd402c93b3b58ce8f",
+      "provenance_exception": "The local source is release mcoplib_0.4.15 at commit e83f730; the deployment dist-info is 0.4.15+g28d5782 and commit 28d5782 is absent from the local repository, so the source is source-consistent but binary-unverified.",
+      "anchors": [
+        {"id": "kernel_symbol", "text": "moe_sum_reduce_kernel("},
+        {"id": "scale_after_sum", "text": "a0 *= scale;"},
+        {"id": "single_cast", "text": "__float2bfloat16_rn", "after": "a0 *= scale;", "max_distance": 20}
+      ]
+    }
+  ],
+  "recorded_evidence": [
+    {
+      "id": "deploy_probe_49477",
+      "kind": "recorded",
+      "path": "docs/evidence/probe_summary_49477_20261214.md",
+      "expect_contains": [
+        "35bb2c972540e33bdd60afdee9715ca78c0b2442b70a9411333f0052e2985aaf",
+        "6809b894129aab2d423a81134c419bb60078a329edcd43e2b2e4b3f6f6af17ce",
+        "55043afba3265bfffd5306477a7d99bb981fc5f37e196735ecc98304f2d93fb4",
+        "772bb7e55f09f345d5615c68c77f7305c676f6c8fe93792efae27921ddda6847",
+        "mctlassExMaskedGroupGemmCombine",
+        "GemmMaskedGroupedCombine",
+        "Mck_mctlass_c600u_fp4bf16_blockwise_masked_group_gemm_combine_tn_bsall_wave2_256t_topk",
+        "Mck_int8_masked_group_gemm_"
+      ]
+    },
+    {
+      "id": "gap0_deployment_claims",
+      "kind": "recorded",
+      "path": "docs/gap0.md",
+      "expect_contains": [
+        "09cbd6660a68472cdcd084a0c976f8bb6d4a91a5f21819139fdaa9a7e1d68375",
+        "528dd238763a71d2205792f18a63ceb671c5e3e167b64d30796d15cd90c944cf",
+        "85bb41566ee52e6432aa43c8a9c14dd1c1c541de6da3f496eb68db1dbe02f9fa",
+        "8d8cac255d8fbf9433a4f5d276c81f11f561dfe85c8b7bc7630d20e97fc0aaee",
+        "no xcore1000/C550 combine kernel",
+        "per-channel"
+      ]
+    },
+    {
+      "id": "handoff_status",
+      "kind": "recorded",
+      "path": "docs/handoff.md",
+      "expect_contains": [
+        "RE-OPENED",
+        "conditional NO-GO",
+        "C500/C550",
+        "comm C7"
+      ]
+    }
+  ],
+  "provenance_facts": [
+    {
+      "id": "mx_head",
+      "repo": "mx",
+      "expect_head": "a5817cbea75f11e59446c912f2d70145ad81a9af"
+    },
+    {
+      "id": "mcoplib_head",
+      "repo": "mcoplib",
+      "expect_head": "e83f730a158a5432000488d19d77b23d22df6803",
+      "expect_absent_commit": "28d5782",
+      "expect_deployment_dist_info": "0.4.15+g28d5782"
+    },
+    {
+      "id": "task_branch",
+      "task_expect_branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+      "task_expect_base_ref": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
+      "task_expect_base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff"
+    }
+  ]
+}

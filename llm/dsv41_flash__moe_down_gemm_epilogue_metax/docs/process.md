@@ -125,3 +125,63 @@ canonical Gate 2 template:
 
 Decision: proceed to RLCR on the generated plan. CPU-only; no GPU slot, no
 service action, no vendor contact, no kernel candidate.
+
+## RLCR Round 0 — Gate 1A evidence baseline (AC-1, AC-1.1, AC-2)
+
+Loop: `.humanize/rlcr/2026-12-14_15-55-52` (base commit
+`57cf4dfd5294401ac8207bf5c86e857f031a24ff`, max 12, codex
+`deepseek-v41-flash-1017:max`, timeout 5400 s, `--yolo`).
+
+Commands and results (CPU only):
+
+```text
+python3 -m unittest tools/test_verify_gate0_evidence.py -v
+  -> 5 tests OK (real spec + flipped hash + missing anchor + missing file
+     + no GPU/framework imports)
+python3 tools/verify_gate0_evidence.py --spec tools/gate0_citations.json \
+  --json-out docs/evidence/verify_gate0_local_20261214.json \
+  --md-out docs/evidence/verify_gate0_local_20261214.md
+  -> overall PASS, exit 0, 9 source entries match, 3 recorded entries
+     recorded_match, 3 provenance facts match
+wiki query.py --operator moe --chip c550 --dtype int8 --strict   -> exit 3
+wiki query.py --operator moe --chip c550 --dtype bf16 --strict   -> exit 3
+wiki non-strict lead queries and get_page summaries              -> exit 0
+bitlesson-selector                                               -> NONE
+```
+
+Key verification facts:
+
+- `mx_fused_moe_triton_kernels_py`: worktree `528dd238...` matches the
+  deployment; HEAD `e10aa7a4...` differs; `head_skew=True` is recorded. The
+  staged patch adds `kernel_key: str = ""` and `kernel_key=kernel_key`.
+- `mcoplib_moe_sum_reduce_cu`: worktree/HEAD `7abcb809...`; local HEAD
+  `e83f730...`; commit `28d5782` absent locally (`absent_commit_present=false`);
+  the deployment dist-info `0.4.15+g28d5782` is recorded as a
+  source-consistent, binary-unverified caveat.
+- The reducer anchors are `moe_sum_reduce_kernel(` at line 72, `a0 *= scale;`
+  at line 117, and `__float2bfloat16_rn` at line 123 — fp32 accumulation,
+  scale after the sum, one final cast.
+- Recorded deployment evidence contains the expected `libmctlassEx.so`,
+  `mctlassEx.h`, `FusedMoeGEMM.py`, and `MaskedGroupedGEMMCombine.py` hashes and
+  the `GemmMaskedGroupedCombine`/`c600u` combine symbols.
+
+Evidence hashes (sha256):
+
+```text
+8008fceeed43f4b5267b7a6788bf6f75766224e7eed95ecfb76fd96bc2599e20  docs/evidence/verify_gate0_local_20261214.json
+fe129977c505013b34d21fe05a799b405956bc8d6ce6179a4d8a563a3318d550  docs/evidence/verify_gate0_local_20261214.md
+62f541984fbb789c508aae6c46634f5cb5693b39b32d21505254c82cfc3168df  docs/evidence/wiki_queries_20261214.md
+3c12706fca557a5415fb926dc105a3c16abeea56043849beef6afa1116517b5b  tools/gate0_citations.json
+99e08ab94422de1db43df78eb42218bf8c17bb5426f14ae88a5f346de33d3670  tools/verify_gate0_evidence.py
+895c186d5dc29dafb302414bbbf941081f77e9f1fc6824562deac099e5889504  tools/test_verify_gate0_evidence.py
+```
+
+Wiki evidence: pinned commit
+`738a12684143734c19ebe749b4ee0990f82470ff`; strict int8 and bf16 MoE queries
+returned exit 3 and are recorded as a stop; non-strict pages
+`api-mctlass-ex-fused-moe`, `api-mctlass-epilogue`,
+`technique-epilogue-fusion`, `kernel-moe` are recorded as leads, with the
+SDK-3.8.2.6 caveat and no claim that they prove the deployment wheel.
+
+Decision: AC-1/AC-1.1/AC-2 implemented; no GPU, service, vendor contact,
+candidate, or benchmark action. Proceed to the next round for AC-3.
