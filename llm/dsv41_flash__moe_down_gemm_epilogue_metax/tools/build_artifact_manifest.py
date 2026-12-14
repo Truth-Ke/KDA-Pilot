@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             "sha256": sha256_file(path),
             "size": path.stat().st_size,
             "tracked": False,
-            "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+            "note": "raw Codex log retained for provenance; untracked by policy, hashed here",
         }
         for path in sorted(root.glob(CITED_LOG_GLOB))
         if path.is_file()
@@ -118,8 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         "scope": (
             "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus "
             "prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash "
-            "its own bytes). cited_audit_logs hashes the untracked raw Codex audit logs cited by the "
-            "evidence docs. .humanize/ round state and ephemeral caches are excluded."
+            "its own bytes). cited_audit_logs hashes the untracked raw Codex logs retained for "
+            "provenance. .humanize/ round state and ephemeral caches are excluded."
         ),
         "statement": (
             "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel "

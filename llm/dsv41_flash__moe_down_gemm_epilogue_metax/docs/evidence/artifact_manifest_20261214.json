@@ -2,13 +2,43 @@
   "base_branch": "kda-base/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
   "base_commit": "57cf4dfd5294401ac8207bf5c86e857f031a24ff",
   "branch": "kda/dsv41_flash__moe_down_gemm_epilogue_metax-20261213-234836-3115677",
-  "content_sha256": "84430e4be6c48cc4c86b0d3f4f38bad006a0f1cbf9bbcda2805f0cfb6dd06ddb",
-  "current_head": "2e58546e514a50c4b3ff31f797c80db6437c706f",
+  "cited_audit_logs": [
+    {
+      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "path": ".humanize/kernel-agent/codex_analysis_v1.log",
+      "sha256": "a4350c0d0010105530adb6f32e3b9d4007bcbcde68feec32b84b228098370e3a",
+      "size": 23429,
+      "tracked": false
+    },
+    {
+      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "path": ".humanize/kernel-agent/codex_classifier_audit.log",
+      "sha256": "f36295db1359a0890b9ec46c94d9e6c0fff0d60eb9bc3ec1dfebe3fef7aafd7d",
+      "size": 15234,
+      "tracked": false
+    },
+    {
+      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "path": ".humanize/kernel-agent/codex_final_audit.log",
+      "sha256": "891d1ed2dcb74286534fdf973379556fa81959f770d2fdb7eea43db40d36e04b",
+      "size": 11322,
+      "tracked": false
+    },
+    {
+      "note": "raw Codex audit log cited by docs/evidence; untracked by policy, hashed here for provenance",
+      "path": ".humanize/kernel-agent/codex_oracle_audit.log",
+      "sha256": "ad3c9b3043018a1a0b745bcb297d41ebe016c6140ddc67014b2b160de596769e",
+      "size": 18652,
+      "tracked": false
+    }
+  ],
+  "content_sha256": "a5cf6fe97c2f9ddad807c7a0afd0e81bea7d0c3256429112c628ca2d76d83356",
+  "current_head": "1a6f9e20770d6d5a4adee754b9b9acb3994dd582",
   "files": [
     {
       "path": "bench/workloads.json",
-      "sha256": "83a1100a2ee5c3513fa6e492fea82d6caffe67cf6fcba54ebbf3267a85c15d94",
-      "size": 20796
+      "sha256": "51ddb90f13478c457d58b7c40099ac52877a35ac2cafccd84207ed56384b1a31",
+      "size": 20990
     },
     {
       "path": "config.toml",
@@ -22,13 +52,18 @@
     },
     {
       "path": "docs/evidence/consistency_check_20261214.json",
-      "sha256": "e51bd5f27bd134592114fc734f16d958ee2e13bd3e43043b8ced76252107cd4e",
-      "size": 1063
+      "sha256": "df2a3e1230a88c1f2bb689d710d1e6018ed5a76740cde15c9c8b883b7b1dad94",
+      "size": 1177
+    },
+    {
+      "path": "docs/evidence/final_blocked_vendor_audit.md",
+      "sha256": "28a3495778e23347068e7b785b9a94e5bb9d90d308533d14ac97ed25582fd56f",
+      "size": 6433
     },
     {
       "path": "docs/evidence/no_gpu_audit_20261214.json",
-      "sha256": "af023f945aa0c0d8d1220d110e3cdfb4db4e3205192a1f5e34d3c0b1a746521b",
-      "size": 12969
+      "sha256": "86bcabd0d5b31c1432edcec9ddcb95c2ab3204847b2ed6f6a36893ed234a3615",
+      "size": 13663
     },
     {
       "path": "docs/evidence/oracle_contract_audit.md",
@@ -42,18 +77,18 @@
     },
     {
       "path": "docs/evidence/probe_summary_49477_20261214.md",
-      "sha256": "8c4c3e67429912efdc1e4ad3c8da9831163176ad246f1bcc0c1210817ea6945e",
-      "size": 9899
+      "sha256": "1ed0b98e007eaf79db6a2ea27d5fe474769126e7615491b36f98abeaf5f3956e",
+      "size": 10334
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.json",
-      "sha256": "f0081eaa722caf1e2f912755c797ba9c1fb89c3d60c90ddbff4d990c930dd556",
-      "size": 48986
+      "sha256": "027720f9650cd604d6333d6b3413932e1979f893d58eebdab3907dda3e8f3f71",
+      "size": 49088
     },
     {
       "path": "docs/evidence/verify_gate0_local_20261214.md",
-      "sha256": "7a632b8c680a9ace3c3d6412536fc97cbe4ae35391ab0c2ddda4c92caa8469ea",
-      "size": 18005
+      "sha256": "a5986d2c4dd6831ac66d0a180ac0152bc033ca06f7c6d543e32371b7dab0d31a",
+      "size": 18075
     },
     {
       "path": "docs/evidence/wiki_queries_20261214.md",
@@ -62,58 +97,58 @@
     },
     {
       "path": "docs/evidence/workloads_validation_20261214.json",
-      "sha256": "5aac45627a7046c7ba92660884a76fda528423684b28061bf3fc96a3691a114f",
-      "size": 169
+      "sha256": "103b1a1e4768d44a9a540d65c66fef0979bbd4e292911a4865818c1d06ce5453",
+      "size": 301
     },
     {
       "path": "docs/gap0.md",
-      "sha256": "12ba7752a605af13b1adc6c613bc8cba7d64cd7eb494a335de3bd067cd40727f",
-      "size": 33146
+      "sha256": "18f9e292e73096fb818ec543bd8489d9bb0127deffff2e4478907fbed8365dbe",
+      "size": 33666
     },
     {
       "path": "docs/gate2_harness_spec.md",
-      "sha256": "847dfcc2abc204ec81ea58cc1a1d8b32351bac333b4cf2c6aefe40166f843056",
-      "size": 11729
+      "sha256": "9ca7b8f014a8462b44488af01605d55423388bc6ac7b60cddcbe06932e1171cc",
+      "size": 12242
     },
     {
       "path": "docs/golden_oracle.md",
-      "sha256": "735cbce8c3acc920a1ffd5e220384a6ba08962e4c1c4695f79c6cb5e07c9f0e6",
-      "size": 7332
+      "sha256": "cec9a16d98ebefccb743cec45ce4d791f91a181a24799224ddbd5f7daef522c7",
+      "size": 7642
     },
     {
       "path": "docs/handoff.md",
-      "sha256": "c8cbaf7dd0ade86e22ba1f7bfda53595ba12970ac06459af35622dccbc46c5a6",
-      "size": 11368
+      "sha256": "e3321e1da29afe0881353ab603c2129bf780b586af910b42f35802be8955fcdb",
+      "size": 12951
     },
     {
       "path": "docs/plan_gate1_gate3.md",
-      "sha256": "4c8c65b64b4708e883ee5711f6f8af829e8bceab1ecb5a7de2905f530247c849",
-      "size": 8905
+      "sha256": "9f6cf61f03794a3e0388dde89605ba50b1e015b25332c4397acf53cf4be2c74b",
+      "size": 9183
     },
     {
       "path": "docs/process.md",
-      "sha256": "5ab45e06cf6a4b2fe7610de47678cd27db1649fb271c0f091dd7cb7eee7f2a25",
-      "size": 19708
+      "sha256": "0c7284d1d46281102421253654318f7ddedb0a7a33a5a6ae7d40d8d66ef6752f",
+      "size": 24000
     },
     {
       "path": "docs/reentry_checklist.md",
-      "sha256": "12bd88738f041d1b139cc5c215c14f3d96d99af199ec2be51b50ca7bc2a3aadb",
-      "size": 5696
+      "sha256": "13f8269b463d50baf658b306676c095cf695c47af15156fb86879fe34b7aa127",
+      "size": 6504
     },
     {
       "path": "docs/status_resume_20261214.md",
-      "sha256": "c53380b35d5d5011b0c4e97619179fd1428a92254dd477cc9d2662d52ddc87ed",
-      "size": 3255
+      "sha256": "f03ad65f50a60c8173ec4a944c33036ceeb4cdd79345cb6329fd0570dc4c9b76",
+      "size": 3904
     },
     {
       "path": "docs/vendor_request_moe_down_gemm_epilogue.md",
-      "sha256": "e06cfcb257065205f5030241df29105ab968d80efe347b7298d8d9b4eb1d8e8f",
-      "size": 16755
+      "sha256": "b349a01f84e43ff60642d26af6d70aaea77688fe85c79107f08517e62f338a9a",
+      "size": 18036
     },
     {
       "path": "docs/workloads.md",
-      "sha256": "25209bc4ff5c03277f95883566d7ce579afc5e2fbf555df68a4b31f04f6e7cf0",
-      "size": 3645
+      "sha256": "d9aaf635ef3489946d6d0cf83aed630f86194d85279bff967b06661e4301d4e5",
+      "size": 3991
     },
     {
       "path": "prompt.md",
@@ -127,23 +162,23 @@
     },
     {
       "path": "tools/audit_no_gpu.py",
-      "sha256": "83894020894c5a57b36a8484b4ed140dcc66898fd7f79e5c18321b4a9fb17b7e",
-      "size": 4235
+      "sha256": "1acd72c672443248b8e6844523897cff87bd15315c1cb7834932913648a34421",
+      "size": 5653
     },
     {
       "path": "tools/build_artifact_manifest.py",
-      "sha256": "3fd1bed520d32ef8e89d1e85afe1cf227ec1c3b996fc103f7cfe467340e9a04d",
-      "size": 4753
+      "sha256": "485d43c3bbdbaa1ed324f044f39e5450965e6c7308f2e690f6a08335e91f1fa7",
+      "size": 5830
     },
     {
       "path": "tools/check_consistency.py",
-      "sha256": "6f8c0fbc186db22f4c020eebdf50040ab2885c814a5928d0216717ca1f576480",
-      "size": 6347
+      "sha256": "5a50e3f6fdd69df99a7c3523735d4aaff4e18462c9fa2c2e1c1c88c59bbcd7ea",
+      "size": 8608
     },
     {
       "path": "tools/classify_vendor_surface.py",
-      "sha256": "c6bd229a558ae76afdb758e77433d7c14c25661c7286734e21fbac93403942fc",
-      "size": 16955
+      "sha256": "35700679fe1e8662d9e81b17a9749858e86c09cb0eabea62f0d51fab36d4b19c",
+      "size": 21319
     },
     {
       "path": "tools/fixtures/recorded_staged_diff_kernel_key.patch",
@@ -172,8 +207,8 @@
     },
     {
       "path": "tools/fixtures/vendor_surface_synthetic_c550.json",
-      "sha256": "86b9c01043f68343e03835266d5e7356d36707bd98253cacbdbc65bf5c444846",
-      "size": 2077
+      "sha256": "1bdc8f600ad9280761ea129b69127dfaf9f02e32510b391cac84441932d12e13",
+      "size": 2109
     },
     {
       "path": "tools/gate0_citations.json",
@@ -187,13 +222,13 @@
     },
     {
       "path": "tools/generate_workloads.py",
-      "sha256": "3b02ac1e3db5768d7f83f1248b3c0e1511d5facdaf37177f9ffa40df0420c257",
-      "size": 5947
+      "sha256": "2721afe9f51baecbd3bb51e190fa812515f8b3a31eb55848cb94243f2aa72c2a",
+      "size": 6141
     },
     {
       "path": "tools/golden_oracle.py",
-      "sha256": "23899db5d2c32fde07f2d190d6279e210e5aa082892f71bbddb4a061644b540a",
-      "size": 16361
+      "sha256": "121140fa24916982a129137644ff3a4381bc67efb9b9e0bb905f2a4430a942f8",
+      "size": 17567
     },
     {
       "path": "tools/golden_vectors.json",
@@ -202,8 +237,8 @@
     },
     {
       "path": "tools/test_audit_no_gpu.py",
-      "sha256": "4f54e7fb50c580bfeaf9490405da4e935a7a50d4502c030e3abe6996f874f05b",
-      "size": 2771
+      "sha256": "178e9b9c69f1ef936a9c726acd942f42d40ea1adc42c6bd99c707d0db636305c",
+      "size": 4207
     },
     {
       "path": "tools/test_check_consistency.py",
@@ -212,18 +247,18 @@
     },
     {
       "path": "tools/test_classify_vendor_surface.py",
-      "sha256": "9214cb17cf2b20b9070fac47bfb4408f39ca4d74c909b59416c57dd7fe26ff33",
-      "size": 10477
+      "sha256": "2d667dfb342a6560922429190d0c5a9c9d9b7aeca3c1d61910bda51c6ea881a7",
+      "size": 15879
     },
     {
       "path": "tools/test_golden_oracle.py",
-      "sha256": "3794b1722386ec0dfb09e8d18021957a613492628ee271ce535acb53aceae4f1",
-      "size": 17490
+      "sha256": "0145b47f39a71fd1cf76e1f83e28e9c61933204cb201ed355bdf5992e5437622",
+      "size": 20270
     },
     {
       "path": "tools/test_validate_workloads.py",
-      "sha256": "c0aa676cbc314fa490958a0132c3aa27c258da76660e871891117f777c256071",
-      "size": 4823
+      "sha256": "f14c0794bc31f7eae6583ba0182cf75fb80e5ffe53ba2f83c4469462ae868f0c",
+      "size": 5880
     },
     {
       "path": "tools/test_verify_gate0_evidence.py",
@@ -232,8 +267,8 @@
     },
     {
       "path": "tools/validate_workloads.py",
-      "sha256": "e6813093bdc90fc93fac18c9beeddd759b1f0d2a717747307a284ae717a2587f",
-      "size": 8731
+      "sha256": "efcc6718629cae117b9adbd94526bc308456714d7aba80b2fb5edf33f7aebfba",
+      "size": 11200
     },
     {
       "path": "tools/verify_gate0_evidence.py",
@@ -241,7 +276,7 @@
       "size": 35623
     }
   ],
-  "generated_at": "2026-12-14T08:50:28.083659+00:00",
+  "generated_at": "2026-12-14T09:33:08.589353+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -267,13 +302,8 @@
   },
   "mode": "cpu_only_gate1a",
   "schema": "kda-artifact-manifest-v1",
-  "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used. No GPU slot was requested.",
+  "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex audit logs cited by the evidence docs. .humanize/ round state and ephemeral caches are excluded.",
+  "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* values are reported external provenance, not Gate 1A measurements.",
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
-  "worktree_status": [
-    "M docs/evidence/artifact_manifest_20261214.json",
-    " M docs/gap0.md",
-    " M docs/gate2_harness_spec.md",
-    " M docs/handoff.md",
-    " M tools/build_artifact_manifest.py"
-  ]
+  "worktree_status": []
 }
