@@ -29,10 +29,11 @@ N = 5120
 K = 288
 EXPERTS = 384
 CALLS_PER_STEP = 38
-DEFAULT_GRID_SOURCE = Path(__file__).resolve().parent.parent / "bench" / "provenance" / "official_api_compare_shapes.txt"
-DEFAULT_VALIDATION_JSON = Path(__file__).resolve().parent.parent / "bench" / "provenance" / "validate_full.json"
-DEFAULT_CONFIG = Path("config.toml")
-DEFAULT_DOC = Path("docs/workloads.md")
+TASK_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_GRID_SOURCE = TASK_ROOT / "bench" / "provenance" / "official_api_compare_shapes.txt"
+DEFAULT_VALIDATION_JSON = TASK_ROOT / "bench" / "provenance" / "validate_full.json"
+DEFAULT_CONFIG = TASK_ROOT / "config.toml"
+DEFAULT_DOC = TASK_ROOT / "docs" / "workloads.md"
 UPSTREAM_GRID_SOURCE_SHA256 = "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8"
 UPSTREAM_VALIDATION_JSON_SHA256 = "df9b40bb8f4fd956ecccb3e1a97e667bfc07475e7ba6d1a79a437f7d8f7903e4"
 DOC_TABLE_ROW = re.compile(r"^\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+) B\s*\|\s*([\d,.]+)\s*\|\s*$")
@@ -232,7 +233,7 @@ def validate(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workloads", type=Path, default=Path("bench/workloads.json"))
+    parser.add_argument("--workloads", type=Path, default=TASK_ROOT / "bench" / "workloads.json")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--grid-source", type=Path, default=DEFAULT_GRID_SOURCE)
     parser.add_argument("--validation-json", type=Path, default=DEFAULT_VALIDATION_JSON)

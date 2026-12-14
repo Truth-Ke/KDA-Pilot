@@ -24,6 +24,7 @@ def run_validator(
     doc: Path | None = None,
     grid: Path | None = None,
     validation_json: Path | None = None,
+    cwd: Path | None = None,
 ) -> subprocess.CompletedProcess:
     command = [sys.executable, str(VALIDATOR), "--workloads", str(workloads)]
     if config is not None:
@@ -34,7 +35,13 @@ def run_validator(
         command.extend(["--grid-source", str(grid)])
     if validation_json is not None:
         command.extend(["--validation-json", str(validation_json)])
-    return subprocess.run(command, cwd=str(TASK_ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    return subprocess.run(
+        command,
+        cwd=str(cwd or TASK_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
 
 
 def load() -> dict:
@@ -172,6 +179,12 @@ class WorkloadValidatorTests(unittest.TestCase):
             provenance["upstream_grid_source_sha256"],
             "0f97225b847ea00cbecd83eb748e1523cf9942d50ee9b64378c5c2f59bd76ac8",
         )
+
+    def test_validator_works_from_an_outside_working_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            completed = run_validator(WORKLOADS, cwd=Path(tmp))
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn('"overall": "PASS"', completed.stdout)
 
     def test_custom_validation_json_is_used_for_the_hash_check(self) -> None:
         payload = load()

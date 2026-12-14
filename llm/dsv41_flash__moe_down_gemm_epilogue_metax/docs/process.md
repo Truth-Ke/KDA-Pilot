@@ -252,7 +252,8 @@ validation JSON is `runs/run_f02/validate_full.json` (sha256 `df9b40bb...`).
 
 ```text
 python3 -m unittest tools/test_classify_vendor_surface.py -v
-  -> Ran 8 tests ... OK (current -> SURFACE_INCOMPLETE with five reasons;
+  -> Ran 8 tests ... OK (current -> SURFACE_INCOMPLETE with ten reasons
+     across four failing axes;
      synthetic C550 -> GO_PENDING_REPRO; incomplete -> INSUFFICIENT_EVIDENCE;
      strings-only -> INSUFFICIENT_EVIDENCE/UNKNOWN; stale wheel -> NO_GO;
      no vendor/network imports; re-entry checklist present)
@@ -355,7 +356,8 @@ Verdict ISSUES. Integrations:
   status is 0 only for `GO_PENDING_REPRO` and 2 for every other verdict;
 - 17 classifier tests including all-false strings, scalar/empty/unknown arch,
   contradictory routing, boolean reachability, negative/string header counts,
-  null fields, self-attested stale wheels, and all five current reasons;
+  null fields, self-attested stale wheels, and all reasons across the four
+  failing axes;
 - Gate 2 dispatch rows added for fast/contract-B selection,
   `mul_routed_weight`, `apply_router_weight_on_input`, A-scale layout,
   `topk_weights`/id dtype, routed scaling, shape set, workspace, and
@@ -737,6 +739,33 @@ The evidence bytes changed, so the stable manifest aggregate moved from
 generation HEAD is `16d8964` and it is first committed in `048a268`; a
 refreshed manifest after this entry keeps the same aggregate because the
 process log and volatile generation fields are excluded.
+
+No GPU command, service action, vendor contact, kernel candidate, or
+benchmark was performed. The terminal state remains BLOCKED-VENDOR.
+
+### P-119 — Round 9 review fixes
+
+Two P3 findings were fixed:
+
+- Classifier evidence wording: `docs/evidence/classifier_dispatch_audit.md`
+  and the historical process entries now say the current fixture is
+  `SURFACE_INCOMPLETE` with all reasons across the four failing axes (ten
+  entries today), not "five reasons".
+  `test_current_deployment_is_surface_incomplete` asserts
+  `len(result["reasons"]) == 10`, so the count cannot drift silently.
+- Validator cwd independence: `DEFAULT_CONFIG`, `DEFAULT_DOC`, and the
+  `--workloads` default are now anchored to
+  `Path(__file__).resolve().parent.parent`, like the vendored provenance
+  defaults. `test_validator_works_from_an_outside_working_directory` runs the
+  validator from a temporary cwd and gets PASS.
+
+Checks: 125 tests OK; verifier PASS; workload validator PASS; no-GPU audit
+PASS with zero attempted actions; consistency PASS.
+
+The artifact bytes changed (classifier audit, validator, tests), so the stable
+manifest aggregate moves from `8fc1e3c6...` to
+`2fcd8e0e214f51dfa0238b215ba75c3baa5af83ad3e0d2ca101439c2dffaf0d1`; its
+generation HEAD and first manifest commit are recorded after that commit.
 
 No GPU command, service action, vendor contact, kernel candidate, or
 benchmark was performed. The terminal state remains BLOCKED-VENDOR.

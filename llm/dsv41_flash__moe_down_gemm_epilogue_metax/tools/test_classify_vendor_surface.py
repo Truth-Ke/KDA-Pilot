@@ -110,6 +110,7 @@ class VendorSurfaceClassifierTests(unittest.TestCase):
         self.assertEqual(result["axes"]["python_reachability"], "FAIL")
         self.assertEqual(result["axes"]["abi_version"], "PASS")
         joined = " ".join(result["reasons"])
+        self.assertEqual(len(result["reasons"]), 10)
         self.assertIn("arch3/C600U", joined)
         self.assertIn("xcore1000", joined)
         self.assertIn("blockwise", joined)

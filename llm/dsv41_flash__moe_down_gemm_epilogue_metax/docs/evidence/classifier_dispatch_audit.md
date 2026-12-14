@@ -7,7 +7,8 @@ duration 785 s, exit 0. Raw log:
 
 **Verdict: ISSUES found and integrated.** The audit attacked the six-axis
 classifier and the Gate 2 dispatch/fallback matrix. It confirmed the current
-deployment fixture is correctly `SURFACE_INCOMPLETE` with all five reasons,
+deployment fixture is correctly `SURFACE_INCOMPLETE` with all reasons across
+the four failing axes (ten entries today),
 and that the staging arithmetic and measurement discipline are exact. It also
 found fail-open paths and dispatch gaps, fixed below.
 
@@ -55,7 +56,7 @@ found fail-open paths and dispatch gaps, fixed below.
 - Tests now cover the adversarial records: all-false strings, scalar/empty/
   unknown arch, contradictory routing, boolean reachability, negative/string
   header counts, null fields, self-attested stale wheels, missing pins, and
-  all five current-deployment reasons.
+  all current-deployment reasons across the four failing axes.
 
 ## Dispatch gaps fixed in the Gate 2 spec
 
@@ -85,7 +86,8 @@ python3 tools/classify_vendor_surface.py \
   --expected-fatbin-sha256 1111111111111111111111111111111111111111111111111111111111111111
 ```
 
-This returns `overall: SURFACE_INCOMPLETE` and exit 2 with all five reasons.
+This returns `overall: SURFACE_INCOMPLETE` and exit 2 with all reasons across
+the four failing axes (ten entries today).
 The same command without `--allow-test-fixtures` returns
 `INSUFFICIENT_EVIDENCE` with the synthetic-provenance reason, which is the
 fail-closed default for a non-real record. The `111...` fatbin pin is a
