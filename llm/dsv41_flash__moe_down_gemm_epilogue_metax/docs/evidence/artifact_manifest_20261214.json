@@ -32,8 +32,8 @@
       "tracked": false
     }
   ],
-  "content_sha256": "f06420c7ba9005fd77ededfe4008efcd5d490115a0267c79924047aaa8313224",
-  "current_head": "ebf0cfaff9fe6cbab300bac0899fe0b275546ff9",
+  "content_sha256": "742ccd1755b62bcf985862ee703d62c7f494c423cbf931a7d055cbc48dcfca9b",
+  "current_head": "d774cb466b463c3806b94328caea73b00f848516",
   "current_head_note": "current_head is the HEAD at manifest generation; the manifest is committed in the next commit and cannot hash itself. A regeneration after a commit therefore records the previous HEAD, and the manifest's own content hash cannot be embedded in a file the manifest hashes.",
   "files": [
     {
@@ -277,7 +277,7 @@
       "size": 37115
     }
   ],
-  "generated_at": "2026-12-14T10:37:21.540551+00:00",
+  "generated_at": "2026-12-14T10:37:29.875203+00:00",
   "initial_state": {
     "absent_at_base": {
       "baseline": {
@@ -306,8 +306,6 @@
   "scope": "files lists every tracked Gate 1A deliverable under tools/, bench/, and docs/, plus prompt.md, task.yaml, and config.toml; it excludes this manifest itself (it cannot hash its own bytes). cited_audit_logs hashes the untracked raw Codex logs retained for provenance. .humanize/ round state and ephemeral caches are excluded.",
   "statement": "Every listed artifact is CPU-only. No GPU command, service action, vendor contact, kernel candidate, or benchmark was used in Gate 1A. No GPU slot was requested. The fixed.measured_* values are reported external provenance, not Gate 1A measurements.",
   "task": "dsv41_flash__moe_down_gemm_epilogue_metax",
-  "worktree_status": [
-    "M docs/evidence/artifact_manifest_20261214.json"
-  ],
+  "worktree_status": [],
   "worktree_status_note": "captured immediately before this manifest was written. All hashed package files were clean at that moment; the manifest excludes itself, so regenerating it does not appear as a modification in this recorded status."
 }
