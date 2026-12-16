@@ -1,0 +1,125 @@
+triton 3.6.0  torch 2.10.0+metax3.10.1.3  SMs=104
+
+===== M=721  traffic=11.3 MiB =====
+  copy nw=4                 10.19    10.96     1159 GB/s
+  row/prog nw=2            13.38    14.33      883 GB/s
+  row/prog nw=4            13.62    14.75      867 GB/s
+  null  nw=2 grid=721       6.67     7.28
+  null  nw=4 grid=721       7.08     7.68
+  persist nw=2 nprog=208      27.91    28.97      423 GB/s
+  persist nw=2 nprog=416      24.26    25.24      487 GB/s
+  persist nw=2 nprog=721      25.03    26.09      472 GB/s
+  persist nw=2 nprog=721      24.97    25.99      473 GB/s
+  persist nw=4 nprog=208      25.85    26.92      457 GB/s
+  persist nw=4 nprog=416      24.62    25.64      480 GB/s
+  persist nw=4 nprog=721      26.57    27.56      445 GB/s
+  persist nw=4 nprog=721      26.56    27.57      445 GB/s
+  persist nw=8 nprog=208      25.92    26.97      456 GB/s
+  persist nw=8 nprog=416      27.35    28.41      432 GB/s
+  persist nw=8 nprog=721      30.51    31.55      387 GB/s
+  persist nw=8 nprog=721      30.36    31.37      389 GB/s
+  chunk nw=2 R=2             15.02    15.85      786 GB/s
+  chunk nw=2 R=4             18.56    19.35      636 GB/s
+  chunk nw=2 R=8             30.25    31.02      391 GB/s
+  chunk nw=4 R=2             14.20    15.24      832 GB/s
+  chunk nw=4 R=4             17.40    18.41      679 GB/s
+  chunk nw=4 R=8             27.10    28.13      436 GB/s
+  rows2 nw=4 R=2             14.40    15.42      820 GB/s
+  rows2 nw=4 R=4             16.61    17.93      711 GB/s
+
+===== M=1291  traffic=20.2 MiB =====
+  copy nw=4                 17.83    19.47     1186 GB/s
+  row/prog nw=2            21.83    23.41      969 GB/s
+  row/prog nw=4            21.35    22.91      991 GB/s
+  null  nw=2 grid=1291      7.84     9.23
+  null  nw=4 grid=1291      8.56     9.95
+  persist nw=2 nprog=208      38.54    40.14      549 GB/s
+  persist nw=2 nprog=416      31.86    33.48      664 GB/s
+  persist nw=2 nprog=832      32.15    33.75      658 GB/s
+  persist nw=2 nprog=1291     33.55    35.13      630 GB/s
+  persist nw=4 nprog=208      35.43    36.99      597 GB/s
+  persist nw=4 nprog=416      35.82    37.39      590 GB/s
+  persist nw=4 nprog=832      33.62    35.17      629 GB/s
+  persist nw=4 nprog=1291     35.93    37.53      589 GB/s
+  persist nw=8 nprog=208      36.06    37.60      587 GB/s
+  persist nw=8 nprog=416      37.80    39.36      560 GB/s
+  persist nw=8 nprog=832      40.55    42.14      522 GB/s
+  persist nw=8 nprog=1291     44.95    46.53      471 GB/s
+  chunk nw=2 R=2             25.74    27.31      822 GB/s
+  chunk nw=2 R=4             24.70    26.27      856 GB/s
+  chunk nw=2 R=8             34.12    35.72      620 GB/s
+  chunk nw=4 R=2             23.22    24.77      911 GB/s
+  chunk nw=4 R=4             28.79    30.35      735 GB/s
+  chunk nw=4 R=8             31.58    33.21      670 GB/s
+  rows2 nw=4 R=2             22.60    24.18      936 GB/s
+  rows2 nw=4 R=4             29.81    31.38      709 GB/s
+
+===== M=4501  traffic=70.3 MiB =====
+  copy nw=4                 53.48    56.04     1379 GB/s
+  row/prog nw=2            56.97    59.56     1294 GB/s
+  row/prog nw=4            56.61    59.13     1303 GB/s
+  null  nw=2 grid=4501     12.86    14.70
+  null  nw=4 grid=4501     20.50    22.98
+  persist nw=2 nprog=208      87.94    90.45      839 GB/s
+  persist nw=2 nprog=416      69.51    72.04     1061 GB/s
+  persist nw=2 nprog=832      69.96    72.45     1054 GB/s
+  persist nw=2 nprog=1664     70.27    72.92     1049 GB/s
+  persist nw=4 nprog=208      84.50    87.09      873 GB/s
+  persist nw=4 nprog=416      82.95    85.58      889 GB/s
+  persist nw=4 nprog=832      73.86    76.42      998 GB/s
+  persist nw=4 nprog=1664     74.85    77.32      985 GB/s
+  persist nw=8 nprog=208      87.19    89.70      846 GB/s
+  persist nw=8 nprog=416      87.42    90.04      844 GB/s
+  persist nw=8 nprog=832      90.40    93.07      816 GB/s
+  persist nw=8 nprog=1664     95.65    98.21      771 GB/s
+  chunk nw=2 R=2             62.00    64.56     1189 GB/s
+  chunk nw=2 R=4             62.45    65.01     1181 GB/s
+  chunk nw=2 R=8             75.34    77.89      979 GB/s
+  chunk nw=4 R=2             59.51    62.10     1239 GB/s
+  chunk nw=4 R=4             63.85    66.42     1155 GB/s
+  chunk nw=4 R=8             66.01    68.48     1117 GB/s
+  rows2 nw=4 R=2             57.39    59.86     1285 GB/s
+  rows2 nw=4 R=4             68.31    70.95     1080 GB/s
+
+===== M=8192  traffic=128.0 MiB =====
+  copy nw=4                 94.11    97.53     1426 GB/s
+  row/prog nw=2            98.00   101.42     1370 GB/s
+  row/prog nw=4            97.29   100.61     1380 GB/s
+  null  nw=2 grid=8192     19.84    22.80
+  null  nw=4 grid=8192     34.60    37.72
+  persist nw=2 nprog=208     146.15   149.70      918 GB/s
+  persist nw=2 nprog=416     113.22   116.54     1186 GB/s
+  persist nw=2 nprog=832     111.53   114.76     1203 GB/s
+  persist nw=2 nprog=1664    112.32   115.58     1195 GB/s
+  persist nw=4 nprog=208     140.15   143.86      958 GB/s
+  persist nw=4 nprog=416     138.41   141.98      970 GB/s
+  persist nw=4 nprog=832     117.50   120.84     1142 GB/s
+  persist nw=4 nprog=1664    118.20   121.49     1136 GB/s
+  persist nw=8 nprog=208     145.70   149.49      921 GB/s
+  persist nw=8 nprog=416     144.87   148.16      926 GB/s
+  persist nw=8 nprog=832     145.36   148.69      923 GB/s
+  persist nw=8 nprog=1664    150.13   153.33      894 GB/s
+  chunk nw=2 R=2            103.76   107.15     1294 GB/s
+  chunk nw=2 R=4            103.42   106.74     1298 GB/s
+  chunk nw=2 R=8            112.64   116.26     1192 GB/s
+  chunk nw=4 R=2            100.67   103.90     1333 GB/s
+  chunk nw=4 R=4            107.06   110.20     1254 GB/s
+  chunk nw=4 R=8            110.25   114.20     1217 GB/s
+  rows2 nw=4 R=2             97.78   101.25     1373 GB/s
+  rows2 nw=4 R=4            109.73   113.15     1223 GB/s
+
+===== per-call Python cost (M=1) =====
+  bare run(*args)                    7.107    7.112
+  current rmsnorm_candidate          8.918    8.923
+  adapter.call_candidate            10.130   10.136
+  adapter.call_baseline              9.809   10.606
+  x.data_ptr()                       0.100 us
+  x.stride(0)                        0.184 us
+  x.dtype is bf16                    0.097 us
+  x.is_contiguous()                  0.179 us
+  x.shape                            0.158 us
+  x.device.index                     0.121 us
+  (dict microbench skipped)
+  x.shape[1]                         0.137 us
+  torch.cuda.current_stream()        4.148 us
+  RAW(0)                             0.076 us

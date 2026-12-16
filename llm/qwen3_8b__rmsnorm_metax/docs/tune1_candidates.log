@@ -1,0 +1,167 @@
+triton: 3.6.0 torch: 2.10.0+metax3.10.1.3
+
+    M                    variant  event_us   wall_us
+----------------------------------------------------
+    1        deployed flashinfer     9.257     9.659
+    1            current wrapper     7.922     8.263
+    1         current bare run()     6.482     6.768
+    1       null kernel same sig     6.370     6.711
+    1               generic nw=1     7.422     7.927
+    1               generic nw=2     7.444     7.878
+    1               generic nw=4     7.423     7.822
+    1               generic nw=8     7.367     7.837
+    1              generic nw=16     8.760     9.238
+    1                 const nw=1     7.366     7.808
+    1                 const nw=2     7.368     7.770
+    1                 const nw=4     7.429     7.816
+    1                 const nw=8     7.332     7.672
+    1                const nw=16     8.696     9.115
+    1                rows=2 nw=8     6.253     6.648
+    1                rows=4 nw=8     7.416     7.861
+
+    7        deployed flashinfer     9.357     9.796
+    7            current wrapper     7.831     8.242
+    7         current bare run()     6.481     6.896
+    7       null kernel same sig     6.345     6.782
+    7               generic nw=1     7.513     7.970
+    7               generic nw=2     7.456     7.860
+    7               generic nw=4     7.501     7.898
+    7               generic nw=8     7.361     8.001
+    7              generic nw=16     8.749     9.193
+    7                 const nw=1     7.276     7.700
+    7                 const nw=2     7.249     7.682
+    7                 const nw=4     7.341     7.784
+    7                 const nw=8     7.356     7.771
+    7                const nw=16     8.631     9.045
+    7                rows=2 nw=8     6.455     6.768
+    7                rows=4 nw=8     8.504     9.039
+
+    8        deployed flashinfer     9.689    10.268
+    8            current wrapper     8.337     8.861
+    8         current bare run()     6.881     7.406
+    8       null kernel same sig     6.827     7.383
+    8               generic nw=1     7.908     8.440
+    8               generic nw=2     7.887     8.439
+    8               generic nw=4     7.881     8.441
+    8               generic nw=8     7.921     8.499
+    8              generic nw=16     9.177     9.740
+    8                 const nw=1     7.706     8.269
+    8                 const nw=2     7.749     8.290
+    8                 const nw=4     7.762     8.301
+    8                 const nw=8     7.791     8.355
+    8                const nw=16     9.083     9.658
+    8                rows=2 nw=8     6.819     7.355
+    8                rows=4 nw=8     8.521     9.052
+
+   46        deployed flashinfer    10.011    10.847
+   46            current wrapper     8.803     9.606
+   46         current bare run()     7.317     8.123
+   46       null kernel same sig     7.220     8.012
+   46               generic nw=1     8.288     9.076
+   46               generic nw=2     8.369     9.194
+   46               generic nw=4     8.315     9.181
+   46               generic nw=8     8.155     8.962
+   46              generic nw=16     9.549    10.404
+   46                 const nw=1     7.945     8.704
+   46                 const nw=2     8.101     8.907
+   46                 const nw=4     8.075     8.966
+   46                 const nw=8     9.462    11.116
+   46                const nw=16    10.797    12.490
+   46                rows=2 nw=8     8.533    10.258
+   46                rows=4 nw=8     9.555    11.237
+
+  181        deployed flashinfer    11.912    14.026
+  181            current wrapper    10.736    12.701
+  181         current bare run()     9.180    11.087
+  181       null kernel same sig     9.077    11.019
+  181               generic nw=1    10.160    12.175
+  181               generic nw=2    10.099    12.043
+  181               generic nw=4    10.171    12.062
+  181               generic nw=8    10.238    12.159
+  181              generic nw=16    11.470    13.443
+  181                 const nw=1     9.999    11.884
+  181                 const nw=2     9.857    11.764
+  181                 const nw=4     9.738    11.744
+  181                 const nw=8     9.834    11.922
+  181                const nw=16    11.318    13.270
+  181                rows=2 nw=8     9.009    11.206
+  181                rows=4 nw=8    10.055    12.081
+
+  721        deployed flashinfer    21.123    23.601
+  721            current wrapper    16.372    18.656
+  721         current bare run()    16.265    18.535
+  721       null kernel same sig     9.292    11.518
+  721               generic nw=1    15.476    17.757
+  721               generic nw=2    14.784    17.089
+  721               generic nw=4    15.348    17.636
+  721               generic nw=8    16.356    18.667
+  721              generic nw=16    23.101    25.411
+  721                 const nw=1    15.360    17.771
+  721                 const nw=2    14.597    16.999
+  721                 const nw=4    15.356    17.753
+  721                 const nw=8    15.896    18.296
+  721                const nw=16    21.403    23.778
+  721                rows=2 nw=8    17.102    19.437
+  721                rows=4 nw=8    17.449    19.775
+
+ 1291        deployed flashinfer    30.838    33.701
+ 1291            current wrapper    24.448    27.053
+ 1291         current bare run()    24.387    26.979
+ 1291       null kernel same sig    12.355    14.981
+ 1291               generic nw=1    24.082    26.674
+ 1291               generic nw=2    23.296    25.891
+ 1291               generic nw=4    22.464    25.093
+ 1291               generic nw=8    24.379    27.004
+ 1291              generic nw=16    36.810    39.440
+ 1291                 const nw=1    23.555    26.202
+ 1291                 const nw=2    23.040    25.639
+ 1291                 const nw=4    22.126    24.739
+ 1291                 const nw=8    23.442    26.067
+ 1291                const nw=16    34.260    36.887
+ 1291                rows=2 nw=8    24.717    27.307
+ 1291                rows=4 nw=8    27.315    29.868
+
+ 4501        deployed flashinfer    83.328    87.381
+ 4501            current wrapper    67.319    71.109
+ 4501         current bare run()    67.268    70.978
+ 4501       null kernel same sig    32.674    36.280
+ 4501               generic nw=1    59.042    62.755
+ 4501               generic nw=2    58.547    62.265
+ 4501               generic nw=4    57.865    61.580
+ 4501               generic nw=8    67.200    70.887
+ 4501              generic nw=16   111.881   115.616
+ 4501                 const nw=1    59.238    62.964
+ 4501                 const nw=2    58.470    62.253
+ 4501                 const nw=4    57.677    61.413
+ 4501                 const nw=8    64.751    68.467
+ 4501                const nw=16   104.098   107.921
+ 4501                rows=2 nw=8    63.505    67.144
+ 4501                rows=4 nw=8    65.903    69.560
+
+ 8192        deployed flashinfer   145.216   149.961
+ 8192            current wrapper   116.083   120.713
+ 8192         current bare run()   115.917   120.621
+ 8192       null kernel same sig    56.064    60.603
+ 8192               generic nw=1    99.738   104.323
+ 8192               generic nw=2    99.072   103.644
+ 8192               generic nw=4    98.586   103.086
+ 8192               generic nw=8   115.981   120.615
+ 8192              generic nw=16   197.824   202.335
+ 8192                 const nw=1    99.891   104.406
+ 8192                 const nw=2    99.021   103.440
+ 8192                 const nw=4    98.163   102.640
+ 8192                 const nw=8   111.245   115.614
+ 8192                const nw=16   184.179   188.743
+ 8192                rows=2 nw=8   107.290   111.935
+ 8192                rows=4 nw=8   106.637   111.328
+
+const-kernel check M=    1 max_abs_vs_baseline=0.000e+00 nan=False
+const-kernel check M=    7 max_abs_vs_baseline=3.906e-03 nan=False
+const-kernel check M=   46 max_abs_vs_baseline=0.000e+00 nan=False
+const-kernel check M= 1291 max_abs_vs_baseline=1.562e-02 nan=False
+
+summary (event/wall medians of medians):
+  gen1: 1:7.42 7:7.51 8:7.91 46:8.29 181:10.16 721:15.48 1291:24.08 4501:59.04 8192:99.74
+  gen2: 1:7.44 7:7.46 8:7.89 46:8.37 181:10.10 721:14.78 1291:23.30 4501:58.55 8192:99.07
+  gen4: 1:7.42 7:7.50 8:7.88 46:8.32 181:10.17 721:15.35 1291:22.46 4501:57.86 8192:98.59
+  gen8: 1:7.37 7:7.36 8:7.92 46:8.15 181:10.24 721:16.36 1291:24.38 4501:67.20 8192:115.98

@@ -1,0 +1,4 @@
+TRITON_CACHE_DIR = /tmp/kda-metax/triton_cache_cold_poc1v2
+cold first call (JIT compile + module load + launch): 2.657 s
+warm 2000 calls: 8.953 us/call (wall incl. sync amortized)
+out[0,:4] = [-0.0059814453125, -0.486328125, -0.04931640625, -0.44921875]

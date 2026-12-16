@@ -1,0 +1,3003 @@
+{
+  "task": "qwen3_8b__fused_add_rmsnorm_metax",
+  "baseline_kind": "binary_api",
+  "baseline_binary": "/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so",
+  "tolerance": {
+    "atol": 0.07,
+    "rtol": 0.02
+  },
+  "torch": "2.10.0+metax3.10.1.3",
+  "device": "MetaX C500",
+  "candidate_metadata": {
+    "captured_m": 4,
+    "hidden": 4096,
+    "device": 0,
+    "num_warps": 4,
+    "block": 4096,
+    "even": true,
+    "launch_path": "cached-run",
+    "n_regs": 79,
+    "n_spills": 0,
+    "triton_version": "3.6.0"
+  },
+  "all_ok": true,
+  "expected_fail_ok": true,
+  "rows": [
+    {
+      "id": "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096",
+      "observed_calls": 5328,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096",
+      "observed_calls": 1152,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.0069444444961845875,
+          "rms": 9.901353223540355e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007518797181546688,
+          "rms": 1.1743297363864258e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007518797181546688,
+          "rms": 1.1349648048053496e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.006369426846504211,
+          "rms": 2.042502637777943e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007462686393409967,
+          "rms": 2.127904554072302e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007462686393409967,
+          "rms": 2.949541521957144e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.936158696480561e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0078125,
+          "max_rel": 0.007692307699471712,
+          "rms": 9.438134839001577e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.9666747903102078e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007692307699471712,
+          "rms": 1.6823123587528244e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007518797181546688,
+          "rms": 1.591371801623609e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007692307699471712,
+          "rms": 1.7042239051079378e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.00390625,
+          "max_rel": 0.006493506487458944,
+          "rms": 8.999142664833926e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.00390625,
+          "max_rel": 0.006493506487458944,
+          "rms": 8.999142664833926e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0078125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.1222430657653604e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0078125,
+          "max_rel": 0.007352941203862429,
+          "rms": 1.0483200640010182e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0078125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.1398145943530835e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.0069444444961845875,
+          "rms": 1.4882825780659914e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007194244768470526,
+          "rms": 1.0558940630289726e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007194244768470526,
+          "rms": 1.2749112102028448e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.015625,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.231221995112719e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.2845013770856895e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.03125,
+          "max_rel": 0.007751937955617905,
+          "rms": 1.5376906958408654e-05,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096",
+      "observed_calls": 72,
+      "production": true,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0014__16x4096_16x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.001953125,
+          "max_rel": 0.004219409078359604,
+          "rms": 7.62939453125e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.001953125,
+          "max_rel": 0.004219409078359604,
+          "rms": 7.62939453125e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0015__20x4096_20x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.005524862091988325,
+          "rms": 2.1324805743461184e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.005524862091988325,
+          "rms": 2.1324805743461184e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0016__6x4096_6x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0017__10x4096_10x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0018__11x4096_11x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0019__27x4096_27x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0020__34x4096_34x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0021__4x4096_4x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__warmup_only__0022__5x4096_5x4096_4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__fallback_probe__0023__4x4096_strided_bf16",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": true,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        8192,
+        1
+      ],
+      "route": "baseline-fallback",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true,
+        "route_is_fallback": true,
+        "candidate_vs_baseline_exact": true
+      },
+      "ok": true
+    },
+    {
+      "id": "fused_add_rmsnorm__fallback_probe__0024__4x4096_fp16",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": true,
+      "x_dtype": "torch.float16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "baseline-fallback",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true,
+        "route_is_fallback": true,
+        "candidate_vs_baseline_exact": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__rows2__2x4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__rows38__38x4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0001220703125,
+          "max_rel": 0.006289307959377766,
+          "rms": 3.094127976055461e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0001220703125,
+          "max_rel": 0.006289307959377766,
+          "rms": 3.094127976055461e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__eps1e-5__38x4096",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        4096,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__masked_n6144__4x6144",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        6144,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 0.000244140625,
+          "max_rel": 0.005586592014878988,
+          "rms": 1.557343694003066e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.000244140625,
+          "max_rel": 0.005586592014878988,
+          "rms": 1.557343694003066e-06,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "edge__pow2_n2048__4x2048",
+      "observed_calls": 0,
+      "production": false,
+      "fallback_probe": false,
+      "x_dtype": "torch.bfloat16",
+      "x_stride": [
+        2048,
+        1
+      ],
+      "route": "mctriton",
+      "baseline_vs_oracle": {
+        "x": {
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.0049019609577953815,
+          "rms": 6.743495646333031e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 6.103515625e-05,
+          "max_rel": 0.004926108289510012,
+          "rms": 6.743495646333031e-07,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "weight_ptr_unchanged": true,
+        "x_vs_baseline_tol": true,
+        "x_vs_oracle_tol": true,
+        "residual_vs_baseline_tol": true,
+        "residual_vs_oracle_tol": true,
+        "residual_baseline_bitexact": true,
+        "residual_candidate_bitexact": true,
+        "x_shape": true,
+        "residual_shape": true,
+        "x_dtype": true,
+        "residual_dtype": true,
+        "device": true,
+        "x_stride": true,
+        "residual_stride": true,
+        "contiguous": true,
+        "no_nan_inf": true,
+        "x_mutated": true,
+        "residual_mutated": true,
+        "weight_unmutated": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__strided_rows__8x4096_stride8192",
+      "route": "baseline-fallback",
+      "checks": {
+        "route_is_fallback": true,
+        "return_none": true,
+        "matches_baseline_exactly": true,
+        "candidate_vs_oracle_tol": true,
+        "stride_preserved": true
+      },
+      "candidate_vs_baseline": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "candidate_vs_oracle": {
+        "x": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        },
+        "residual": {
+          "max_abs": 0.0,
+          "max_rel": 0.0,
+          "rms": 0.0,
+          "nan": false,
+          "inf": false
+        }
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__guard_negative_cases__4x4096",
+      "route": "guard-only",
+      "cases": {
+        "normal_contract": {
+          "got": true,
+          "expected": true
+        },
+        "exact_alias": {
+          "got": true,
+          "expected": true
+        },
+        "fp16_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "cpu_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "non_contiguous_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "short_weight_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "wrong_weight_ndim_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "bad_eps_type_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "partial_overlap_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "weight_overlap_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "empty_m_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "huge_hidden_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "mixed_device_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "wrong_residual_shape_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "short_residual_rejected": {
+          "got": false,
+          "expected": false
+        },
+        "cpu_weight_rejected": {
+          "got": false,
+          "expected": false
+        }
+      },
+      "fast_key_partition": {
+        "wrong_residual_shape": true,
+        "cpu_residual": true,
+        "cpu_weight": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__stream_switch__4x4096",
+      "route": "mctriton",
+      "stream_correctness_checks": [
+        true,
+        true,
+        true
+      ],
+      "side_stream_launch_checks": [
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "id": "probe__public_entry_fallback__strided_and_fp16",
+      "route": "baseline-fallback",
+      "strided_checks": {
+        "route_is_fallback": true,
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "pointers_unchanged": true,
+        "matches_baseline_exactly": true,
+        "stride_preserved": true
+      },
+      "fp16_checks": {
+        "route_is_fallback": true,
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "pointers_unchanged": true,
+        "matches_baseline_exactly": true
+      },
+      "collision_checks": {
+        "warm_call_returns_none": true,
+        "wrong_shape_falls_back_and_raises": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__baseline_identity_assertions",
+      "route": "baseline-identity",
+      "checks": {
+        "assert_versions_passes": true,
+        "assert_binary_passes": true,
+        "wrong_sha_raises": true,
+        "wrong_suffix_raises": true,
+        "wrong_version_raises": true
+      },
+      "binary": "/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so",
+      "ok": true
+    },
+    {
+      "id": "probe__adapter_state_pools",
+      "route": "adapter-only",
+      "rows": {
+        "fused_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__mixed_concurrency8__0002__8x4096_8x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__mixed_concurrency8__0003__7x4096_7x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0004__1291x4096_1291x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 101,
+          "inner": 32,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0005__181x4096_181x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 724,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0006__2251x4096_2251x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 58,
+          "inner": 32,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0007__4501x4096_4501x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 29,
+          "inner": 16,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 2849,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0009__721x4096_721x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 181,
+          "inner": 64,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0010__809x4096_809x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 162,
+          "inner": 64,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0011__8192x4096_8192x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 16,
+          "inner": 8,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        },
+        "fused_add_rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096": {
+          "identical_slots": true,
+          "overflow_raises": true,
+          "capacity": 4096,
+          "inner": 128,
+          "capacity_ok": true
+        }
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alignment_cache_key",
+      "route": "dispatch-only",
+      "checks": {
+        "keys_differ": true,
+        "alignment_components_differ": true,
+        "unkeyed_tuple_equal": true,
+        "aligned_correct": true,
+        "misaligned_correct": true,
+        "mixed_or_would_collide": true,
+        "mixed_per_pointer_keys_differ": true,
+        "mixed_a_correct": true,
+        "mixed_b_correct": true
+      },
+      "key_aligned": "(4, 4096, 0, 0)",
+      "key_misaligned": "(4, 4096, 0, 512)",
+      "ok": true
+    },
+    {
+      "id": "probe__eps_scalar_specialization",
+      "route": "dispatch-only",
+      "checks": {
+        "eps_1_correct": true,
+        "eps_2_correct": true,
+        "eps_1e-06_correct": true,
+        "eps_1.0_correct": true,
+        "launcher_key_epsilon_independent": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__monkeypatch_rejected",
+      "route": "identity-gate",
+      "checks": {
+        "clean_callable_ok": true,
+        "monkeypatch_rejected": true,
+        "reverted_ok": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__version_arity_guard",
+      "route": "dispatch-only",
+      "checks": {
+        "wrong_version_rejected": true,
+        "object_rejected": true,
+        "missing_metadata_rejected": true,
+        "kernel_grid_path_correct": true,
+        "metadata_reports_kernel_grid": true,
+        "kernel_grid_second_call_ran": true,
+        "kernel_grid_second_call_correct": true
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__device_cache_key",
+      "route": "dispatch-only",
+      "checks": {
+        "device_component_present": true,
+        "different_device_key_differs": true
+      },
+      "note": "single-GPU task: multi-device execution is not exercised",
+      "ok": true
+    },
+    {
+      "id": "probe__weight_numel_guard_necessity",
+      "route": "dispatch-only",
+      "checks": {
+        "guard_rejected": true,
+        "bypass_fails": true
+      },
+      "failure_kind": "numeric_mismatch",
+      "oob_read_relative_to_tensor": true,
+      "sentinel_index": 4095,
+      "note": "the short weight's last element is a sentinel; the bypass launch reads it and produces a large deterministic mismatch",
+      "ok": true
+    },
+    {
+      "id": "probe__negative_no_residual_store",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "residual_bitexact": false,
+        "residual_vs_baseline_tol": false,
+        "residual_mutated": false
+      },
+      "ok": false
+    },
+    {
+      "id": "probe__negative_rounded_residual_variance",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "cast_order_rstd_match": false,
+        "output_within_tolerance": true
+      },
+      "max_abs_output_drift": 0.0625,
+      "max_abs_rstd_drift": 9.47117805480957e-05,
+      "note": "output_within_tolerance may be true; the frozen bf16 rtol is larger than the rounding-induced drift, so cast-order is gated semantically by the rstd comparison",
+      "ok": false
+    },
+    {
+      "id": "probe__negative_allocates_new_buffers",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "x_ptr_unchanged": true,
+        "residual_ptr_unchanged": true,
+        "x_mutated": false,
+        "residual_mutated": false,
+        "fresh_outputs_are_not_inputs": true
+      },
+      "ok": false
+    },
+    {
+      "id": "probe__negative_mutates_weight",
+      "route": "negative-variant",
+      "expected_fail": true,
+      "checks": {
+        "weight_unmutated": false,
+        "residual_mutated": true,
+        "x_mutated": true
+      },
+      "ok": false
+    },
+    {
+      "id": "probe__alias_x_is_residual__1x4096",
+      "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
+      "candidate_vs_baseline": {
+        "max_abs": 0.0,
+        "max_rel": 0.0,
+        "rms": 0.0,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.0,
+        "max_rel": 0.0,
+        "rms": 0.0,
+        "nan": false,
+        "inf": false
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alias_x_is_residual__4x4096",
+      "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
+      "candidate_vs_baseline": {
+        "max_abs": 0.001953125,
+        "max_rel": 0.006211180239915848,
+        "rms": 1.52587890625e-05,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.001953125,
+        "max_rel": 0.006211180239915848,
+        "rms": 1.52587890625e-05,
+        "nan": false,
+        "inf": false
+      },
+      "ok": true
+    },
+    {
+      "id": "probe__alias_x_is_residual__8192x4096",
+      "route": "mctriton",
+      "checks": {
+        "return_none_baseline": true,
+        "return_none_candidate": true,
+        "buffer_ptr_unchanged": true,
+        "buffer_mutated": true,
+        "no_nan_inf": true,
+        "candidate_vs_baseline_tol": true,
+        "candidate_vs_oracle_tol": true
+      },
+      "candidate_vs_baseline": {
+        "max_abs": 0.03125,
+        "max_rel": 0.0078125,
+        "rms": 1.4073336387809832e-05,
+        "nan": false,
+        "inf": false
+      },
+      "candidate_vs_oracle_norm2x": {
+        "max_abs": 0.03125,
+        "max_rel": 0.007751937955617905,
+        "rms": 1.4311585800896864e-05,
+        "nan": false,
+        "inf": false
+      },
+      "ok": true
+    }
+  ]
+}

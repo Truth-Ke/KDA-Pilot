@@ -1,0 +1,12 @@
+
+=== M=1 (event/wall us per call) ===
+  bare cached run()        event=  7.114 wall=  7.683
+  rmsnorm_candidate        event=  8.866 wall=  9.443
+  adapter.call_candidate   event=  9.009 wall=  9.592
+  adapter.call_baseline    event=  9.379 wall= 10.290
+
+=== M=8 (event/wall us per call) ===
+  bare cached run()        event=  6.992 wall=  7.901
+  rmsnorm_candidate        event=  8.760 wall=  9.663
+  adapter.call_candidate   event=  8.853 wall=  9.758
+  adapter.call_baseline    event=  9.467 wall= 10.397

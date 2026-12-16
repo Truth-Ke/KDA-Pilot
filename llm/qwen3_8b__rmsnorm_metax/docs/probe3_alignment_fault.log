@@ -1,0 +1,41 @@
+[20:13:48.906][MXC][E]memory violation(0x4): memory access offset is negative, out of bounds, or misaligned in kernel
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :1491: call get queue logic id fail!(queuePhyId=0,queuephyId=0)
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :140 : trapping pipeID=0,queueID=0!
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :141 : trapping virtualDevice=0x5575bd9fcff0!
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :1045: Node ID is 2, Wave ID is 1065353215
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :1073: debug info: 0x7c,0x00,0x00,0x10,0x06,0x0a,0x7f,0x3e,0xe0,0x23,0x00,0x00,0x40,0x00,0x00,0x00,
+[20:13:48.907][MCR][E]mx_device.cpp            :11128: trap:precise positioning.
+[20:13:48.907][MCR][E]mx_device.cpp            :11133: trapping: kernelName: _ZN10flashinfer4norm29RMSNormKernelOptimizedDynamicILb0ELj8ELj64E15__maca_bfloat16EEvPT2_S4_S4_jjjf ,commandIndex: 7 , trapType: Memory Violation(0x4)
+[20:13:48.907][MCR][E]mx_trapProcess.cpp       :965 : Memory violation(0x4) exception happened in the shader, the mcruntime api will be disabled
+=== alignment specialization ===
+M=1: x_align=0 x_off_align=2 asm_keys=['source', 'ttir', 'ttgir', 'mlir', 'llir', 'mcfatbin']
+Traceback (most recent call last):
+  File "/opt/conda/lib/python3.12/site-packages/torch/cuda/__init__.py", line 1185, in synchronize
+    return torch._C._cuda_synchronize()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: an illegal memory access was encountered
+ErrorCode: cudaErrorIllegalAddress
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/kda-metax/tasks/qwen3_8b__rmsnorm_metax/tests/probe3.py", line 175, in <module>
+    main()
+  File "/tmp/kda-metax/tasks/qwen3_8b__rmsnorm_metax/tests/probe3.py", line 102, in main
+    torch.cuda.synchronize()
+  File "/opt/conda/lib/python3.12/site-packages/torch/cuda/__init__.py", line 1184, in synchronize
+    with torch.cuda.device(device):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/site-packages/torch/cuda/__init__.py", line 562, in __exit__
+    self.idx = torch.cuda._maybe_exchange_device(self.prev_idx)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: an illegal memory access was encountered
+ErrorCode: cudaErrorIllegalAddress
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+

@@ -1,0 +1,64 @@
+== workload rmsnorm__decode_bs1__0001__1x4096_4096 ==
+PASSED speedup=0.9985 baseline=9.054us candidate=9.068us
+== workload rmsnorm__mixed_concurrency8__0002__8x4096_4096 ==
+PASSED speedup=1.0443 baseline=9.662us candidate=9.252us
+== workload rmsnorm__mixed_concurrency8__0003__7x4096_4096 ==
+PASSED speedup=0.9617 baseline=9.186us candidate=9.552us
+== workload rmsnorm__prefill_sweep__0004__1291x4096_4096 ==
+PASSED speedup=0.9893 baseline=27.992us candidate=28.296us
+== workload rmsnorm__prefill_sweep__0005__181x4096_4096 ==
+PASSED speedup=0.9664 baseline=9.940us candidate=10.286us
+== workload rmsnorm__prefill_sweep__0006__2251x4096_4096 ==
+PASSED speedup=1.0040 baseline=44.064us candidate=43.888us
+== workload rmsnorm__prefill_sweep__0007__4501x4096_4096 ==
+PASSED speedup=1.0002 baseline=81.296us candidate=81.280us
+== workload rmsnorm__prefill_sweep__0008__46x4096_4096 ==
+PASSED speedup=1.0443 baseline=9.656us candidate=9.246us
+== workload rmsnorm__prefill_sweep__0009__721x4096_4096 ==
+PASSED speedup=1.0208 baseline=19.480us candidate=19.084us
+== workload rmsnorm__prefill_sweep__0010__809x4096_4096 ==
+PASSED speedup=1.0174 baseline=20.356us candidate=20.008us
+== workload rmsnorm__prefill_sweep__0011__8192x4096_4096 ==
+PASSED speedup=1.0004 baseline=143.872us candidate=143.808us
+== workload rmsnorm__decode_bs1__0012__13x4096_4096 ==
+PASSED speedup=1.0434 baseline=9.576us candidate=9.178us
+== workload rmsnorm__prefill_sweep__0013__32x4096_4096 ==
+PASSED speedup=1.0452 baseline=9.656us candidate=9.238us
+== workload rmsnorm__warmup_only__0014__16x4096_4096 ==
+PASSED speedup=1.0398 baseline=9.664us candidate=9.294us
+== workload rmsnorm__warmup_only__0015__20x4096_4096 ==
+PASSED speedup=1.0119 baseline=9.390us candidate=9.280us
+== workload rmsnorm__warmup_only__0016__6x4096_4096 ==
+PASSED speedup=0.9588 baseline=9.164us candidate=9.558us
+== workload rmsnorm__warmup_only__0017__10x4096_4096 ==
+PASSED speedup=0.9593 baseline=9.250us candidate=9.642us
+== workload rmsnorm__warmup_only__0018__11x4096_4096 ==
+PASSED speedup=1.0341 baseline=9.644us candidate=9.326us
+== workload rmsnorm__warmup_only__0019__27x4096_4096 ==
+PASSED speedup=1.0434 baseline=9.660us candidate=9.258us
+== workload rmsnorm__warmup_only__0020__34x4096_4096 ==
+PASSED speedup=1.0429 baseline=9.634us candidate=9.238us
+== workload rmsnorm__warmup_only__0021__4x4096_4096 ==
+PASSED speedup=0.9607 baseline=9.196us candidate=9.572us
+== workload rmsnorm__warmup_only__0022__5x4096_4096 ==
+PASSED speedup=1.0445 baseline=9.664us candidate=9.252us
+{
+  "event": "summary",
+  "headline": {
+    "production_workloads": 13,
+    "geomean_speedup": 1.0100692911555074,
+    "arithmetic_mean_speedup": 1.0104480185514417,
+    "min_speedup": 0.9616833694376828,
+    "max_speedup": 1.0452478807068333
+  },
+  "passed": 22,
+  "total": 22,
+  "device_smi_after": "mx-smi  version: 3.100.0\n\n=================== MetaX System Management Interface Log ===================\nTimestamp                                         : Thu Dec 10 20:35:48 2026\n\nAttached GPUs                                     : 8\n+---------------------------------------------------------------------------------+\n| MX-SMI 3.100.0                     Kernel Mode Driver Version: 2.15.9           |\n| MACA Version: 3.10.1.11            BIOS Version: 1.25.1.0                       |\n|------------------+-----------------+---------------------+----------------------|\n| Board       Name | GPU   Persist-M | Bus-id              | GPU-Util      sGPU-M |\n| Pwr:Usage/Cap    | Temp       Perf | Memory-Usage        | GPU-State            |\n|==================+=================+=====================+======================|\n| 0     MetaX C500 | 0           Off | 0000:08:00.0        | 0%          Disabled |\n| 70W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 1     MetaX C500 | 1           Off | 0000:09:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 56611/65536 MiB     | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 2     MetaX C500 | 2           Off | 0000:0e:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 3     MetaX C500 | 3           Off | 0000:11:00.0        | 0%          Disabled |\n| 57W / 350W       | 31C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 4     MetaX C500 | 4           Off | 0000:32:00.0        | 0%          Disabled |\n| 58W / 350W       | 32C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 5     MetaX C500 | 5           Off | 0000:38:00.0        | 0%          Disabled |\n| 67W / 350W       | 34C          P9 | 1121/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 6     MetaX C500 | 6           Off | 0000:3b:00.0        | 0%          Disabled |\n| 57W / 350W       | 33C          P0 | 864/65536 MiB       | Available            |\n+------------------+-----------------+---------------------+----------------------+\n| 7     MetaX C500 | 7           Off | 0000:3c:00.0        | 0%          Disabled |\n| 69W / 350W       | 34C          P9 | 1121/65536 MiB      | Available            |\n+------------------+-----------------+---------------------+----------------------+\n\n+---------------------------------------------------------------------------------+\n| Process:                                                                        |\n|  GPU                    PID         Process Name                 GPU Memory     |\n|                                                                  Usage(MiB)     |\n|=================================================================================|\n|  0                    94512         sglang::schedul              55744          |\n|  1                    94743         sglang::schedul              55744          |\n|  5                    79794         python                       256            |\n|  7                    91556         python                       256            |\n+---------------------------------------------------------------------------------+\n\nEnd of Log",
+  "idle_after": {
+    "physical_id": 7,
+    "util_pct": 0.0,
+    "mem_used_mib": 1121.0,
+    "mem_total_mib": 65536.0,
+    "compute_processes": []
+  }
+}

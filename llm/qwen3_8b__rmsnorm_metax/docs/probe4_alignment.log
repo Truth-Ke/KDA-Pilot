@@ -1,0 +1,32 @@
+=== aligned vs alignment-agnostic build ===
+M=1: x_align=0 x_off_align=2 y_off_align=2
+   aligned build / aligned bufs: max_abs_vs_oracle=0.000e+00 nan=False
+   agnostic build / offset bufs: max_abs_vs_oracle=0.000e+00 nan=False
+   aligned  build: event=   5.997 wall=   6.685
+   agnostic build: event=   6.128 wall=   6.560
+   agnostic build on ALIGNED bufs: event=   6.094 wall=   6.440
+M=721: x_align=0 x_off_align=2 y_off_align=2
+   aligned build / aligned bufs: max_abs_vs_oracle=7.812e-03 nan=False
+   agnostic build / offset bufs: max_abs_vs_oracle=7.812e-03 nan=False
+   aligned  build: event=  13.793 wall=  14.641
+   agnostic build: event=  24.213 wall=  25.053
+   agnostic build on ALIGNED bufs: event=  23.331 wall=  24.192
+M=8192: x_align=0 x_off_align=2 y_off_align=2
+   aligned build / aligned bufs: max_abs_vs_oracle=3.125e-02 nan=False
+   agnostic build / offset bufs: max_abs_vs_oracle=1.562e-02 nan=False
+   aligned  build: event=  97.106 wall= 100.149
+   agnostic build: event= 194.079 wall= 197.125
+   agnostic build on ALIGNED bufs: event= 178.002 wall= 181.037
+
+=== metadata + wrapper prototypes ===
+metadata: {}
+   shape <missing>
+   stride <missing>
+   dtype <missing>
+   device <missing>
+   storage_offset <missing>
+costs: shape=0.120 stride=0.124 dtype=0.069 data_ptr=0.090 dev_idx=0.113 meta=0.230
+  bare run             event=  6.973 wall=  6.997
+  proto key-only x     event=  7.566 wall=  7.604
+  proto key + guards   event=  8.499 wall=  8.600
+  current wrapper      event=  8.977 wall=  8.981

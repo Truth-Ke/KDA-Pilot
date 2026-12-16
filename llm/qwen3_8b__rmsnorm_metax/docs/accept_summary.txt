@@ -1,0 +1,40 @@
+Shape regimes: decode proxy M <= 8, prefill proxy M > 8
+Rows below are from bench/results_accept_run1.jsonl
+decode: lower wall geomean 1.0834, spread 1.351%
+prefill: lower wall geomean 1.2869, spread 0.661%
+                                              id   regime   b_wall   c_wall  wall_sp   ev_sp
+          rmsnorm__decode_bs1__0001__1x4096_4096   decode    10.27     9.65    1.064   1.045
+  rmsnorm__mixed_concurrency8__0002__8x4096_4096   decode    10.49     9.60    1.093   1.081
+  rmsnorm__mixed_concurrency8__0003__7x4096_4096   decode    10.39     9.50    1.093   1.079
+    rmsnorm__prefill_sweep__0004__1291x4096_4096  prefill    29.59    22.32    1.326   1.334
+     rmsnorm__prefill_sweep__0005__181x4096_4096  prefill    11.15     9.47    1.177   1.175
+    rmsnorm__prefill_sweep__0006__2251x4096_4096  prefill    46.22    33.98    1.360   1.389
+    rmsnorm__prefill_sweep__0007__4501x4096_4096  prefill    83.34    58.52    1.424   1.436
+      rmsnorm__prefill_sweep__0008__46x4096_4096  prefill    10.39     9.27    1.121   1.115
+     rmsnorm__prefill_sweep__0009__721x4096_4096  prefill    20.01    14.09    1.420   1.436
+     rmsnorm__prefill_sweep__0010__809x4096_4096  prefill    20.94    14.77    1.417   1.435
+    rmsnorm__prefill_sweep__0011__8192x4096_4096  prefill   146.98   101.12    1.453   1.474
+         rmsnorm__decode_bs1__0012__13x4096_4096  prefill    10.64     9.28    1.146   1.125
+      rmsnorm__prefill_sweep__0013__32x4096_4096  prefill    10.38     9.46    1.097   1.087
+
+[decode] rows=3 calls=91
+  wall geomean 1.0834  event 1.0682  call-weighted wall 1.0692
+  min 1.064  max 1.093  below floor 0
+  A/A 1.0011 -> beats A/A; 1.0x target met
+
+[prefill] rows=10 calls=10
+  wall geomean 1.2869  event 1.2918  call-weighted wall 1.2869
+  min 1.097  max 1.453  below floor 0
+  A/A 1.0010 -> beats A/A; 1.0x target met
+
+  gate run_complete_and_idle        PASS
+  gate row_set_complete             PASS
+  gate no_failed_rows               PASS
+  gate decode_improves_on_aa        PASS
+  gate prefill_improves_on_aa       PASS
+  gate no_row_below_floor           PASS
+  gate independent_retests          PASS
+  gate comparable_retests           PASS
+  gate formal_repeat                PASS
+
+VERDICT: PROMOTE

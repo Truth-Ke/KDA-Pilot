@@ -1,0 +1,38 @@
+
+=== device identity (mx-smi physical id from CUDA_VISIBLE_DEVICES) ===
+CUDA_VISIBLE_DEVICES = 7 -> physical 7
+mx-smi: {'name': 'C500', 'pci_bus_id': '0000:3c:00.0'}
+torch device name: MetaX C500
+torch props: pci_bus_id=60 multi_processor_count=104 total_mem_GiB=63.6
+
+=== versions ===
+torch: 2.10.0+metax3.10.1.3 torch.version.cuda: 11.6
+triton: 3.6.0 /opt/conda/lib/python3.12/site-packages/triton/__init__.py
+flashinfer: 0.2.6+metax3.10.1.3torch2.10 /opt/conda/lib/python3.12/site-packages/flashinfer/__init__.py
+deployed symbol: <function rmsnorm at 0x7f731652eb60> module: flashinfer.norm
+deployed source: /opt/conda/lib/python3.12/site-packages/flashinfer/norm.py
+
+=== isolation ===
+sglang modules loaded after baseline import: NONE
+
+=== semantics vs independent fp32 oracle; contract checks ===
+M=    1 ret_is_out=True max_abs=0.000e+00 max_rel=0.000e+00 nan=False shape=(1, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+M=    7 ret_is_out=True max_abs=0.000e+00 max_rel=0.000e+00 nan=False shape=(7, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+M=   46 ret_is_out=True max_abs=1.953e-03 max_rel=5.319e-03 nan=False shape=(46, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+M=  181 ret_is_out=True max_abs=3.906e-03 max_rel=6.098e-03 nan=False shape=(181, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+M= 1291 ret_is_out=True max_abs=1.562e-02 max_rel=7.692e-03 nan=False shape=(1291, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+M= 8192 ret_is_out=True max_abs=1.562e-02 max_rel=7.812e-03 nan=False shape=(8192, 4096) stride=(4096, 1) dtype=torch.bfloat16 x_unmutated=True w_unmutated=True
+
+=== loaded flashinfer AOT .so ===
+/opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
+
+=== MACA dispatch facts ===
+torch.cuda.current_stream()      event=  4.073us wall=  4.074us
+_cuda_getCurrentRawStream(0)    event=  0.088us wall=  0.089us
+deployed fi_rmsnorm (M=1)       event=  9.217us wall=  9.578us
+kernel[grid] returned: CompiledKernel has run: True has packed_metadata: True has function: True
+copy kernel[grid] dispatch      event= 12.315us wall= 12.643us
+copy cached run() dispatch      event=  5.951us wall=  6.282us
+run signature: (gridX, gridY, gridZ, stream, function, *args)
+
+=== done ===

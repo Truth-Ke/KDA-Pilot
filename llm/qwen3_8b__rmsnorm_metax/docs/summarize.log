@@ -1,0 +1,37 @@
+  self-test clean win              expected=True got=True OK
+  self-test failed row             expected=False got=False OK
+  self-test regression             expected=False got=False OK
+  self-test below floor            expected=False got=False OK
+  self-test non-prod ignored       expected=True got=True OK
+                                                id   b_wall   c_wall  wall_sp   ev_sp prod
+            rmsnorm__decode_bs1__0001__1x4096_4096    10.03     9.34    1.074   1.055 True
+    rmsnorm__mixed_concurrency8__0002__8x4096_4096    10.40     9.25    1.125   1.103 True
+    rmsnorm__mixed_concurrency8__0003__7x4096_4096    10.20     9.39    1.087   1.071 True
+      rmsnorm__prefill_sweep__0004__1291x4096_4096    29.30    22.37    1.310   1.323 True
+       rmsnorm__prefill_sweep__0005__181x4096_4096    10.83     9.47    1.144   1.131 True
+      rmsnorm__prefill_sweep__0006__2251x4096_4096    46.36    33.78    1.372   1.406 True
+      rmsnorm__prefill_sweep__0007__4501x4096_4096    83.26    58.46    1.424   1.451 True
+        rmsnorm__prefill_sweep__0008__46x4096_4096    10.74     9.58    1.121   1.112 True
+       rmsnorm__prefill_sweep__0009__721x4096_4096    19.99    13.69    1.461   1.492 True
+       rmsnorm__prefill_sweep__0010__809x4096_4096    20.97    14.60    1.436   1.465 True
+      rmsnorm__prefill_sweep__0011__8192x4096_4096   146.97   100.80    1.458   1.470 True
+           rmsnorm__decode_bs1__0012__13x4096_4096    10.41     9.14    1.139   1.129 True
+        rmsnorm__prefill_sweep__0013__32x4096_4096    10.63     9.15    1.161   1.147 True
+          rmsnorm__warmup_only__0014__16x4096_4096    10.38     9.52    1.090   1.080 False
+          rmsnorm__warmup_only__0015__20x4096_4096    10.15     9.10    1.116   1.089 False
+           rmsnorm__warmup_only__0016__6x4096_4096    10.17     9.30    1.093   1.080 False
+          rmsnorm__warmup_only__0017__10x4096_4096    10.21     9.41    1.085   1.071 False
+          rmsnorm__warmup_only__0018__11x4096_4096    10.52     9.12    1.154   1.148 False
+          rmsnorm__warmup_only__0019__27x4096_4096    10.60     9.15    1.159   1.152 False
+          rmsnorm__warmup_only__0020__34x4096_4096    10.61     8.98    1.182   1.167 False
+           rmsnorm__warmup_only__0021__4x4096_4096    10.31     9.33    1.105   1.071 False
+           rmsnorm__warmup_only__0022__5x4096_4096    10.51     8.97    1.172   1.160 False
+
+production rows: 13
+wall  geomean: 1.2459  min 1.074  max 1.461
+event geomean: 1.2468
+  gate no_failed_rows                   PASS
+  gate wall_geomean_above_1             PASS
+  gate no_unexplained_below_floor       PASS
+
+VERDICT: PROMOTE

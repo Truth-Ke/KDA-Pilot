@@ -1,0 +1,58 @@
+                                                  id     B-vs-O     C-vs-B     C-vs-O   ok route
+              rmsnorm__decode_bs1__0001__1x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+      rmsnorm__mixed_concurrency8__0002__8x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+      rmsnorm__mixed_concurrency8__0003__7x4096_4096   0.00e+00   1.95e-03   1.95e-03 PASS mctriton
+        rmsnorm__prefill_sweep__0004__1291x4096_4096   1.56e-02   1.56e-02   1.56e-02 PASS mctriton
+         rmsnorm__prefill_sweep__0005__181x4096_4096   2.44e-04   1.56e-02   1.56e-02 PASS mctriton
+        rmsnorm__prefill_sweep__0006__2251x4096_4096   7.81e-03   1.56e-02   1.56e-02 PASS mctriton
+        rmsnorm__prefill_sweep__0007__4501x4096_4096   3.12e-02   1.56e-02   3.12e-02 PASS mctriton
+          rmsnorm__prefill_sweep__0008__46x4096_4096   0.00e+00   3.91e-03   3.91e-03 PASS mctriton
+         rmsnorm__prefill_sweep__0009__721x4096_4096   1.56e-02   1.56e-02   1.56e-02 PASS mctriton
+         rmsnorm__prefill_sweep__0010__809x4096_4096   3.91e-03   3.91e-03   3.91e-03 PASS mctriton
+        rmsnorm__prefill_sweep__0011__8192x4096_4096   3.12e-02   3.12e-02   3.12e-02 PASS mctriton
+             rmsnorm__decode_bs1__0012__13x4096_4096   2.44e-04   2.44e-04   0.00e+00 PASS mctriton
+          rmsnorm__prefill_sweep__0013__32x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0014__16x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0015__20x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+             rmsnorm__warmup_only__0016__6x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0017__10x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0018__11x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0019__27x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+            rmsnorm__warmup_only__0020__34x4096_4096   0.00e+00   3.91e-03   3.91e-03 PASS mctriton
+             rmsnorm__warmup_only__0021__4x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+             rmsnorm__warmup_only__0022__5x4096_4096   0.00e+00   0.00e+00   0.00e+00 PASS mctriton
+
+-- contract edge grid --
+                                     edge_bf16_1x512   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_1x2048   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_1x4096   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_1x6144   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_fp16_1x4096   0.00e+00   0.00e+00 PASS baseline-fallback
+                            edge_strided_rows_1x4096   0.00e+00   1.22e-04 PASS mctriton
+                                    edge_3d_1x2x2048   0.00e+00   0.00e+00 PASS baseline-fallback
+                                     edge_bf16_2x512   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_2x2048   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_2x4096   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_bf16_2x6144   0.00e+00   0.00e+00 PASS mctriton
+                                    edge_fp16_2x4096   0.00e+00   0.00e+00 PASS baseline-fallback
+                            edge_strided_rows_2x4096   0.00e+00   0.00e+00 PASS baseline-fallback
+                                    edge_3d_2x2x2048   0.00e+00   0.00e+00 PASS baseline-fallback
+                                    edge_bf16_38x512   0.00e+00   0.00e+00 PASS mctriton
+                                   edge_bf16_38x2048   0.00e+00   0.00e+00 PASS mctriton
+                                   edge_bf16_38x4096   0.00e+00   0.00e+00 PASS mctriton
+                                   edge_bf16_38x6144   0.00e+00   0.00e+00 PASS mctriton
+                                   edge_fp16_38x4096   0.00e+00   1.95e-03 PASS baseline-fallback
+                           edge_strided_rows_38x4096   0.00e+00   0.00e+00 PASS baseline-fallback
+                                   edge_3d_38x2x2048   0.00e+00   0.00e+00 PASS baseline-fallback
+                                  edge_bf16_4096x512   7.81e-03   7.81e-03 PASS mctriton
+                                 edge_bf16_4096x2048   1.56e-02   1.56e-02 PASS mctriton
+                                 edge_bf16_4096x4096   1.56e-02   1.56e-02 PASS mctriton
+                                 edge_bf16_4096x6144   1.56e-02   1.56e-02 PASS mctriton
+                                 edge_fp16_4096x4096   0.00e+00   3.91e-03 PASS baseline-fallback
+                         edge_strided_rows_4096x4096   0.00e+00   1.56e-02 PASS baseline-fallback
+                                 edge_3d_4096x2x2048   0.00e+00   1.56e-02 PASS baseline-fallback
+                              edge_misaligned_8x4096        nan   9.77e-04 PASS mctriton
+
+baseline binary: /opt/conda/lib/python3.12/site-packages/flashinfer/data/aot/norm/norm.so
+
+all_ok=True  rows=22  edge_rows=29

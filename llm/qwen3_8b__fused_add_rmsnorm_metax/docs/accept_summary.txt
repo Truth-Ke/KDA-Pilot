@@ -1,0 +1,43 @@
+
+== DECODE (M <= 8) ==
+                                                id     M  calls   b_wall   c_wall  wall_sp   ev_sp
+_add_rmsnorm__decode_bs1__0001__1x4096_1x4096_4096     1   5328    12.78    10.71    1.194   1.193
+norm__mixed_concurrency8__0003__7x4096_7x4096_4096     7     72    13.00    10.64    1.221   1.218
+norm__mixed_concurrency8__0002__8x4096_8x4096_4096     8   1152    13.17    10.84    1.215   1.218
+production rows: 3  production calls: 6552
+wall geomean (equal-weight): 1.2100  min 1.194  max 1.221
+wall geomean (call-weighted): 1.1976
+event geomean (equal-weight): 1.2097
+bootstrap 95% CI (geomean): [1.2027, 1.2237]  n=10000  low_clears_1.2x=True
+bootstrap 95% CI (call-weighted): [1.1861, 1.2279]
+  gate no_failed_rows                   PASS
+  gate wall_geomean_at_least_target     PASS
+  gate no_row_below_floor               PASS
+VERDICT [decode]: GO
+
+== PREFILL (M > 8) ==
+                                                id     M  calls   b_wall   c_wall  wall_sp   ev_sp
+dd_rmsnorm__decode_bs1__0012__13x4096_13x4096_4096    13     72    13.35    10.62    1.257   1.269
+rmsnorm__prefill_sweep__0013__32x4096_32x4096_4096    32     72    13.62    10.79    1.263   1.261
+rmsnorm__prefill_sweep__0008__46x4096_46x4096_4096    46     72    13.86    10.73    1.292   1.290
+snorm__prefill_sweep__0005__181x4096_181x4096_4096   181     72    15.75    10.70    1.472   1.482
+snorm__prefill_sweep__0009__721x4096_721x4096_4096   721     72    41.80    22.47    1.860   1.903
+snorm__prefill_sweep__0010__809x4096_809x4096_4096   809     72    43.15    24.16    1.786   1.834
+orm__prefill_sweep__0004__1291x4096_1291x4096_4096  1291     72    68.17    37.79    1.804   1.840
+orm__prefill_sweep__0006__2251x4096_2251x4096_4096  2251     72   107.04    58.80    1.820   1.858
+orm__prefill_sweep__0007__4501x4096_4501x4096_4096  4501     72   201.89   111.61    1.809   1.837
+orm__prefill_sweep__0011__8192x4096_8192x4096_4096  8192     72   364.52   198.98    1.832   1.857
+production rows: 10  production calls: 720
+wall geomean (equal-weight): 1.5989  min 1.257  max 1.860
+wall geomean (call-weighted): 1.5989
+event geomean (equal-weight): 1.6200
+bootstrap 95% CI (geomean): [1.5883, 1.6026]  n=10000  low_clears_1.2x=True
+bootstrap 95% CI (call-weighted): [1.5883, 1.6026]
+  gate no_failed_rows                   PASS
+  gate wall_geomean_at_least_target     PASS
+  gate no_row_below_floor               PASS
+VERDICT [prefill]: GO
+
+row set: match=True production_calls=7272/7272
+
+VERDICT: PROMOTE (both regimes GO)

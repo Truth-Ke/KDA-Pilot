@@ -1,0 +1,44 @@
+# Dispatch arbiter — the same kernel through three launch paths
+
+Run 2026-12-11 on physical GPU 4 (MetaX C500, triton 3.6.0), inside the
+acceptance bundle:
+
+```bash
+CUDA_VISIBLE_DEVICES=4 MACA_VISIBLE_DEVICES=4 REMOTE_GPU_ID=4 \
+  python -u tests/dispatch_arbiter.py --device cuda:0
+```
+
+`jit` = `_fused_add_rmsnorm_kernel[grid](...)` (Triton's normal binder);
+`cached` = the shipped `CompiledKernel.run(...)` direct launch;
+`deploy` = the deployed flashinfer/sgl_kernel path. Same tensors, interleaved,
+same inner count, bare calls (no adapter, no entry guard).
+
+| M | path | event_us | wall_us | vs deploy (event) | vs deploy (wall) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | jit | 14.77 | 15.44 | 0.708 | 0.724 |
+| 1 | cached | 6.62 | 7.27 | 1.578 | 1.539 |
+| 1 | deploy | 10.46 | 11.19 | 1.000 | 1.000 |
+| 8 | jit | 14.68 | 15.38 | 0.723 | 0.737 |
+| 8 | cached | 6.60 | 7.25 | 1.607 | 1.563 |
+| 8 | deploy | 10.62 | 11.34 | 1.000 | 1.000 |
+| 1024 | jit | 30.26 | 32.94 | 1.757 | 1.716 |
+| 1024 | cached | 28.91 | 32.25 | 1.839 | 1.753 |
+| 1024 | deploy | 53.17 | 56.53 | 1.000 | 1.000 |
+| 8192 | jit | 188.75 | 192.66 | 1.863 | 1.843 |
+| 8192 | cached | 187.58 | 191.18 | 1.875 | 1.858 |
+| 8192 | deploy | 351.66 | 355.15 | 1.000 | 1.000 |
+
+## Reading
+
+- **Decode (M=1/8): the win is the dispatch path, not the kernel.** Through
+  Triton's normal binder the same kernel is only **0.71–0.72x** of the deployed
+  path — it would lose. The cached `CompiledKernel.run` is **2.22–2.23x**
+  faster than the binder and reaches **1.54–1.58x** of the deployed path. This
+  is the measured basis for the cached-launch design; a candidate shipped with
+  the ordinary `kernel[grid]` launch would be a decode regression.
+- **Prefill (M=1024/8192): the win is the kernel.** `jit` already reads
+  1.76–1.86x of the deployed path; `cached` adds only 0.6–4.6%. The kernel is
+  the change that matters here.
+- The deployed path is not slow at decode (10.5 us): the Triton *binder* is.
+  Any future port that cannot use the private direct-launch ABI should keep the
+  deployed path for small M rather than ship a naive mcTriton launch.

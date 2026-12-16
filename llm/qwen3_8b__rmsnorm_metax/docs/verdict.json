@@ -1,0 +1,240 @@
+{
+  "floor": 0.96,
+  "headline": {
+    "production_rows": 13,
+    "wall_geomean": 1.2458871217770267,
+    "event_geomean": 1.2468178873296487,
+    "wall_min": 1.0735105362194226,
+    "wall_max": 1.460523070380608
+  },
+  "gates": {
+    "no_failed_rows": true,
+    "wall_geomean_above_1": true,
+    "no_unexplained_below_floor": true
+  },
+  "promote": true,
+  "failed_rows": [],
+  "below_floor_rows": [],
+  "rows": [
+    {
+      "id": "rmsnorm__decode_bs1__0001__1x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.138000197708607,
+      "candidate_event_us": 8.659999817609787,
+      "baseline_wall_us": 10.028714314103127,
+      "candidate_wall_us": 9.341980330646038,
+      "event_speedup": 1.055196349903706,
+      "wall_speedup": 1.0735105362194226
+    },
+    {
+      "id": "rmsnorm__mixed_concurrency8__0002__8x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.535999968647957,
+      "candidate_event_us": 8.646000176668167,
+      "baseline_wall_us": 10.398449376225471,
+      "candidate_wall_us": 9.245588444173336,
+      "event_speedup": 1.1029377485304148,
+      "wall_speedup": 1.1246930835190572
+    },
+    {
+      "id": "rmsnorm__mixed_concurrency8__0003__7x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.28600039333105,
+      "candidate_event_us": 8.667999878525734,
+      "baseline_wall_us": 10.201474651694298,
+      "candidate_wall_us": 9.387789759784937,
+      "event_speedup": 1.0712967839716245,
+      "wall_speedup": 1.0866748098040067
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0004__1291x4096_4096",
+      "production": true,
+      "baseline_event_us": 28.00000086426735,
+      "candidate_event_us": 21.172000095248222,
+      "baseline_wall_us": 29.303831979632378,
+      "candidate_wall_us": 22.37164881080389,
+      "event_speedup": 1.3225014518374,
+      "wall_speedup": 1.3098646517944956
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0005__181x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.917999617755413,
+      "candidate_event_us": 8.767999708652496,
+      "baseline_wall_us": 10.83302777260542,
+      "candidate_wall_us": 9.46992076933384,
+      "event_speedup": 1.1311587531153846,
+      "wall_speedup": 1.143940697760185
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0006__2251x4096_4096",
+      "production": true,
+      "baseline_event_us": 44.21599954366684,
+      "candidate_event_us": 31.440000981092453,
+      "baseline_wall_us": 46.35821096599102,
+      "candidate_wall_us": 33.779069781303406,
+      "event_speedup": 1.406361264754975,
+      "wall_speedup": 1.3723945409429281
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0007__4501x4096_4096",
+      "production": true,
+      "baseline_event_us": 81.28800243139267,
+      "candidate_event_us": 56.040000170469284,
+      "baseline_wall_us": 83.2641962915659,
+      "candidate_wall_us": 58.45935083925724,
+      "event_speedup": 1.4505353708801025,
+      "wall_speedup": 1.424309286644549
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0008__46x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.665999561548233,
+      "candidate_event_us": 8.696000091731548,
+      "baseline_wall_us": 10.74053579941392,
+      "candidate_wall_us": 9.577313903719187,
+      "event_speedup": 1.11154547603317,
+      "wall_speedup": 1.1214559643119784
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0009__721x4096_4096",
+      "production": true,
+      "baseline_event_us": 19.128000363707542,
+      "candidate_event_us": 12.822000309824944,
+      "baseline_wall_us": 19.990955479443073,
+      "candidate_wall_us": 13.68753146380186,
+      "event_speedup": 1.4918109422482688,
+      "wall_speedup": 1.460523070380608
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0010__809x4096_4096",
+      "production": true,
+      "baseline_event_us": 20.061999559402466,
+      "candidate_event_us": 13.698000460863113,
+      "baseline_wall_us": 20.97495598718524,
+      "candidate_wall_us": 14.602555893361568,
+      "event_speedup": 1.4645932898543905,
+      "wall_speedup": 1.436389365009766
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0011__8192x4096_4096",
+      "production": true,
+      "baseline_event_us": 143.08799803256989,
+      "candidate_event_us": 97.34400361776352,
+      "baseline_wall_us": 146.96922153234482,
+      "candidate_wall_us": 100.79843923449516,
+      "event_speedup": 1.4699210296961622,
+      "wall_speedup": 1.4580505675334814
+    },
+    {
+      "id": "rmsnorm__decode_bs1__0012__13x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.531999938189983,
+      "candidate_event_us": 8.441999554634094,
+      "baseline_wall_us": 10.411662515252829,
+      "candidate_wall_us": 9.144539944827557,
+      "event_speedup": 1.1291163753920779,
+      "wall_speedup": 1.1385660271670635
+    },
+    {
+      "id": "rmsnorm__prefill_sweep__0013__32x4096_4096",
+      "production": true,
+      "baseline_event_us": 9.700000286102295,
+      "candidate_event_us": 8.453999646008015,
+      "baseline_wall_us": 10.6250518001616,
+      "candidate_wall_us": 9.150709956884384,
+      "event_speedup": 1.1473859347371327,
+      "wall_speedup": 1.1611177548216376
+    },
+    {
+      "id": "rmsnorm__warmup_only__0014__16x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.465999901294708,
+      "candidate_event_us": 8.762000128626823,
+      "baseline_wall_us": 10.37644688040018,
+      "candidate_wall_us": 9.517068974673748,
+      "event_speedup": 1.0803469256257836,
+      "wall_speedup": 1.0902985896196988
+    },
+    {
+      "id": "rmsnorm__warmup_only__0015__20x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.254000149667263,
+      "candidate_event_us": 8.496000431478024,
+      "baseline_wall_us": 10.151939932256937,
+      "candidate_wall_us": 9.099254384636879,
+      "event_speedup": 1.0892184180430147,
+      "wall_speedup": 1.1156892095903381
+    },
+    {
+      "id": "rmsnorm__warmup_only__0016__6x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.270000271499157,
+      "candidate_event_us": 8.585999719798565,
+      "baseline_wall_us": 10.169635061174631,
+      "candidate_wall_us": 9.301293175667524,
+      "event_speedup": 1.0796646370862728,
+      "wall_speedup": 1.0933571138020588
+    },
+    {
+      "id": "rmsnorm__warmup_only__0017__10x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.329999797046185,
+      "candidate_event_us": 8.712000213563442,
+      "baseline_wall_us": 10.214047506451607,
+      "candidate_wall_us": 9.413226507604122,
+      "event_speedup": 1.0709365895699356,
+      "wall_speedup": 1.085074017734575
+    },
+    {
+      "id": "rmsnorm__warmup_only__0018__11x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.596000425517559,
+      "candidate_event_us": 8.3619998767972,
+      "baseline_wall_us": 10.524876415729523,
+      "candidate_wall_us": 9.120907634496689,
+      "event_speedup": 1.1475724189071628,
+      "wall_speedup": 1.1539286261295758
+    },
+    {
+      "id": "rmsnorm__warmup_only__0019__27x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.739999659359455,
+      "candidate_event_us": 8.452000096440315,
+      "baseline_wall_us": 10.601594112813473,
+      "candidate_wall_us": 9.150884579867125,
+      "event_speedup": 1.1523899134196176,
+      "wall_speedup": 1.1585321637798882
+    },
+    {
+      "id": "rmsnorm__warmup_only__0020__34x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.662000462412834,
+      "candidate_event_us": 8.27800016850233,
+      "baseline_wall_us": 10.614341590553522,
+      "candidate_wall_us": 8.982722647488117,
+      "event_speedup": 1.1671901746482929,
+      "wall_speedup": 1.1816396884436438
+    },
+    {
+      "id": "rmsnorm__warmup_only__0021__4x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.204000234603882,
+      "candidate_event_us": 8.589999750256538,
+      "baseline_wall_us": 10.307237971574068,
+      "candidate_wall_us": 9.331968612968922,
+      "event_speedup": 1.0714785217926237,
+      "wall_speedup": 1.104508426791083
+    },
+    {
+      "id": "rmsnorm__warmup_only__0022__5x4096_4096",
+      "production": false,
+      "baseline_event_us": 9.56599973142147,
+      "candidate_event_us": 8.249999955296516,
+      "baseline_wall_us": 10.510208085179329,
+      "candidate_wall_us": 8.971139322966337,
+      "event_speedup": 1.1595151252431317,
+      "wall_speedup": 1.1715577817717018
+    }
+  ]
+}
