@@ -2,12 +2,48 @@
 
 # KDA-Pilot
 
-**Evidence-first autonomous GPU-kernel optimization campaigns for SGLang.**
+**MetaX C500/C550 · MACA · SGLang kernel optimization**
 
-KDA-Pilot turns real serving-framework kernels into reproducible optimization
-tasks: frozen production shapes, copied upstream baselines, symmetric
-benchmarks, correctness gates, Nsight Compute evidence, KernelWiki references,
-and RLCR-style agent iteration in one place.
+</div>
+
+KDA-Pilot turns a deployed SGLang call into a standalone kernel experiment.
+It captures the workload, compares a candidate with the deployed implementation
+and records what changed on the target chip.
+
+## Start a MetaX task
+
+From the repository root, preview a committed task with modern Bash and Git.
+
+```bash
+KDA_NO_CLAUDE=1 llm/dsv41_flash__indexer_consume_candidate_scan_metax/launch.sh
+```
+
+This creates a branch, review base and worktree. Open the printed task directory
+and read `.humanize/kernel-agent/draft.md`. The preview stops before launching
+Claude. For a new live session, omit `KDA_NO_CLAUDE=1`. The launcher starts
+Claude in a new worktree and prints the Humanize planning and RLCR commands.
+The example starts with a CPU feasibility decision. Its task card specifies
+when GPU work can begin.
+
+| Goal | Entry point |
+| --- | --- |
+| Choose a task or create a task card | [MetaX task index](llm/_INDEX_metax.md) · [LLM guide](llm/README.md) |
+| Capture and freeze calls | [Workload builder](llm/scripts/build_metax_workloads.py) · [Capture example](llm/docs/capture_provenance.md) |
+| Select the next experiment | [Kernel design skill](llm/skills/metax-kernel-design/SKILL.md) · [MetaX-KernelWiki](external/MetaX-KernelWiki) |
+| Check the installed target and attribute time | [MACA platform probe](platforms/metax.py) · [Profiling guide](external/metax-profile-skill/SKILL.md) |
+| Review a candidate | [MetaX rules](llm/docs/metax_kernel_optimization_rules.md) · [Benchmark and verdict guide](llm/docs/metax_bench_common/README.md) |
+
+The launcher initializes the pinned Wiki in the task worktree. The design and
+profiling skills ship with this repository. See [dependencies](llm/docs/metax_dependencies.md)
+for the local Wiki override.
+
+## Upstream project archive
+
+<details>
+<summary>Original NVIDIA campaigns, results and agent examples</summary>
+
+The following material describes the upstream project. Use the MetaX guides
+above for MACA commands, target selection and acceptance criteria.
 
 [![GitHub stars](https://img.shields.io/github/stars/BBuf/KDA-Pilot?style=social)](https://github.com/BBuf/KDA-Pilot/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/BBuf/KDA-Pilot?style=social)](https://github.com/BBuf/KDA-Pilot/forks)
@@ -15,12 +51,6 @@ and RLCR-style agent iteration in one place.
 [![B200 diffusion](https://img.shields.io/badge/B200_diffusion-10_tracked_tasks-2ea44f?style=flat-square)](#b200-diffusion-results)
 [![AI Infra Skills](https://img.shields.io/badge/sibling-AI--Infra--Auto--Driven--SKILLS-2f80ed?style=flat-square)](https://github.com/BBuf/AI-Infra-Auto-Driven-SKILLS)
 [![Kernel Design Agents](https://img.shields.io/badge/built_on-Kernel--Design--Agents-ff6f00?style=flat-square)](https://github.com/mit-han-lab/kernel-design-agents)
-
-</div>
-
-Most AI kernel demos optimize a snippet. KDA-Pilot optimizes the parts that
-actually show up in SGLang diffusion and LLM serving workflows, then keeps the
-evidence needed to tell whether the agent really improved the production path.
 
 If you care about autonomous CUDA/Triton/CuTe-DSL optimization that can be
 replayed, reviewed, and compared against real framework baselines, this is the
@@ -214,7 +244,7 @@ Both run unsandboxed / auto-approve because each task lives in an isolated
 prepared worktree with its own benchmark + correctness gates; an agent's wins
 only count when the correctness contract and run logs agree.
 
-## Current Campaigns
+## Upstream campaigns
 
 - **Diffusion kernels:** qk norm + RoPE, norm inference, rotary embedding,
   fused scale/shift, group norm + SiLU, attention concat/copy, causal Conv3D
@@ -227,6 +257,8 @@ only count when the correctness contract and run logs agree.
   remain harder; this repo keeps the failed and partial attempts visible so the
   next loop can start from evidence instead of folklore.
 
+</details>
+
 ## Acknowledgments
 
 The "KDA" in KDA-Pilot stands for **Kernel Design Agents** — the agent methodology these
@@ -234,7 +266,7 @@ campaigns build on. Credit to the original project from MIT Han Lab:
 [mit-han-lab/kernel-design-agents](https://github.com/mit-han-lab/kernel-design-agents).
 The SGLang serving-kernel tasks here are driven by a fork,
 [BBuf/kernel-design-agents](https://github.com/BBuf/kernel-design-agents) (wired into each
-task's `prompt.md`), and the bundled [`external/KernelWiki`](external/KernelWiki) knowledge
+task's `prompt.md`), and the upstream `external/KernelWiki` knowledge
 base likewise credits the original KDA project.
 
 ## Star History

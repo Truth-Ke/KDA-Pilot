@@ -15,3 +15,7 @@ __pycache__/
 **/*.qdrep
 **/*.cubin
 **/*.fatbin
+
+# Local build products (MCTlass JIT cache, extension .so).
+**/.build/
+**/*.so

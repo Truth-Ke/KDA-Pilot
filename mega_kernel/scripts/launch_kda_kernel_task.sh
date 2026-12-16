@@ -225,11 +225,14 @@ echo
 
 git -C "$REPO_ROOT" branch "$REVIEW_BASE" "$BASE_BRANCH"
 git -C "$REPO_ROOT" worktree add -b "$BRANCH" "$WORKTREE_ROOT" "$BASE_BRANCH"
-# Linked worktrees do not auto-checkout submodules. The external/ skill
-# submodules are required by the task draft; objects are cached in the main
-# repo's .git/modules, so this is offline + fast. Non-fatal on failure.
-git -C "$WORKTREE_ROOT" submodule update --init --recursive \
-  || echo "warning: submodule init failed; run 'git submodule update --init --recursive' in the worktree" >&2
+# Older upstream refs may still contain these optional NVIDIA skills.
+mapfile -t nvidia_skills < <(git -C "$WORKTREE_ROOT" ls-tree HEAD -- \
+  external/KernelWiki external/ncu-report-skill external/warp-specialization-report-skill |
+  awk '$1 == "160000" {print $4}')
+if (( ${#nvidia_skills[@]} )); then
+  git -C "$WORKTREE_ROOT" submodule update --init --recursive -- "${nvidia_skills[@]}" \
+    || echo "warning: NVIDIA skill submodule init failed in the worktree" >&2
+fi
 
 cd "$WORKTREE_ROOT/$TASK_DIR"
 
@@ -309,15 +312,16 @@ EOF
   hook, launcher, or helper scripts. The launcher exports \`KDA_BASH_BIN\` and
   prepends its directory to \`PATH\`; preserve that environment so
   \`#!/usr/bin/env bash\` resolves to the selected modern bash.
-- Read \`${WORKTREE_ROOT}/external/KernelWiki/SKILL.md\`,
-  \`${WORKTREE_ROOT}/external/ncu-report-skill/SKILL.md\`, and
-  \`${WORKTREE_ROOT}/external/warp-specialization-report-skill/SKILL.md\`
-  before implementation. The launcher auto-runs
-  git submodule update --init --recursive in this worktree so these are
-  checked out; if any SKILL.md is missing, re-run that command from the
-  worktree root.
-- Use KernelWiki for upstream design ideas and ncu-report-skill for
-  evidence-backed kernel diagnosis when profiling would change the next edit.
+- Optional NVIDIA knowledge sources, read only if a checkout is present:
+  \`${WORKTREE_ROOT}/external/KernelWiki/SKILL.md\`,
+  \`${WORKTREE_ROOT}/external/ncu-report-skill/SKILL.md\`,
+  \`${WORKTREE_ROOT}/external/warp-specialization-report-skill/SKILL.md\`.
+  These are NO LONGER vendored as submodules: KDA-Pilot keeps only the MetaX
+  kernel wiki. Do not run git submodule update for them. If a SKILL.md is
+  absent, proceed without it and say so in docs/results.md; its absence is not
+  a blocker.
+- When present, use KernelWiki for upstream design ideas and ncu-report-skill
+  for evidence-backed kernel diagnosis if profiling would change the next edit.
 - IMPLEMENTATION LANGUAGE (CUDA only): iterate and implement the candidate in
   native CUDA. The final candidate that is benchmarked and promoted must be a
   CUDA kernel built from workspace-owned C++/CUDA source (\`.cu\`, \`.cuh\`,
