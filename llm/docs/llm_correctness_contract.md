@@ -1,5 +1,10 @@
 # LLM Kernel Correctness Contract
 
+> **MetaX tasks** — [Platform rules](metax_kernel_optimization_rules.md) · [Runner guide](metax_bench_common/README.md)
+> For C500/C550 the reference may be the deployed binary API. Poison caller-owned
+> outputs. For mutable inputs restore fresh state for every call and test skipped
+> writes against the oracle. Validate returned tensors directly for allocation-return APIs.
+
 How to build each task's `bench/correctness.py`. Tests run against the copied
 local `baseline/` and an independent PyTorch/math oracle; they must not import,
 patch, or monkey-patch SGLang at runtime.

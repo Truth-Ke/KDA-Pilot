@@ -1,44 +1,94 @@
 # KDA-Pilot LLM Kernel Interface Tasks
 
-This subtree records SGLang LLM kernel optimization tasks discovered from live
-B200 serving runs, then optimized as standalone single-GPU kernel tasks.
+For MetaX C500/C550, start with the deployed SGLang call and its measured
+workload. A CPU audit (`[task] family = "audit"`) ends with its findings and
+handoff. An operator task may first need a CPU feasibility decision. Preserve
+the source prompt's objectives, priorities and conditional alternatives through
+gen-plan and review; reconcile conflicts explicitly.
 
-The current LLM task source is runtime SGLang kernel API logging:
-
-```bash
-SGLANG_KERNEL_API_LOGLEVEL=3
-SGLANG_KERNEL_API_LOGDEST=/path/to/kernel_api_%i.log
-```
-
-The resulting task shapes are direct Python-interface arguments and return
-metadata for SGLang kernel entry points. They are not torch-profiler CPU op
-context rows.
-
-For each model run, the capture matrix keeps the serving command fixed and
-covers two datasets at three concurrency levels:
-
-- `random_low`, `random_mid`, `random_high`
-- `sharegpt_low`, `sharegpt_mid`, `sharegpt_high`
+1. Set `[task]` fields `platform = "metax"` and `arch = "c500"` or `"c550"`.
+   In prompt.md, give the interface, deployment, acceptance metric and scope.
+2. For a measured operator use `scripts/build_metax_workloads.py` with records
+   and request markers. Re-run with `--check` to verify the frozen workload.
+   Request scenario counts stay in the capture document.
+3. From the repository root, run `llm/scripts/launch_kda_kernel_task.sh llm/<task>`
+   on a ref containing the task. Set `KDA_NO_CLAUDE=1` to inspect the draft.
+   Follow [MetaX rules](docs/metax_kernel_optimization_rules.md) and the
+   [benchmark guide](docs/metax_bench_common/README.md). Independent Codex
+   review in MetaX tasks follows [AGENTS.md](AGENTS.md).
 
 Each generated kernel task owns:
 
 ```text
 prompt.md       task card for the agent
 config.toml     task/build/benchmark defaults
-baseline/       copied upstream SGLang baseline source
+baseline/       deployed source when available, otherwise document the binary API
 solution/       optimized candidate source
 bench/          standalone benchmark and correctness harness
 docs/           evidence.json and source notes
 profile/        optional profiling notes for later optimization loops
-ncu/            optional Nsight Compute reports
 tests/          task-local correctness tests
 ```
 
-Task directory names are the full Python kernel interface slugified with dots
-and symbols converted to underscores, for example
-`sgl_kernel_build_tree_kernel_efficient`.
+## From task card to decision
 
-## Adding a model
+Use the [task index](_INDEX_metax.md) to find a starting point. The launcher
+reads the target and task family from the selected Git ref. Commit the task
+card and configuration before launching. Each run gets its own worktree and
+review base. A preview with `KDA_NO_CLAUDE=1` still creates both.
+
+| Task | What to deliver |
+| --- | --- |
+| CPU audit | Source differences, ownership, likely payoff, and handoff |
+| Feasibility check | Verify the required API or trace. If blocked, record the missing evidence and resume condition. |
+| Kernel optimization | Compare a candidate to the deployed MetaX source or binary API. Record correctness, measured paths, cost and decision. |
+
+For a kernel task, use the [design skill](skills/metax-kernel-design/SKILL.md)
+to choose a small experiment. The [profiling skill](../external/metax-profile-skill/SKILL.md)
+helps attribute time. The [benchmark guide](docs/metax_bench_common/README.md)
+covers full runs, A/A calibration, repeats and exit codes.
+
+## Freeze a capture
+
+Run from the repository root. Set `TASK` to the directory name under `llm/`,
+`SYMBOL` to the exact captured function, `MODEL` to the deployed model and
+`CAPTURE` to the capture directory. The first command writes the workload
+and its provenance. Use it for a new task before tuning.
+
+```bash
+capture_args=(
+  --repo-root . --task "$TASK" --function "$SYMBOL" --model "$MODEL"
+  --records "$CAPTURE/all-calls.jsonl" --markers "$CAPTURE/markers.jsonl"
+)
+python3 llm/scripts/build_metax_workloads.py "${capture_args[@]}"
+python3 llm/scripts/build_metax_workloads.py "${capture_args[@]}" --check
+```
+
+For operator-specific groups, use the initial row IDs to make a JSON object
+mapping every production ID to one group name. Pass `--regime-map "$GROUPS_FILE"`
+to both commands when freezing that definition. Keep the mapping with the
+task. Choose a grouping that changes a correctness or performance decision.
+
+The capture document records `request_scenario_calls` for each row. The
+`scenario` on a deduplicated row is the most frequent matching request label.
+A phase or dispatch claim needs evidence from the actual call. Warmup-only
+rows participate in correctness and stay outside performance scoring.
+
+## Target and evidence
+
+Check the [MetaX rules](docs/metax_kernel_optimization_rules.md) before
+selecting a candidate. Evaluate MCTlass first for every operator. Complex
+production kernels require MCTlassEx or MCTlass Base. Reserve mcTriton for
+simple operators or prototypes. See §7 for a worked Wiki search after a miss.
+
+Check the harness on a small case before formal measurements. If performance
+matters, diagnose losses and test promising changes after correctness passes.
+Report the measured limit, missing dependency or remaining work when stopping
+short of the target. Keep off-target measurements labeled as diagnostic.
+
+<details>
+<summary>Original NVIDIA capture workflow</summary>
+
 
 `scripts/` holds the two capture stages and the task generator:
 
@@ -75,3 +125,5 @@ interfaces, and benchmark only task-local code on one idle target GPU. The live
 SGLang server is used for shape discovery and target selection, not as the
 correctness or benchmark baseline. Do not require `sglang serve`, `run_capture`,
 TP/EP, or an all-GPU idle serving slot during the kernel optimization loop.
+
+</details>

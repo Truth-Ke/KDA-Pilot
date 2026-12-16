@@ -1,5 +1,10 @@
 # Standalone LLM Kernel Benchmark Contract
 
+> **MetaX tasks** — [Platform rules](metax_kernel_optimization_rules.md) · [Runner guide](metax_bench_common/README.md)
+> Apply the shared isolation, ABI and correctness principles below. For C500/C550
+> use the deployed baseline, MACA runner and wall-time verdict. The MetaX rules
+> override the NVIDIA source, build, profiling and timing instructions below.
+
 This repo optimizes SGLang **LLM serving kernels** as standalone kernel tasks,
 without interacting with a live SGLang server or checkout at benchmark runtime.
 SGLang is only a source-code provider for the local baseline.
